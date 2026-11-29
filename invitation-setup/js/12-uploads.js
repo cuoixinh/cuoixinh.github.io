@@ -6,8 +6,8 @@
 
 // Ảnh trong pendingUploads đã được nén sẵn lúc người dùng chọn (prepareImage ở
 // 10-images.js) → ở đây chỉ đẩy lên storage, KHÔNG nén lại lần nữa.
-async function uploadSingleImage(fieldName, file) {
-  return await imageBL.uploadSingleImage(WEDDING_STORAGE_KEY, fieldName, file);
+async function uploadSingleImage(fieldName, file, opts) {
+  return await imageBL.uploadSingleImage(WEDDING_STORAGE_KEY, fieldName, file, opts);
 }
 
 // Chưa đăng nhập thì KHÔNG đẩy lên storage: từ RC1.15 bucket chỉ nhận
@@ -23,19 +23,32 @@ function _queueReplacedImage(oldValue) {
 }
 
 // Số ảnh đẩy cùng lúc: chồng thời gian khứ hồi lên nhau; cao quá thì mạng di động
-// yếu chia băng thông mỏng ra, cả loạt cùng chạm hạn chờ của StorageDAL.
+// yếu chia băng thông mỏng ra. Có lượt treo/đứt mạng (storageDAL.slowNetwork) thì hạ xuống.
 const UPLOAD_CONCURRENCY = 4;
+const UPLOAD_CONCURRENCY_SLOW = 2;
+const _uploadLimit = () =>
+  window.storageDAL?.slowNetwork ? UPLOAD_CONCURRENCY_SLOW : UPLOAD_CONCURRENCY;
 
-// Chạy `jobs` (hàm trả Promise, tự bắt lỗi) với tối đa `limit` việc cùng lúc.
-async function _runPool(jobs, limit, onDone) {
+// Chạy `jobs` (hàm trả Promise, tự bắt lỗi) với tối đa `limit()` việc cùng lúc —
+// đọc lại mỗi lần mở việc mới nên hạ giới hạn giữa chừng là có tác dụng ngay.
+function _runPool(jobs, limit, onDone) {
   let next = 0;
-  const worker = async () => {
-    while (next < jobs.length) {
-      await jobs[next++]();
-      onDone?.();
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, worker));
+  let active = 0;
+  return new Promise((resolve) => {
+    const pump = () => {
+      if (next >= jobs.length && active === 0) return resolve();
+      while (next < jobs.length && active < limit()) {
+        active++;
+        const job = jobs[next++];
+        job().catch((e) => console.error("upload job:", e)).finally(() => {
+          active--;
+          onDone?.();
+          pump();
+        });
+      }
+    };
+    pump();
+  });
 }
 
 // Tên ảnh hiện cho khách trong hộp thoại "ảnh chưa tải lên được" của saveAll.
@@ -75,11 +88,43 @@ async function uploadAllPendingImages() {
   // theo indexOf của File, tấm hỏng để trống thì các tấm sau không lệch chỗ.
   const gallery = new Array(pendingUploads.galleryImages.length);
   const hadLoveStory = Object.keys(_loveStoryPendingImages).length > 0;
+
+  // Tiến độ trên màn chờ theo BYTE của cả loạt: mạng chậm mà số % còn nhích thì khách
+  // biết đang lên chứ không treo. Mỗi ảnh một ô trong `sent`, thử lại thì ô về 0.
+  const sent = new Map();
+  const totalBytes = [
+    ...Object.values(pendingUploads.singleImages),
+    ...pendingUploads.galleryImages,
+    ...Object.values(_loveStoryPendingImages),
+  ].reduce((sum, f) => sum + (f?.size || 0), 0);
+  let done = 0;
+  let shown = "";
+  const tick = () => {
+    if (!jobs.length) return;
+    let bytes = 0;
+    for (const v of sent.values()) bytes += v;
+    const pct = totalBytes ? Math.min(100, Math.floor((bytes / totalBytes) * 100)) : 0;
+    const msg =
+      jobs.length > 1
+        ? `Đang tải ảnh lên ${done}/${jobs.length} · ${pct}%...`
+        : `Đang tải ảnh lên ${pct}%...`;
+    if (msg !== shown) showLoading(true, (shown = msg));
+  };
+  const prog = () => {
+    const key = {};
+    return {
+      onProgress: (loaded) => {
+        sent.set(key, loaded);
+        tick();
+      },
+    };
+  };
+
   const jobs = [
     ...Object.entries(pendingUploads.singleImages).map(([fieldName, file]) => async () => {
       const previous = document.querySelector(`input[name="${fieldName}"]`)?.value;
       try {
-        const filename = await uploadSingleImage(fieldName, file);
+        const filename = await uploadSingleImage(fieldName, file, prog());
         if (filename !== previous) _queueReplacedImage(previous);
         uploadedFilenames[fieldName] = filename;
       } catch (error) {
@@ -88,7 +133,7 @@ async function uploadAllPendingImages() {
     }),
     ...pendingUploads.galleryImages.map((file, i) => async () => {
       try {
-        gallery[i] = await uploadSingleImage(`gallery-${i}`, file);
+        gallery[i] = await uploadSingleImage(`gallery-${i}`, file, prog());
       } catch (error) {
         fail(`Gallery ${i + 1}`, `Ảnh album ${i + 1}`, error, () => keep.gallery.push(file));
       }
@@ -97,7 +142,7 @@ async function uploadAllPendingImages() {
       const idx = parseInt(idxStr);
       const previous = _loveStoryItems[idx]?.image_url;
       try {
-        const filename = await uploadSingleImage(`love_story_image_${idx}`, file);
+        const filename = await uploadSingleImage(`love_story_image_${idx}`, file, prog());
         if (filename !== previous) _queueReplacedImage(previous);
         _loveStoryItems[idx].image_url = filename;
         delete _loveStoryPendingImages[idxStr];
@@ -108,13 +153,8 @@ async function uploadAllPendingImages() {
     }),
   ];
 
-  // Tiến độ trên màn chờ: không có số thì chậm trông y như treo.
-  let done = 0;
-  const tick = () => {
-    if (jobs.length > 1) showLoading(true, `Đang tải ảnh lên ${done}/${jobs.length}...`);
-  };
   tick();
-  await _runPool(jobs, UPLOAD_CONCURRENCY, () => {
+  await _runPool(jobs, _uploadLimit, () => {
     done++;
     tick();
   });

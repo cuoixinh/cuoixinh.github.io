@@ -1,6 +1,6 @@
 // Nền sân khấu "Sao Rơi V2" (1280×720): MỘT cảnh chạy vòng, tông bạc–xanh băng. Chữ lồng hai chữ cái
 // đầu tên (có quỹ đạo elip bao quanh) giữa một vòng bụi sao lớn, tên hai người viết tay nối bằng cặp
-// nhẫn tự vẽ, ngày cưới bên dưới; đáy màn là dải ngân hà xoắn ốc nghiêng xoay chậm (phần tử `galaxy`
+// nhẫn tự vẽ, ngày cưới bên dưới; đáy màn là dải ngân hà xoắn ốc nằm ngang xoay chậm (phần tử `galaxy`
 // của bộ vẽ). Chỉ KHAI cảnh (đăng ký vào CX_LED_TEMPLATES).
 
 (function () {
@@ -17,10 +17,10 @@
     glow: "rgba(200, 214, 255, 0.7)",
   };
   const ML = '"MoonLight", "Playfair Display", serif';
-  const PS = '"Pinyon Script", cursive';
+  const GV = '"Great Vibes", cursive';
   const F = {
-    mono: { family: ML, size: 168 },
-    name: { family: PS, size: 84 },
+    mono: { family: ML, size: 128 },
+    name: { family: GV, size: 84 },
     date: { family: ML, size: 46 },
   };
   const DUR = 40;
@@ -36,9 +36,9 @@
   // Vòng bụi sao lớn quanh chữ lồng (xoay ngược chiều) + dải ngân hà xoắn ốc nằm dẹt ở nửa dưới — điểm
   // nhấn của mẫu: cánh mảnh dày hạt cuộn gần hai vòng quanh lõi sáng nhỏ, đặt trên một đĩa bụi sao
   // mịn rộng hơn khung hình (DUST, quay cùng nhịp) để nửa dưới màn kín sao tới hai mép.
-  const HALO = { type: "galaxy", seed: 5, x: 640, y: 150, r: 660, tilt: 0.21, rot: -2, hole: 0.58, arms: 3, wind: 2.6, armW: 0.6, diskF: 0.4, n: 7000, spin: -4, haze: 0.012, dot: 1.4, alpha: 0.9, glints: 0.002, live: 0.14, res: 0.5, rgb: C.haze };
-  const DUST = { type: "galaxy", seed: 17, x: 640, y: 552, r: 1050, tilt: 0.17, rot: -2, hole: 0.06, arms: 2, wind: 6, curve: 4, armW: 2.6, diskF: 0.5, n: 22000, spin: 4.5, haze: 0.05, dot: 1.7, alpha: 1, glints: 0.0015, live: 0.07, res: 0.5, rgb: C.haze };
-  const SPIRAL = { type: "galaxy", seed: 11, x: 640, y: 548, r: 620, tilt: 0.155, rot: -2, hole: 0, arms: 2, wind: 9, curve: 6, armW: 0.5, diskF: 0.06, n: 16000, spin: 4.5, core: 150, haze: 0.16, dot: 1.7, glints: 0.003, live: 0.16, rgb: C.haze };
+  const HALO = { type: "galaxy", seed: 5, x: 640, y: 176, r: 660, tilt: 0.21, rot: 0, hole: 0.58, arms: 3, wind: 2.6, armW: 0.6, diskF: 0.4, n: 7000, spin: -1, blend: 6, haze: 0.012, dot: 1.4, alpha: 0.9, glints: 0.002, live: 0.14, res: 0.5, rgb: C.haze };
+  const DUST = { type: "galaxy", seed: 17, x: 640, y: 552, r: 1050, tilt: 0.17, rot: 0, hole: 0.06, arms: 2, wind: 6, curve: 4, armW: 2.6, diskF: 0.5, n: 22000, spin: 1.5, blend: 6, haze: 0.05, dot: 1.7, alpha: 1, glints: 0.0015, live: 0.07, res: 0.5, rgb: C.haze };
+  const SPIRAL = { type: "galaxy", seed: 11, x: 640, y: 548, r: 620, tilt: 0.155, rot: 0, hole: 0, arms: 2, wind: 9, curve: 6, armW: 0.5, diskF: 0.06, n: 16000, spin: 1.5, blend: 6, core: 150, haze: 0.16, dot: 1.7, glints: 0.003, live: 0.16, rgb: C.haze };
 
   // Dải sáng xanh mờ nằm ngang sau hàng tên — đường chân trời giữa vòng sao trên và đĩa sao dưới.
   const HORIZON = { type: "grad", x: 0, y: 236, w: W, h: 150, stops: [[0, "rgba(70, 90, 160, 0)"], [0.5, "rgba(70, 90, 160, 0.16)"], [1, "rgba(70, 90, 160, 0)"]] };
@@ -53,7 +53,7 @@
     bg: C.abyss,
     fade: 2.2,
     demo: "romantic-blush",
-    fonts: [`400 168px ${ML}`, `400 46px ${ML}`, `400 84px ${PS}`],
+    fonts: [`400 128px ${ML}`, `400 46px ${ML}`, `400 84px ${GV}`],
     scenes: buildScenes,
   });
 
@@ -93,22 +93,22 @@
     // (hiệu ứng `stars`). Mỗi chữ cái sửa riêng được ở tab Cảnh.
     const mono = S.col(
       [{ pair: [initial(G), initial(B)], sep: "", gap: -0.16, font: F.mono, color: C.star, lh: 1, align: "center", shadow: C.shade, anim: A("stars", 1, { t: 4, n: 800 }) }],
-      340, W - 680, 40, 250, "m",
+      340, W - 680, 76, 266, "m",
     );
     const letters = mono.filter((el) => el.type === "text" && el.lines[0]);
     if (letters.length === 2) {
-      letters[0].y -= 18;
-      letters[1].y += 18;
+      letters[0].y -= 14;
+      letters[1].y += 14;
     }
     if (letters.length) {
       const x0 = Math.min(...letters.map((el) => el.x));
       const x1 = Math.max(...letters.map((el) => el.x + el.w));
       const cx = (x0 + x1) / 2;
       const cy = letters.reduce((n, el) => n + el.y + el.h / 2, 0) / letters.length;
-      const rx = Math.max(130, (x1 - x0) / 2 + 60);
+      const rx = Math.max(110, (x1 - x0) / 2 + 50);
       // Elip nghiêng -14°, hở một khúc phía trên bên phải để nét không cắt ngang thân chữ.
       const t = (-14 * Math.PI) / 180;
-      const orbit = K.ring(0, 0, rx, rx * 0.3, 200, 500, 160).map(([u, v]) => [cx + u * Math.cos(t) - v * Math.sin(t), cy + 20 + u * Math.sin(t) + v * Math.cos(t)]);
+      const orbit = K.ring(0, 0, rx, rx * 0.3, 200, 500, 160).map(([u, v]) => [cx + u * Math.cos(t) - v * Math.sin(t), cy + 16 + u * Math.sin(t) + v * Math.cos(t)]);
       S.add(K.stroke([orbit], { color: "rgba(220, 228, 255, 0.75)", lw: 1.2, glow: C.glow, blur: 10, anim: A("draw", 20, { t: 3.2 }) }));
     }
 
