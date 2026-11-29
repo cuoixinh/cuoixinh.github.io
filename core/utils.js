@@ -1369,8 +1369,10 @@ const CX_PLAYER_STATE = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFER
 // vào kho không tua được — cần cho giây bắt đầu `opts.start`. Bấm phát lúc file chưa về thì phát
 // CÂM bản trên kho để giữ quyền phát của cú chạm (iOS chặn play() ngoài cú chạm), file về mới ra
 // tiếng từ đúng giây đó. opts.onMeta(dur) = đã biết độ dài bản tua được (0 = tải hỏng) — gọi MỘT lần.
-// opts.earlyMeta = đọc độ dài ngay từ đầu file mp3 lúc đang tải (Safari/iPhone không nạp media
-// trước cú bấm phát, chờ loadedmetadata là thanh giây bắt đầu đứng 0:00 tới khi bấm ▶).
+// opts.preview (trình nghe thử của trang Thiết lập): đọc độ dài ngay từ đầu file mp3 lúc đang tải
+// (Safari không nạp media trước cú bấm), và KHÔNG BAO GIỜ tráo nguồn: thẻ chỉ nhận đúng file đã tải
+// — WebKit đổi src sau khi đã phát là bỏ mọi lệnh tua, giây đứng ở 0. Bấm phát lúc file chưa về thì
+// chờ (BUFFERING), opts.onFile() báo file đã về để trang mở nút nghe.
 // WebKit (Safari, WebView của Messenger/Zalo trên iPhone) hay bỏ lệnh tua đặt lúc mới có metadata
 // rồi phát từ giây 0 → giữ câm và tua lại ở mỗi mốc tới khi thấy ĐANG PHÁT đúng chỗ (settle).
 function cxAudioPlayer(src, opts = {}) {
@@ -1385,7 +1387,9 @@ function cxAudioPlayer(src, opts = {}) {
   let seekWait = whole && at > 0; // chưa thấy phát tới `at` → còn câm
   let seekTries = 0;
   let objUrl = "";
-  let estDur = 0; // độ dài đọc từ đầu file (earlyMeta) khi <audio> chưa nạp
+  // Preview, file chưa về: thẻ chưa có nguồn nên trạng thái do lệnh tự báo.
+  let held = !!(opts.preview && whole);
+  let estDur = 0; // độ dài đọc từ đầu file (preview) khi <audio> chưa nạp
   let metaSent = false;
   const sendMeta = (dur) => {
     if (metaSent) return;
@@ -1396,12 +1400,14 @@ function cxAudioPlayer(src, opts = {}) {
   const p = {
     playVideo() {
       want = true;
+      if (held) return fire(S.BUFFERING);
       if (whole || seekWait) a.muted = true;
       a.play()?.catch?.(() => {});
     },
     pauseVideo() {
       want = false;
       a.pause();
+      if (held) fire(S.PAUSED);
     },
     seekTo(sec) {
       sec = Math.max(0, sec || 0);
@@ -1470,12 +1476,12 @@ function cxAudioPlayer(src, opts = {}) {
     at = Math.min(at, dur - 1);
     sendMeta(dur);
   };
-  a.src = src;
+  if (!held) a.src = src;
   if (!opts.whole) {
     a.addEventListener("loadedmetadata", () => sendMeta(p.getDuration()), { once: true });
   } else {
     fetch(src)
-      .then((r) => (r.ok ? _cxReadAudio(r, () => whole, opts.earlyMeta && onHead) : Promise.reject(new Error("HTTP " + r.status))))
+      .then((r) => (r.ok ? _cxReadAudio(r, () => whole, opts.preview && onHead) : Promise.reject(new Error("HTTP " + r.status))))
       .then((b) => {
         if (!whole || !b) return; // đã destroy trong lúc tải
         objUrl = URL.createObjectURL(b);
@@ -1488,6 +1494,8 @@ function cxAudioPlayer(src, opts = {}) {
             try {
               a.currentTime = at;
             } catch (e) {}
+            // Preview: chỉ câm-chờ-tua khi sắp phát thật; tải ngầm xong thì lần bấm sau tự tua.
+            if (opts.preview) seekWait = want && at > 0;
             if (!seekWait) a.muted = false;
             sendMeta(dur);
             if (want) a.play()?.catch?.(() => {});
@@ -1496,6 +1504,7 @@ function cxAudioPlayer(src, opts = {}) {
         );
         a.preload = "auto";
         a.src = objUrl;
+        if (held) release();
       })
       .catch((e) => {
         // Tải hỏng: vẫn còn bản trên kho — phát được, chỉ không tua (từ đầu bài).
@@ -1504,11 +1513,29 @@ function cxAudioPlayer(src, opts = {}) {
         whole = false;
         estDur = 0;
         unmute();
+        if (held) {
+          a.src = src;
+          release();
+        }
         a.preload = "auto";
         metaSent = false;
         sendMeta(0);
         if (want) a.play()?.catch?.(() => {});
       });
+  }
+  // Preview: thẻ vừa có nguồn — đã bấm phát lúc chờ thì thử phát (Safari ngoài cú chạm có thể từ
+  // chối → trả về "dừng" để bấm lại, không kẹt ở trạng thái chờ).
+  function release() {
+    held = false;
+    opts.onFile?.();
+    if (!want) return;
+    a.muted = whole && at > 0; // tải hỏng (whole đã tắt) thì phát bản trên kho từ đầu, có tiếng
+    const r = a.play();
+    r?.catch?.(() => {
+      if (!want || !a.paused) return;
+      want = false;
+      fire(S.PAUSED);
+    });
   }
   setTimeout(() => opts.onReady?.({ target: p }), 0);
   return p;
