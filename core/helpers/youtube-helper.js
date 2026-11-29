@@ -50,13 +50,16 @@ function _initLibMusic(musicUrl) {
   const src = typeof cxLibMusicSrc === "function" ? cxLibMusicSrc(musicUrl) : "";
   if (!src) return;
   _musicVideoId = null;
-  // Có giây bắt đầu (`?t=`) thì phải tải trọn file mới tua được (kho không trả Range — xem
-  // `whole` của cxAudioPlayer) và lặp về đúng giây đó ở ENDED (_musicEvents); không có thì
-  // phát thẳng từ kho + loop của <audio> như cũ.
+  // Stream thẳng từ kho (kho trả Range nên tua được). Có giây bắt đầu (`?t=`) thì lặp về đúng
+  // giây đó ở ENDED (_musicEvents), không thì loop của <audio>. preload "metadata": trước cú
+  // bấm "Mở thiệp" chỉ xin vài KB đầu, không giành băng thông với ảnh thiệp.
   const start = typeof cxYtStart === "function" ? cxYtStart(musicUrl) : 0;
-  youtubePlayer = start
-    ? cxAudioPlayer(src, { whole: true, start, ..._musicEvents(start) })
-    : cxAudioPlayer(src, { loop: true, ..._musicEvents(0) });
+  const ev = _musicEvents(start);
+  const onState = ev.onStateChange;
+  // Hết đệm giữa bài (mạng yếu) không phải dừng: báo ra là isYouTubePlaying lật false, nút nhạc
+  // chớp play/pause mỗi lần khựng. Trình phát tự báo PLAYING lại khi phát tiếp.
+  ev.onStateChange = (e) => e.data === CX_PLAYER_STATE.BUFFERING || onState(e);
+  youtubePlayer = cxAudioPlayer(src, { start, loop: !start, preload: "metadata", ...ev });
   // Tên bài cho trình phát (getMusicInfo) lấy từ danh mục, không chặn việc phát.
   const file = cxLibMusicFile(musicUrl);
   cxMusicLibrary().then((list) => {

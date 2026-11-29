@@ -5,7 +5,8 @@
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
 
-# File nhạc không bao giờ sửa tại chỗ: đổi bài thì đặt tên file mới.
+# File nhạc không bao giờ sửa tại chỗ: đổi bài thì đặt tên file mới. /songs/* đi qua worker.js (trả
+# Range) — header của nhóm này khai lại ở đó, sửa ở đây thì sửa cả bên đó.
 /songs/*
   Cache-Control: public, max-age=31536000, immutable
 

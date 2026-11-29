@@ -1,4 +1,4 @@
-// Kho nhạc thư viện: Worker CHỈ phục vụ file tĩnh (không có `main`) ở TÀI KHOẢN CLOUDFLARE PHỤ
+// Kho nhạc thư viện: Worker phục vụ file tĩnh ở TÀI KHOẢN CLOUDFLARE PHỤ
 // (cuoixinh-media.cx-music.workers.dev) — tách khỏi tài khoản của cuoixinh.com để khiếu nại bản
 // quyền nhạc không kéo sập site chính. `npm run deploy:media` chạy trong thư mục này, token của
 // tài khoản phụ đặt ở `.env` cạnh file này (CLOUDFLARE_API_TOKEN=…, git bỏ qua) — KHÔNG dùng
@@ -11,9 +11,14 @@
   "name": "cuoixinh-media",
   "account_id": "4af4c2fc27b537f6094aed7f10341626",
   "compatibility_date": "2025-09-01",
+  // File nhạc đi qua worker.js để trả Range (206) — file tĩnh luôn trả trọn file, iPhone phát khựng
+  // và không tua được tới giây bắt đầu. Bỏ `run_worker_first` là nhạc thiệp quay lại khựng.
+  "main": "worker.js",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "none"
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    "run_worker_first": ["/songs/*"]
   },
   "workers_dev": true,
   "preview_urls": false
