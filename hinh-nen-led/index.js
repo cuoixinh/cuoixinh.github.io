@@ -1112,7 +1112,8 @@ function _ledOvLater() {
   clearTimeout(_ledOvT);
   _ledOvT = setTimeout(() => (_ledOvHold() ? _ledOvLater() : _ledOv(false)), _LED_OV_MS);
 }
-_ledCv.addEventListener("pointermove", (e) => e.pointerType === "mouse" && !_ledFullOn && _ledOv(true));
+// Nghe trên CẢ khung màn (không chỉ canvas): ở chế độ Màn chiếu, dải đáy là ảnh hội trường.
+_ledScr.addEventListener("pointermove", (e) => e.pointerType === "mouse" && !_ledFullOn && _ledOv(true));
 // Dải đáy màn — chỗ bàn điều khiển hiện ra (từ đầu dải cảnh xuống đáy, đo cả lúc thanh đang ẩn):
 // bấm vào đó luôn là gọi bàn điều khiển, không bắt chữ/ảnh nằm bên dưới.
 function _ledInBar(e) {
