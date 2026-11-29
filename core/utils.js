@@ -1305,12 +1305,12 @@ function cxMusicLibrary() {
 // Thẻ <audio> mặc áo của YT.Player (đúng những lệnh trình phát nhạc của thiệp + trang Thiết
 // lập dùng) để nhạc thư viện đi chung một luồng với YouTube. Sự kiện báo theo mã YT.PlayerState.
 const CX_PLAYER_STATE = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
-// opts.start = giây bắt đầu: stream thẳng từ kho (kho trả Range — cloudflare-media/worker.js), tua
-// lúc có metadata. opts.whole = tải TRỌN file (blob) rồi mới phát, chỉ trình nghe thử của trang
-// Thiết lập còn dùng; bấm phát lúc file chưa về thì phát CÂM bản trên kho để giữ quyền phát của
-// cú chạm (iOS chặn play() ngoài cú chạm). opts.onMeta(dur) = đã biết độ dài (0 = tải hỏng).
+// opts.whole = tải TRỌN file (blob) rồi mới phát: kho nhạc không trả Range nên <audio> trỏ thẳng
+// vào kho không tua được — cần cho giây bắt đầu `opts.start`. Bấm phát lúc file chưa về thì phát
+// CÂM bản trên kho để giữ quyền phát của cú chạm (iOS chặn play() ngoài cú chạm), file về mới ra
+// tiếng từ đúng giây đó. opts.onMeta(dur) = đã biết độ dài bản tua được (0 = tải hỏng).
 // WebKit (Safari, WebView của Messenger/Zalo trên iPhone) hay bỏ lệnh tua đặt lúc mới có metadata
-// rồi phát từ giây 0 → giữ câm và tua lại tới khi thấy ĐANG PHÁT đúng chỗ (settle).
+// rồi phát từ giây 0 → giữ câm và tua lại ở mỗi mốc tới khi thấy ĐANG PHÁT đúng chỗ (settle).
 function cxAudioPlayer(src, opts = {}) {
   const S = CX_PLAYER_STATE;
   const a = new Audio();
@@ -1320,7 +1320,7 @@ function cxAudioPlayer(src, opts = {}) {
   let whole = !!opts.whole; // true = còn chờ file
   let at = Math.max(0, opts.start || 0); // giây áp vào khi file về
   let want = false; // đã bấm phát (chờ file về thì phát tiếp)
-  let seekWait = at > 0; // chưa thấy phát tới `at` → còn câm
+  let seekWait = whole && at > 0; // chưa thấy phát tới `at` → còn câm
   let seekTries = 0;
   let objUrl = "";
   const meta = { title: opts.title || "", author: opts.author || "" };
@@ -1371,28 +1371,21 @@ function cxAudioPlayer(src, opts = {}) {
     state = s;
     opts.onStateChange?.({ target: p, data: s });
   };
-  // Chỉ đường stream giữ PLAYING lúc câm; trình nghe thử (`whole`) cần PLAYING ngay để bấm lần
-  // hai là "Dừng" (playMusicFromStart).
-  const hold = () => seekWait && !opts.whole;
-  a.addEventListener("playing", () => hold() || fire(S.PLAYING));
+  a.addEventListener("playing", () => fire(S.PLAYING));
   a.addEventListener("pause", () => a.ended || fire(S.PAUSED));
   a.addEventListener("ended", () => fire(S.ENDED));
   a.addEventListener("waiting", () => fire(S.BUFFERING));
-  // Đăng ký SAU listener "playing" ở trên: bỏ câm ngay trong lượt "playing" thì tự báo PLAYING.
   const unmute = () => {
-    const held = hold();
     seekWait = false;
     a.muted = false;
-    if (held && !a.paused) fire(S.PLAYING);
   };
-  // Chỉ tin vị trí khi đang phát THẬT (đủ dữ liệu, không đang tua): currentTime đọc ngay sau lệnh
-  // tua có thể đúng rồi bị trả về 0 lúc bắt đầu phát. Đang dừng/đang tua thì không tua lại — mỗi
-  // lệnh tua là một request Range mới, mạng yếu mà tua dồn thì càng lâu ra tiếng; WebKit lúc dừng
-  // còn bỏ lệnh rồi bắn `seeked` liên tục. Nhất quyết không tua được thì phát từ đầu.
+  // Chỉ tin vị trí khi đang phát thật: currentTime đọc ngay sau lệnh tua có thể đúng rồi bị
+  // trả về 0 lúc bắt đầu phát. Trình duyệt nhất quyết không cho tua thì thà phát từ đầu còn hơn câm.
   const settle = () => {
-    if (!seekWait || whole || a.paused || a.seeking || a.readyState < 3) return;
+    if (!seekWait || whole) return;
     const t = a.currentTime || 0;
-    if (t >= at - 1 && t < at + 5) return unmute();
+    if (!a.paused && t >= at - 1 && t < at + 5) return unmute();
+    if (t >= at - 1 && t < at + 5) return; // đã tới chỗ, chờ phát
     if (++seekTries > 12) {
       console.warn("cxAudioPlayer: không tua được tới giây", at);
       return unmute();
@@ -1404,20 +1397,7 @@ function cxAudioPlayer(src, opts = {}) {
   ["loadeddata", "canplay", "playing", "seeked", "timeupdate"].forEach((ev) => a.addEventListener(ev, settle));
   a.src = src;
   if (!opts.whole) {
-    a.addEventListener(
-      "loadedmetadata",
-      () => {
-        const dur = p.getDuration();
-        if (seekWait) {
-          if (dur) at = Math.min(at, dur - 1);
-          try {
-            a.currentTime = at;
-          } catch (e) {}
-        }
-        opts.onMeta?.(dur);
-      },
-      { once: true },
-    );
+    a.addEventListener("loadedmetadata", () => opts.onMeta?.(p.getDuration()), { once: true });
   } else {
     fetch(src)
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error("HTTP " + r.status))))

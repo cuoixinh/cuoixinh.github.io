@@ -53,7 +53,7 @@ hinh-nen-led/            "Nền sân khấu" — mẫu màn chờ chiếu lặp 
 tao-slide/               "Tạo Slide" — công cụ NỘI BỘ dựng slide trình chiếu cho khách (mẫu ở templates/, bộ vẽ canvas ở engine/)
 mau-slide/               "Mẫu Slide" — trang quảng cáo: video YouTube khung ngang từng mẫu slide (mã ở `youtube` của tao-slide/templates.js) + nút "Gửi Messenger"
 poster/                  "Ảnh TikTok" — loạt ảnh ghép lời lên ảnh cưới để đăng bài nhiều ảnh (canvas riêng, không dùng bộ vẽ slide)
-cloudflare-media/        Kho nhạc thư viện của Tạo Slide + nhạc nền thiệp (Worker file tĩnh ở tài khoản Cloudflare phụ, cuoixinh-media.cx-music.workers.dev; `worker.js` trả Range cho /songs/* — iPhone thiếu Range là phát khựng) — file nhạc KHÔNG vào git
+cloudflare-media/        Kho nhạc thư viện của Tạo Slide (Worker file tĩnh ở tài khoản Cloudflare phụ, cuoixinh-media.cx-music.workers.dev) — file nhạc KHÔNG vào git
 worker/                  Worker của site chính — trả trang thiệp tại /<slug> + thẻ og:*
 ```
 
