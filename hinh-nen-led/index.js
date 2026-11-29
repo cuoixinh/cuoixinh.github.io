@@ -408,6 +408,29 @@ function _ledCueSync() {
     _ledCueRender();
   } else _ledPhRender();
   _ledCueTimes();
+  _ledCueThumbs(P);
+}
+
+// Ảnh nhỏ 16:9 của từng cảnh: khung tĩnh lúc chữ đã hiện đủ (trước khi chuyển cảnh), vẽ lại mỗi
+// lần dựng (P mới) — cảnh không có ảnh vẫn có hình để nhận ra.
+let _ledThumbP = null;
+function _ledCueThumbs(P) {
+  if (!P || P === _ledThumbP) return;
+  _ledThumbP = P;
+  const lis = _ledEl("led-cues").children;
+  const w = 128;
+  P.scenes.forEach((c, i) => {
+    const box = lis[i]?.querySelector(".sc-cue-thumb");
+    if (!box) return;
+    let cv = box.querySelector("canvas");
+    if (!cv) {
+      cv = document.createElement("canvas");
+      box.appendChild(cv);
+    }
+    cv.width = w;
+    cv.height = Math.round((w * P.H) / P.W);
+    CXSlideEngine.frame(cv.getContext("2d"), P, P.starts[i] + (c.still ?? c.dur / 2), { loop: true });
+  });
 }
 
 function _ledCueRender() {
@@ -448,6 +471,7 @@ function _ledCueRender() {
   _ledEl("led-tx-reset").classList.toggle("hidden", !Object.keys(_ledTexts()).length);
   _ledCueAt = "";
   _ledPhSig = "";
+  _ledThumbP = null;
   _ledPhRender();
 }
 
@@ -512,7 +536,6 @@ function _ledPhRender() {
     const photos = c.photos || [];
     if (!li || !photos.length) return;
     li.classList.toggle("is-own", photos.some((p) => _ledOwn(p.key)));
-    li.querySelector(".sc-cue-thumb").innerHTML = img(photos[0]);
     const box = li.querySelector(".sc-phbox");
     if (!box) return;
     if (photos.length === 1) {
@@ -810,12 +833,16 @@ async function ledPhotosReset() {
   _ledBuild(true);
 }
 
-// ── Tab của bảng chỉnh (Cảnh · Mẫu · Thiệp — mới vào mở Mẫu, HTML khai sẵn --i: 1): một dải
-// .cx-seg, con trượt theo --i. ──
-const _LED_TABS = ["scenes", "tpl", "data"];
+// ── Tab của bảng chỉnh (Cảnh · Thiệp · Mẫu — cùng thứ tự Tạo Slide; mới vào mở Mẫu, HTML khai sẵn
+// --i: 2): một dải .cx-seg, con trượt theo --i. ──
+const _LED_TABS = ["scenes", "data", "tpl"];
+// Bố cục bàn dựng (trang không cuộn, bảng chỉnh tự cuộn) — chuỗi phải khớp @media .sc-studio ở
+// styles/_tao-slide.css.
+const _LED_STUDIO = matchMedia("(min-width: 1024px) and (min-height: 600px)");
 function ledTab(id) {
   const i = Math.max(0, _LED_TABS.indexOf(id));
   const seg = _ledEl("led-tabs");
+  const moved = seg.style.getPropertyValue("--i").trim() !== String(i);
   seg.style.setProperty("--i", String(i));
   seg.querySelectorAll("[data-tab]").forEach((b) => {
     const on = b.dataset.tab === _LED_TABS[i];
@@ -826,7 +853,55 @@ function ledTab(id) {
   _LED_TABS.forEach((t, k) => _ledEl(`led-tab-${t}`).classList.toggle("hidden", k !== i));
   // Ô chữ đo chiều cao theo nội dung — vẽ lúc tab đang ẩn thì đo ra 0, đo lại khi tab hiện.
   if (_LED_TABS[i] === "scenes") _ledEl("led-cues").querySelectorAll(".sc-scene.is-open .sc-tx-in").forEach(_ledGrow);
+  // Sang tab KHÁC thì mở từ đầu nội dung; bấm tab là hiện lại navbar dưới.
+  if (moved && _LED_STUDIO.matches) document.querySelector(".sc-panel").scrollTop = 0;
+  else if (moved && scrollY > _ledTabTopY()) scrollTo({ top: _ledTabTopY() });
+  _ledNavShow(true);
 }
+
+// Mốc ghim của dải tab (.sc-tabs-bar): dưới lg nằm ngay dưới khung chiếu (cao --sc-stage-h), từ lg
+// dưới tiêu đề cột phải (--sc-head-h).
+if (typeof ResizeObserver === "function") {
+  const head = _ledEl("led-head");
+  const stage = document.querySelector(".sc-stage");
+  const app = _ledEl("led-app");
+  const ro = new ResizeObserver(() => {
+    app.style.setProperty("--sc-head-h", `${head.offsetHeight}px`);
+    app.style.setProperty("--sc-stage-h", `${stage.offsetHeight}px`);
+  });
+  ro.observe(head);
+  ro.observe(stage);
+}
+
+// Navbar dưới (điện thoại), cờ body.sc-nav-off — như Tạo Slide: cuộn XUỐNG trong nội dung tab là
+// trượt khuất; hiện lại khi bấm tab, khi vuốt lên nhanh, hoặc khi về tới đầu tab.
+const _LED_NAV_WIN = 120;
+const _LED_NAV_V = 0.6;
+function _ledTabTopY() {
+  const bar = document.querySelector(".sc-tabs-bar");
+  const panel = document.querySelector(".sc-panel");
+  return Math.max(0, panel.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(bar).top) || 0));
+}
+const _ledNavShow = (on) => document.body.classList.toggle("sc-nav-off", !on && !_LED_STUDIO.matches);
+let _ledNavPts = []; // [thời điểm, scrollY] các nhịp cuộn gần nhất CÙNG một chiều
+addEventListener(
+  "scroll",
+  () => {
+    const now = performance.now();
+    const y = scrollY;
+    const last = _ledNavPts[_ledNavPts.length - 1];
+    if (y <= _ledTabTopY() + 4) _ledNavShow(true);
+    else if (last && y > last[1]) _ledNavShow(false);
+    const up = !!last && y < last[1];
+    const prev = _ledNavPts.length > 1 && _ledNavPts[_ledNavPts.length - 2][1] > last[1];
+    _ledNavPts = (last && up !== prev ? [last] : _ledNavPts).filter((p) => now - p[0] <= _LED_NAV_WIN);
+    _ledNavPts.push([now, y]);
+    if (!up) return;
+    const [t0, y0] = _ledNavPts[0];
+    if (y0 - y >= 24 && (y0 - y) / Math.max(16, now - t0) >= _LED_NAV_V) _ledNavShow(true);
+  },
+  { passive: true },
+);
 _ledEl("led-tabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-tab]");
   if (b) ledTab(b.dataset.tab);
@@ -1015,12 +1090,48 @@ _ledCv.addEventListener("pointermove", (e) => {
 });
 _ledCv.addEventListener("pointerleave", () => (_ledPtr = null));
 
-// Bấm thẳng lên màn (khi chưa toàn màn): trúng chữ/ảnh thì mở đúng ô sửa, chỗ khác thì toàn màn.
-_ledEl("led-screen").addEventListener("click", (e) => {
-  if (_ledFullOn || e.target.closest("button")) return;
+// Bàn điều khiển nổi trong màn (y như _scOv của Tạo Slide): rê chuột trên màn là hiện, chạm chỗ
+// trống thì bật/tắt; hiện rồi tự ẩn sau _LED_OV_MS, bấm ra ngoài màn là ẩn. Không ẩn khi chuột
+// đang nằm trên thanh, đang focus một nút trong đó, đang mở menu Tải xuống hay đang tạo video.
+const _LED_OV_MS = 3000;
+const _ledScr = _ledEl("led-screen");
+const _ledOvBar = _ledScr.querySelector(".sc-bar");
+let _ledOvT = 0;
+let _ledOvHover = false;
+const _ledOvHold = () =>
+  _ledOvHover ||
+  _ledOvBar.contains(document.activeElement) ||
+  _ledOvBar.classList.contains("is-run") ||
+  !!_ledEl("led-dl-pop")?.isOpen;
+function _ledOv(on) {
+  clearTimeout(_ledOvT);
+  _ledScr.classList.toggle("sc-ov-on", on);
+  if (on) _ledOvLater();
+}
+function _ledOvLater() {
+  clearTimeout(_ledOvT);
+  _ledOvT = setTimeout(() => (_ledOvHold() ? _ledOvLater() : _ledOv(false)), _LED_OV_MS);
+}
+_ledCv.addEventListener("pointermove", (e) => e.pointerType === "mouse" && !_ledFullOn && _ledOv(true));
+_ledOvBar.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && (_ledOvHover = true));
+_ledOvBar.addEventListener("pointerleave", () => {
+  _ledOvHover = false;
+  if (_ledScr.classList.contains("sc-ov-on")) _ledOvLater();
+});
+_ledOvBar.addEventListener("pointerdown", () => _ledOv(true));
+_ledOvBar.addEventListener("focusin", () => _ledOv(true));
+document.addEventListener("pointerdown", (e) => {
+  if (!_ledScr.classList.contains("sc-ov-on") || _ledScr.contains(e.target) || _ledEl("led-dl-pop")?.contains(e.target)) return;
+  _ledOv(false);
+});
+
+// Bấm thẳng lên màn (khi chưa toàn màn): trúng chữ/ảnh thì mở đúng ô sửa, chỗ khác thì bật/tắt bàn
+// điều khiển (chuột thì luôn hiện) — toàn màn chỉ qua nút "Trình chiếu", như Tạo Slide.
+_ledScr.addEventListener("click", (e) => {
+  if (_ledFullOn || e.target.closest("button, .sc-bar")) return;
   const P = _ledP.get(_ledS.tpl);
   const h = P ? _ledHit(P, _ledToDesign(e, P)) : null;
-  if (!h) return ledFull(true);
+  if (!h) return _ledOv(e.pointerType === "mouse" || !_ledScr.classList.contains("sc-ov-on"));
   _ledShowScene(h.scene);
   _ledPicked = { ...h, at: performance.now() };
   _ledEditFromScreen(h);
@@ -1237,6 +1348,7 @@ function ledLogin() {
   _ledEl("led-real").classList.toggle("hidden", !_ledS.real);
   _ledBuild();
   requestAnimationFrame(_ledTick);
+  _ledOv(true); // hiện bàn điều khiển một lượt cho khách biết nó nằm ở đây
   _ledS.user = await CXAuth.getUser();
   if (_ledS.real) ledLoadList();
   // Lấy phiên TRƯỚC rồi mới nghe onChange, không thì lần đồng bộ đầu tải hai lần.

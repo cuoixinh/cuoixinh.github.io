@@ -30,13 +30,16 @@
     <link rel="stylesheet" href="../styles/build.css" />
     <script src="../core/helpers/no-zoom.js"></script>
     <script src="../core/helpers/no-inspect.js"></script>
+    <!-- --vh: chiều cao khung chiếu ghim tính theo màn, không nhảy khi thanh URL ẩn/hiện. -->
+    <script src="../core/helpers/vh-lock.js"></script>
   </head>
-  <body class="font-inter text-gray-800 bg-white min-h-screen pb-[72px] md:pb-0 md:pt-20">
+  <body class="sc-body font-inter text-gray-800 bg-white min-h-screen pb-[72px] md:pb-0 md:pt-20">
     <!-- "Nền sân khấu": cùng bố cục + tông màu với Tạo Slide (lớp .sc-* dùng chung) — đầu trang ·
-         sân khấu (màn LED vẽ mẫu đang chọn + nút chiếu/tải, GHIM khi cuộn) · bảng chỉnh ba tab
-         (Cảnh · Mẫu · Thiệp — mới vào mở Mẫu). Từ lg sân khấu bên trái, bảng chỉnh bên phải. Logic ở index.js. -->
-    <main id="led-app" class="sc-app led-app">
-      <header class="sc-head">
+         sân khấu (màn LED vẽ mẫu đang chọn + bàn điều khiển nổi, GHIM khi cuộn) · bảng chỉnh ba tab
+         (Cảnh · Thiệp · Mẫu — mới vào mở Mẫu). Máy tính: bố cục .sc-studio không dock (trang không
+         cuộn, bảng chỉnh tự cuộn). Logic ở index.js. -->
+    <main id="led-app" class="sc-app sc-studio led-app">
+      <header id="led-head" class="sc-head sc-head-pin">
         <h1 class="tg-title">Nền sân khấu</h1>
         <p class="sc-sub">Màn chờ chiếu lặp lên LED sân khấu trong lúc đón khách.</p>
       </header>
@@ -49,35 +52,36 @@
           <button type="button" class="led-full-x" onclick="ledFull(false)" aria-label="Thoát toàn màn hình" title="Thoát (Esc)">
             <i data-lucide="x"></i>
           </button>
-        </div>
-        <!-- Bàn điều khiển dưới màn (cùng kiểu Tạo Slide, không có nút nhạc): dải cảnh (bấm là chiếu
-             cảnh đó) · cụm phát · Tải xuống (lúc tạo video kiêm thanh tiến độ) · Trình chiếu. -->
-        <div class="sc-bar">
-          <div class="sc-line">
-            <div id="led-track" class="sc-track" role="group" aria-label="Các cảnh"></div>
-            <p class="sc-ctl-time"><output id="led-now">0:00</output><span class="sc-ctl-sep">/</span><span id="led-total">–:––</span></p>
-          </div>
-          <div id="led-ctl" class="sc-ctl is-playing" role="group" aria-label="Điều khiển màn LED">
-            <x-button variant="bare" icon-only icon="skip-back" class="sc-ctl-btn" data-ctl="prev" aria-label="Cảnh trước" title="Cảnh trước"></x-button>
-            <x-button variant="bare" icon-only class="sc-ctl-btn sc-ctl-play" data-ctl="play" aria-label="Phát / tạm dừng" title="Phát / tạm dừng">
-              <span class="sc-ctl-i-pause"><i data-lucide="pause"></i></span><span class="sc-ctl-i-play"><i data-lucide="play"></i></span>
-            </x-button>
-            <x-button variant="bare" icon-only icon="skip-forward" class="sc-ctl-btn" data-ctl="next" aria-label="Cảnh sau" title="Cảnh sau"></x-button>
-          </div>
-          <div class="sc-acts">
-            <!-- Đặt hình nền lên màn chiếu của ảnh hội trường — đúng khung của video TikTok. -->
-            <x-button id="led-hall-btn" variant="bare" icon="projector" onclick="ledHall()" class="sc-ghost sc-hall-btn" aria-pressed="false" aria-label="Xem trên màn chiếu hội trường">
-              <span class="sc-act-t">Màn chiếu</span>
-            </x-button>
-            <x-button id="led-dl" variant="bare" icon="download" class="sc-ghost sc-ex-btn" aria-haspopup="menu">
-              <span id="led-dl-t" class="sc-act-t">Tải xuống</span>
-            </x-button>
-            <x-button id="led-stop" variant="bare" icon="x" onclick="ledCancel()" class="sc-ghost sc-ex-stop hidden" aria-label="Huỷ tạo video">
-              <span class="sc-act-t">Huỷ</span>
-            </x-button>
-            <x-button variant="bare" icon="maximize" onclick="ledFull(true)" class="sc-play">
-              <span class="sc-act-t">Trình chiếu</span>
-            </x-button>
+          <!-- Bàn điều khiển NỔI trong màn (y như Tạo Slide, không có nút nhạc): ẩn sẵn, rê chuột lên
+               màn hoặc chạm vào chỗ trống thì hiện, để yên 3 giây thì ẩn (index.js _ledOv). Dải cảnh
+               (bấm là chiếu cảnh đó) · cụm phát · Màn chiếu · Tải xuống (kiêm thanh tiến độ) · Trình chiếu. -->
+          <div class="sc-bar">
+            <div class="sc-line">
+              <div id="led-track" class="sc-track" role="group" aria-label="Các cảnh"></div>
+              <p class="sc-ctl-time"><output id="led-now">0:00</output><span class="sc-ctl-sep">/</span><span id="led-total">–:––</span></p>
+            </div>
+            <div id="led-ctl" class="sc-ctl is-playing" role="group" aria-label="Điều khiển màn LED">
+              <x-button variant="bare" icon-only icon="skip-back" class="sc-ctl-btn" data-ctl="prev" aria-label="Cảnh trước" title="Cảnh trước"></x-button>
+              <x-button variant="bare" icon-only class="sc-ctl-btn sc-ctl-play" data-ctl="play" aria-label="Phát / tạm dừng" title="Phát / tạm dừng">
+                <span class="sc-ctl-i-pause"><i data-lucide="pause"></i></span><span class="sc-ctl-i-play"><i data-lucide="play"></i></span>
+              </x-button>
+              <x-button variant="bare" icon-only icon="skip-forward" class="sc-ctl-btn" data-ctl="next" aria-label="Cảnh sau" title="Cảnh sau"></x-button>
+            </div>
+            <div class="sc-acts">
+              <!-- Đặt hình nền lên màn chiếu của ảnh hội trường — đúng khung của video TikTok. -->
+              <x-button id="led-hall-btn" variant="bare" icon="projector" onclick="ledHall()" class="sc-ghost sc-hall-btn" aria-pressed="false" aria-label="Xem trên màn chiếu hội trường">
+                <span class="sc-act-t">Màn chiếu</span>
+              </x-button>
+              <x-button id="led-dl" variant="bare" icon="download" class="sc-ghost sc-ex-btn" aria-haspopup="menu">
+                <span id="led-dl-t" class="sc-act-t">Tải xuống</span>
+              </x-button>
+              <x-button id="led-stop" variant="bare" icon="x" onclick="ledCancel()" class="sc-ghost sc-ex-stop hidden" aria-label="Huỷ tạo video">
+                <span class="sc-act-t">Huỷ</span>
+              </x-button>
+              <x-button variant="bare" icon="maximize" onclick="ledFull(true)" class="sc-play">
+                <span class="sc-act-t">Trình chiếu</span>
+              </x-button>
+            </div>
           </div>
         </div>
       </section>
@@ -85,14 +89,43 @@
       <x-popover id="led-dl-pop" anchor="#led-dl" placement="bottom" align="start" width="240"></x-popover>
 
       <div class="sc-panel">
-        <div id="led-tabs" class="cx-seg sc-tabs led-tabs" role="tablist" aria-label="Chỉnh hình nền" style="--n: 3; --i: 1">
+        <!-- Dải tab luôn ghim: dưới lg ngay dưới khung chiếu, từ lg đầu cột phải (_tao-slide.css). -->
+        <div class="sc-tabs-bar">
+        <div id="led-tabs" class="cx-seg sc-tabs" role="tablist" aria-label="Chỉnh hình nền" style="--n: 3; --i: 2">
           <button type="button" class="cx-seg-btn" role="tab" id="led-tabbtn-scenes" data-tab="scenes" aria-selected="false" aria-controls="led-tab-scenes" tabindex="-1">Cảnh</button>
-          <button type="button" class="cx-seg-btn is-on" role="tab" id="led-tabbtn-tpl" data-tab="tpl" aria-selected="true" aria-controls="led-tab-tpl">Mẫu</button>
           <button type="button" class="cx-seg-btn" role="tab" id="led-tabbtn-data" data-tab="data" aria-selected="false" aria-controls="led-tab-data" tabindex="-1">Thiệp</button>
+          <button type="button" class="cx-seg-btn is-on" role="tab" id="led-tabbtn-tpl" data-tab="tpl" aria-selected="true" aria-controls="led-tab-tpl">Mẫu</button>
+        </div>
         </div>
 
+        <!-- Tab Cảnh (y như tab Cảnh của Tạo Slide): mỗi cảnh một dòng, mở ra là khối đổi ảnh + ô sửa
+             chữ của cảnh đó (index.js vẽ). Ảnh/chữ khách đổi chỉ cất trên máy (IndexedDB + localStorage). -->
+        <section id="led-tab-scenes" class="sc-tab hidden" role="tabpanel" aria-labelledby="led-tabbtn-scenes">
+          <!-- Thời lượng cả vòng (hệ số 0,5×–2× thời lượng mẫu), cùng khối .sc-time của Tạo Slide. -->
+          <div class="sc-time" role="group" aria-labelledby="led-time-l">
+            <div class="sc-time-head">
+              <span id="led-time-l" class="sc-time-l"><i data-lucide="clock"></i>Thời lượng cả vòng</span>
+              <x-button id="led-time-reset" variant="bare" icon="rotate-ccw" onclick="ledTimingReset()" class="sc-time-reset hidden">Mặc định</x-button>
+            </div>
+            <p class="sc-time-v"><output id="led-time-total" for="led-speed">–:––</output><span id="led-time-def" class="sc-time-def"></span></p>
+            <input id="led-speed" type="range" class="sc-range" min="0.5" max="2" step="0.05" value="1" aria-label="Thời lượng cả vòng" />
+            <div class="sc-range-ends"><span>Nhanh hơn</span><span>Chậm hơn</span></div>
+          </div>
+          <ol id="led-cues" class="sc-cues"></ol>
+          <input id="led-ph-file" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+          <div class="sc-foot">
+            <x-button id="led-tx-reset" variant="bare" icon="rotate-ccw" onclick="ledTextsReset()" class="mi-btn mi-btn--soft hidden">
+              Về lời mẫu
+            </x-button>
+            <x-button id="led-ph-reset" variant="bare" icon="rotate-ccw" onclick="ledPhotosReset()" class="mi-btn mi-btn--soft hidden">
+              Về ảnh của thiệp
+            </x-button>
+          </div>
+          <p class="sc-fine">Bấm thẳng vào chữ hoặc ảnh trên màn để sửa; xoá trắng một dòng chữ là bỏ dòng đó. Phím cách: tạm dừng, mũi tên: chuyển cảnh, Esc: thoát toàn màn.</p>
+          <p class="sc-fine">Ảnh bạn đổi, chữ bạn sửa và thời gian bạn chỉnh chỉ lưu trên máy này, không tải lên đâu cả.</p>
+        </section>
+
         <section id="led-tab-data" class="sc-tab hidden" role="tabpanel" aria-labelledby="led-tabbtn-data">
-          <p class="sc-lead">Lấy tên, ngày cưới và ảnh từ thiệp của bạn.</p>
           <label class="sc-check">
             <span class="sc-check-text">
               <span class="sc-check-title">Dùng thiệp của tôi</span>
@@ -134,36 +167,7 @@
         </section>
 
         <section id="led-tab-tpl" class="sc-tab" role="tabpanel" aria-labelledby="led-tabbtn-tpl">
-          <p class="sc-lead">Chọn một mẫu, màn LED đổi theo ngay.</p>
           <div id="led-grid" class="sc-tpls"></div>
-        </section>
-
-        <!-- Tab Cảnh (y như tab Cảnh của Tạo Slide): mỗi cảnh một dòng, mở ra là khối đổi ảnh + ô sửa
-             chữ của cảnh đó (index.js vẽ). Ảnh/chữ khách đổi chỉ cất trên máy (IndexedDB + localStorage). -->
-        <section id="led-tab-scenes" class="sc-tab hidden" role="tabpanel" aria-labelledby="led-tabbtn-scenes">
-          <p class="sc-lead">Bấm thẳng vào chữ hoặc ảnh trên màn, hoặc chọn một cảnh dưới đây để đổi ảnh, sửa chữ và chỉnh thời gian cảnh. Xoá trắng một dòng chữ là bỏ dòng đó.</p>
-          <!-- Thời lượng cả vòng (hệ số 0,5×–2× thời lượng mẫu), cùng khối .sc-time của Tạo Slide. -->
-          <div class="sc-time" role="group" aria-labelledby="led-time-l">
-            <div class="sc-time-head">
-              <span id="led-time-l" class="sc-time-l"><i data-lucide="clock"></i>Thời lượng cả vòng</span>
-              <x-button id="led-time-reset" variant="bare" icon="rotate-ccw" onclick="ledTimingReset()" class="sc-time-reset hidden">Mặc định</x-button>
-            </div>
-            <p class="sc-time-v"><output id="led-time-total" for="led-speed">–:––</output><span id="led-time-def" class="sc-time-def"></span></p>
-            <input id="led-speed" type="range" class="sc-range" min="0.5" max="2" step="0.05" value="1" aria-label="Thời lượng cả vòng" />
-            <div class="sc-range-ends"><span>Nhanh hơn</span><span>Chậm hơn</span></div>
-          </div>
-          <ol id="led-cues" class="sc-cues"></ol>
-          <input id="led-ph-file" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
-          <div class="sc-foot">
-            <x-button id="led-tx-reset" variant="bare" icon="rotate-ccw" onclick="ledTextsReset()" class="mi-btn mi-btn--soft hidden">
-              Về lời mẫu
-            </x-button>
-            <x-button id="led-ph-reset" variant="bare" icon="rotate-ccw" onclick="ledPhotosReset()" class="mi-btn mi-btn--soft hidden">
-              Về ảnh của thiệp
-            </x-button>
-          </div>
-          <p class="sc-keys">Phím cách: tạm dừng. Mũi tên: chuyển cảnh. Bấm vào màn để chiếu toàn màn hình, Esc để thoát.</p>
-          <p class="sc-fine">Ảnh bạn đổi, chữ bạn sửa và thời gian bạn chỉnh chỉ lưu trên máy này, không tải lên đâu cả.</p>
         </section>
       </div>
     </main>
