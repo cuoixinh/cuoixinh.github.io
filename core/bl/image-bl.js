@@ -46,14 +46,14 @@ class ImageBL {
   // Mỗi thiệp một thư mục `w/<storage_key>/` (mã ngẫu nhiên do DB sinh, KHÔNG phải
   // wedding_id — đường dẫn ảnh là công khai). Server chỉ nhận ảnh mới nằm trong thư
   // mục của chính thiệp, nên chưa có mã (thiệp chưa lên DB) là không upload.
-  async uploadSingleImage(storageKey, fieldName, file) {
+  // `opts` chuyển thẳng cho StorageDAL.uploadFile (onProgress).
+  async uploadSingleImage(storageKey, fieldName, file, opts) {
     if (!/^[0-9a-f]{32}$/.test(storageKey || "")) {
       throw new Error("Thiệp chưa lưu lên hệ thống, chưa tải ảnh được");
     }
     const filename = `w/${storageKey}/${ImageBL.safeField(fieldName)}-${ImageBL.randomId()}.${ImageBL.safeExt(file)}`;
 
-    // Upload to storage
-    return await this.storage.uploadFile(filename, file);
+    return await this.storage.uploadFile(filename, file, opts);
   }
 
   generateUUID() {
