@@ -1302,13 +1302,75 @@ function cxMusicLibrary() {
   return _cxLibReq;
 }
 
+// Đọc trọn thân phản hồi thành Blob; onHead(dur) nhận độ dài mp3 ngay khi đủ byte đầu
+// (content-length + khung đầu). alive() trả false = trình phát đã huỷ → bỏ tải, trả null.
+async function _cxReadAudio(res, alive, onHead) {
+  const reader = res.body?.getReader?.();
+  if (!reader) return res.blob();
+  const size = Number(res.headers.get("content-length")) || 0;
+  const parts = [];
+  let got = 0;
+  let next = onHead && size ? 16384 : Infinity; // ngưỡng thử đọc độ dài (nhân đôi mỗi lần trượt)
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (!alive()) {
+      reader.cancel().catch(() => {});
+      return null;
+    }
+    if (done) break;
+    parts.push(value);
+    got += value.length;
+    if (got < next) continue;
+    const head = new Uint8Array(got);
+    parts.reduce((o, c) => (head.set(c, o), o + c.length), 0);
+    const dur = cxMp3Duration(head, size);
+    if (dur) {
+      next = Infinity;
+      onHead(dur);
+    } else next = got > 4194304 ? Infinity : got * 2;
+  }
+  return new Blob(parts, { type: res.headers.get("content-type") || "audio/mpeg" });
+}
+
+// Độ dài (giây) của file mp3 từ các byte đầu + tổng cỡ file: khung Xing/Info/VBRI nếu có (VBR),
+// không thì tính theo bitrate khung đầu (CBR). 0 = chưa đủ byte / không phải MPEG Layer III.
+function cxMp3Duration(u8, size) {
+  let i = 0;
+  if (u8[0] === 0x49 && u8[1] === 0x44 && u8[2] === 0x33) {
+    i = 10 + ((u8[6] & 127) << 21 | (u8[7] & 127) << 14 | (u8[8] & 127) << 7 | (u8[9] & 127));
+    if (u8[5] & 0x10) i += 10;
+  }
+  const BR1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  const BR2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  const be32 = (o) => ((u8[o] << 24) | (u8[o + 1] << 16) | (u8[o + 2] << 8) | u8[o + 3]) >>> 0;
+  const tag = (o, t) => [...t].every((c, k) => u8[o + k] === c.charCodeAt(0));
+  for (const end = Math.min(u8.length - 200, i + 65536); i < end; i++) {
+    if (u8[i] !== 0xff || (u8[i + 1] & 0xe0) !== 0xe0) continue;
+    const ver = (u8[i + 1] >> 3) & 3; // 3 = MPEG1, 2 = MPEG2, 0 = MPEG2.5
+    const bri = u8[i + 2] >> 4;
+    const sri = (u8[i + 2] >> 2) & 3;
+    if (ver === 1 || ((u8[i + 1] >> 1) & 3) !== 1 || !bri || bri === 15 || sri === 3) continue;
+    const v1 = ver === 3;
+    const rate = [44100, 48000, 32000][sri] / (v1 ? 1 : ver === 2 ? 2 : 4);
+    const spf = v1 ? 1152 : 576;
+    const mono = u8[i + 3] >> 6 === 3;
+    const x = i + 4 + (v1 ? (mono ? 17 : 32) : mono ? 9 : 17);
+    if ((tag(x, "Xing") || tag(x, "Info")) && u8[x + 7] & 1) return (be32(x + 8) * spf) / rate;
+    if (tag(i + 36, "VBRI")) return (be32(i + 50) * spf) / rate;
+    return size > i ? ((size - i) * 8) / ((v1 ? BR1 : BR2)[bri] * 1000) : 0;
+  }
+  return 0;
+}
+
 // Thẻ <audio> mặc áo của YT.Player (đúng những lệnh trình phát nhạc của thiệp + trang Thiết
 // lập dùng) để nhạc thư viện đi chung một luồng với YouTube. Sự kiện báo theo mã YT.PlayerState.
 const CX_PLAYER_STATE = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
 // opts.whole = tải TRỌN file (blob) rồi mới phát: kho nhạc không trả Range nên <audio> trỏ thẳng
 // vào kho không tua được — cần cho giây bắt đầu `opts.start`. Bấm phát lúc file chưa về thì phát
 // CÂM bản trên kho để giữ quyền phát của cú chạm (iOS chặn play() ngoài cú chạm), file về mới ra
-// tiếng từ đúng giây đó. opts.onMeta(dur) = đã biết độ dài bản tua được (0 = tải hỏng).
+// tiếng từ đúng giây đó. opts.onMeta(dur) = đã biết độ dài bản tua được (0 = tải hỏng) — gọi MỘT lần.
+// opts.earlyMeta = đọc độ dài ngay từ đầu file mp3 lúc đang tải (Safari/iPhone không nạp media
+// trước cú bấm phát, chờ loadedmetadata là thanh giây bắt đầu đứng 0:00 tới khi bấm ▶).
 // WebKit (Safari, WebView của Messenger/Zalo trên iPhone) hay bỏ lệnh tua đặt lúc mới có metadata
 // rồi phát từ giây 0 → giữ câm và tua lại ở mỗi mốc tới khi thấy ĐANG PHÁT đúng chỗ (settle).
 function cxAudioPlayer(src, opts = {}) {
@@ -1323,6 +1385,13 @@ function cxAudioPlayer(src, opts = {}) {
   let seekWait = whole && at > 0; // chưa thấy phát tới `at` → còn câm
   let seekTries = 0;
   let objUrl = "";
+  let estDur = 0; // độ dài đọc từ đầu file (earlyMeta) khi <audio> chưa nạp
+  let metaSent = false;
+  const sendMeta = (dur) => {
+    if (metaSent) return;
+    metaSent = true;
+    opts.onMeta?.(dur);
+  };
   const meta = { title: opts.title || "", author: opts.author || "" };
   const p = {
     playVideo() {
@@ -1350,7 +1419,7 @@ function cxAudioPlayer(src, opts = {}) {
       a.volume = Math.max(0, Math.min(1, (Number(v) || 0) / 100));
     },
     getCurrentTime: () => (whole || seekWait ? at : a.currentTime || 0),
-    getDuration: () => (!whole && Number.isFinite(a.duration) ? a.duration : 0),
+    getDuration: () => (!whole && Number.isFinite(a.duration) ? a.duration : estDur),
     getPlayerState: () => state,
     getVideoData: () => ({ title: meta.title, author: meta.author, video_id: "" }),
     setMeta(m) {
@@ -1395,14 +1464,20 @@ function cxAudioPlayer(src, opts = {}) {
     } catch (e) {}
   };
   ["loadeddata", "canplay", "playing", "seeked", "timeupdate"].forEach((ev) => a.addEventListener(ev, settle));
+  const onHead = (dur) => {
+    if (!whole || dur <= 1) return;
+    estDur = dur;
+    at = Math.min(at, dur - 1);
+    sendMeta(dur);
+  };
   a.src = src;
   if (!opts.whole) {
-    a.addEventListener("loadedmetadata", () => opts.onMeta?.(p.getDuration()), { once: true });
+    a.addEventListener("loadedmetadata", () => sendMeta(p.getDuration()), { once: true });
   } else {
     fetch(src)
-      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error("HTTP " + r.status))))
+      .then((r) => (r.ok ? _cxReadAudio(r, () => whole, opts.earlyMeta && onHead) : Promise.reject(new Error("HTTP " + r.status))))
       .then((b) => {
-        if (!whole) return; // đã destroy trong lúc tải
+        if (!whole || !b) return; // đã destroy trong lúc tải
         objUrl = URL.createObjectURL(b);
         a.addEventListener(
           "loadedmetadata",
@@ -1414,7 +1489,7 @@ function cxAudioPlayer(src, opts = {}) {
               a.currentTime = at;
             } catch (e) {}
             if (!seekWait) a.muted = false;
-            opts.onMeta?.(dur);
+            sendMeta(dur);
             if (want) a.play()?.catch?.(() => {});
           },
           { once: true },
@@ -1427,9 +1502,11 @@ function cxAudioPlayer(src, opts = {}) {
         console.error("cxAudioPlayer: không tải được file nhạc", e);
         if (!whole) return;
         whole = false;
+        estDur = 0;
         unmute();
         a.preload = "auto";
-        opts.onMeta?.(0);
+        metaSent = false;
+        sendMeta(0);
         if (want) a.play()?.catch?.(() => {});
       });
   }

@@ -243,6 +243,9 @@ function _showMusicStart(sec) {
   if (range) {
     range.value = String(sec || 0);
     window.CXProgress?.paint(range);
+    // Thanh còn mờ (max chưa có) thì value bị ép về 0 — số hiện vẫn phải là giây đã lưu.
+    const out = range.disabled && range.closest(".cx-prog")?.querySelector(".cx-prog-val");
+    if (out) out.textContent = _fmtMusicStart(sec) || "0:00";
   }
   document.getElementById("music-start-error")?.classList.add("hidden");
 }
@@ -267,6 +270,9 @@ function _setMusicStartMode(mode, dur) {
   range.disabled = mode !== "slider";
   wrap?.classList.toggle("is-off", mode !== "slider");
   window.CXProgress?.paint(range);
+  // Chưa biết độ dài thì chưa đặt được núm, nhưng số vẫn phải là giây đã lưu chứ không phải 0:00.
+  const out = mode === "loading" && wrap?.querySelector(".cx-prog-val");
+  if (out) out.textContent = _fmtMusicStart(cxYtStart(_currentMusicUrl)) || "0:00";
 }
 
 function _musicStartError(msg) {
@@ -583,7 +589,7 @@ async function selectLibSong(url, title) {
 }
 
 // Trình nghe thử cho bài thư viện: không có khung video, chỉ thanh giây bắt đầu + nút nghe.
-// Thanh mờ ("loading") tới khi tải xong file — lúc đó mới biết độ dài và tua được.
+// Thanh mờ ("loading") tới khi đọc được độ dài từ đầu file (earlyMeta) — tua được ngay từ đó.
 function showLibPreview(url) {
   if (_ytPreviewPlayer) {
     try {
@@ -599,6 +605,7 @@ function showLibPreview(url) {
   _setMusicStartMode("loading");
   const p = cxAudioPlayer(src, {
     whole: true,
+    earlyMeta: true,
     start: cxYtStart(url),
     onMeta: (dur) => {
       if (_ytPreviewPlayer !== p) return;
