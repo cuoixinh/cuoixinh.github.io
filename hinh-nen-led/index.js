@@ -1086,7 +1086,7 @@ function _ledEditDraw(cv, P) {
 }
 _ledCv.addEventListener("pointermove", (e) => {
   const P = _ledP.get(_ledS.tpl);
-  _ledPtr = P && e.pointerType === "mouse" ? _ledToDesign(e, P) : null;
+  _ledPtr = P && e.pointerType === "mouse" && !_ledInBar(e) ? _ledToDesign(e, P) : null;
 });
 _ledCv.addEventListener("pointerleave", () => (_ledPtr = null));
 
@@ -1113,6 +1113,12 @@ function _ledOvLater() {
   _ledOvT = setTimeout(() => (_ledOvHold() ? _ledOvLater() : _ledOv(false)), _LED_OV_MS);
 }
 _ledCv.addEventListener("pointermove", (e) => e.pointerType === "mouse" && !_ledFullOn && _ledOv(true));
+// Dải đáy màn — chỗ bàn điều khiển hiện ra (từ đầu dải cảnh xuống đáy, đo cả lúc thanh đang ẩn):
+// bấm vào đó luôn là gọi bàn điều khiển, không bắt chữ/ảnh nằm bên dưới.
+function _ledInBar(e) {
+  const top = (_ledOvBar.firstElementChild || _ledOvBar).getBoundingClientRect().top - 8;
+  return !_ledFullOn && e.clientY >= top && e.clientY <= _ledScr.getBoundingClientRect().bottom;
+}
 _ledOvBar.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && (_ledOvHover = true));
 _ledOvBar.addEventListener("pointerleave", () => {
   _ledOvHover = false;
@@ -1125,10 +1131,12 @@ document.addEventListener("pointerdown", (e) => {
   _ledOv(false);
 });
 
-// Bấm thẳng lên màn (khi chưa toàn màn): trúng chữ/ảnh thì mở đúng ô sửa, chỗ khác thì bật/tắt bàn
-// điều khiển (chuột thì luôn hiện) — toàn màn chỉ qua nút "Trình chiếu", như Tạo Slide.
+// Bấm thẳng lên màn (khi chưa toàn màn): dải đáy luôn hiện bàn điều khiển; trúng chữ/ảnh thì mở
+// đúng ô sửa, chỗ khác thì bật/tắt bàn điều khiển (chuột thì luôn hiện) — toàn màn chỉ qua nút
+// "Trình chiếu", như Tạo Slide.
 _ledScr.addEventListener("click", (e) => {
   if (_ledFullOn || e.target.closest("button, .sc-bar")) return;
+  if (_ledInBar(e)) return _ledOv(true);
   const P = _ledP.get(_ledS.tpl);
   const h = P ? _ledHit(P, _ledToDesign(e, P)) : null;
   if (!h) return _ledOv(e.pointerType === "mouse" || !_ledScr.classList.contains("sc-ov-on"));
