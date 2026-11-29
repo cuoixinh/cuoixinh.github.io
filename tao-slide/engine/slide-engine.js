@@ -605,6 +605,7 @@ window.CXSlideEngine = (() => {
   // nó trong nét chữ, các sao nối đuôi nhau cất cánh trong `spread` giây đầu. Sao tới gần đủ thì chữ
   // thật hiện dần lên còn sao tan đi. t = tổng thời gian · n = số sao tối đa · fly = giây bay của
   // một sao · seed. Thuần theo thời gian nên xuất video ra y hệt bản xem.
+  const _starSeed = (el, a) => a.seed ?? Math.round(el.x * 7 + el.y * 13);
   function _starPts(el, n, seed) {
     if (el._sp) return el._sp;
     const b = _box(el);
@@ -641,7 +642,7 @@ window.CXSlideEngine = (() => {
       ctx.globalAlpha = base;
     }
     if (at > T + 0.6) return;
-    const seed = a.seed ?? Math.round(el.x * 7 + el.y * 13);
+    const seed = _starSeed(el, a);
     const pts = _starPts(el, a.n ?? 700, seed);
     const dot = _glow();
     const tiers = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
@@ -1372,6 +1373,8 @@ window.CXSlideEngine = (() => {
     return pts;
   }
   const _galaxies = new Map();
+  // Độ phân giải ảnh đệm theo tỉ lệ canvas / khổ thiết kế, làm tròn lên bậc 0,25 cho ít bản đệm.
+  const _gxK = (s) => Math.max(0.25, Math.ceil((s || 1) * 4) / 4);
   function _galaxyLayer(el, k) {
     const key = `${k}|${JSON.stringify([el.seed, el.r, el.n, el.arms, el.wind, el.curve, el.hole, el.haze, el.dot, el.rgb, el.armW, el.diskF, el.glints, el.live])}`;
     if (_galaxies.has(key)) return _galaxies.get(key);
@@ -1422,13 +1425,24 @@ window.CXSlideEngine = (() => {
     _galaxies.set(key, cv);
     return cv;
   }
+  // blend (giây) = quay ĐÚNG `spin`, không làm tròn theo vòng: trong `blend` giây cuối vòng, đĩa đang
+  // quay mờ dần còn bản ở tư thế đầu vòng hiện dần lên → quay chậm tuỳ ý mà chỗ nối vẫn khớp.
   function _galaxy(ctx, P, el, t, dur) {
     const [T, gt] = _clock(P, el, t, dur);
     const arms = Math.max(1, el.arms ?? 2);
     const step = (2 * Math.PI) / arms;
     const sp = el.spin ?? 4;
-    const laps = Math.max(1, Math.round((Math.abs(sp) * T) / (360 / arms)));
-    const turn = Math.sign(sp || 1) * ((laps * step * gt) / T);
+    const bl = Math.min(el.blend || 0, T / 2);
+    const copies = [];
+    if (bl > 0) {
+      const w = (sp * Math.PI) / 180;
+      const u = _ease(_clamp((gt - (T - bl)) / bl));
+      copies.push([w * gt, 1 - u]);
+      if (u > 0) copies.push([w * (gt - T), u]);
+    } else {
+      const laps = Math.max(1, Math.round((Math.abs(sp) * T) / (360 / arms)));
+      copies.push([Math.sign(sp || 1) * ((laps * step * gt) / T), 1]);
+    }
     const R = el.r ?? 400;
     const tilt = el.tilt ?? 0.3;
     const rot = ((el.rot || 0) * Math.PI) / 180;
@@ -1452,58 +1466,83 @@ window.CXSlideEngine = (() => {
       ctx.fillStyle = g;
       ctx.fillRect(-c, -c, c * 2, c * 2);
     }
-    // Độ phân giải ảnh đệm theo cỡ canvas đang vẽ, làm tròn lên bậc 0,25 cho ít bản đệm.
-    const k = Math.max(0.25, Math.ceil((Math.hypot(ctx.getTransform().a, ctx.getTransform().b) || 1) * 4) / 4);
-    ctx.save();
-    ctx.rotate(turn);
-    ctx.drawImage(_galaxyLayer(el, k), -R, -R, R * 2, R * 2);
-    ctx.restore();
+    const disk = ctx.getTransform();
+    const layer = _galaxyLayer(el, _gxK(Math.hypot(disk.a, disk.b)));
     // Hạt lấp lánh + sao chói: vị trí theo đĩa nhưng vẽ ở toạ độ màn (không bị ép dẹt).
-    ctx.setTransform(ctx.getTransform().scale(1, 1 / tilt).rotate(-rot * (180 / Math.PI)));
+    const scr = disk.scale(1, 1 / tilt).rotate(-rot * (180 / Math.PI));
     const dot = _glow();
     const cr = Math.cos(rot);
     const sr = Math.sin(rot);
     const pts = _galaxyPts(el);
     const dk = el.dot ?? 1;
-    const tiers = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
-    for (let a = 0; a < arms; a++) {
-      const off = a * step + turn;
-      for (const p of pts) {
-        if (!p.live) continue;
-        const ang = p.a + off;
-        const u = Math.cos(ang) * p.f * R;
-        const v = Math.sin(ang) * p.f * R * tilt;
-        const sz = Math.min(2.2, p.s * dk * 0.75);
-        // Nửa đĩa phía xa (nằm trên tâm) mờ hơn một bậc.
-        const lv = Math.min(3, Math.floor(p.o * (1 - p.f * 0.3) * (0.75 + 0.25 * Math.sin(ang)) * 4));
-        tiers[lv].rect(u * cr - v * sr - sz / 2, u * sr + v * cr - sz / 2, sz, sz);
+    for (const [turn, wt] of copies) {
+      const al = base * A0 * wt;
+      ctx.setTransform(disk);
+      ctx.rotate(turn);
+      ctx.globalAlpha = al;
+      ctx.drawImage(layer, -R, -R, R * 2, R * 2);
+      ctx.setTransform(scr);
+      const tiers = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+      for (let a = 0; a < arms; a++) {
+        const off = a * step + turn;
+        for (const p of pts) {
+          if (!p.live) continue;
+          const ang = p.a + off;
+          const u = Math.cos(ang) * p.f * R;
+          const v = Math.sin(ang) * p.f * R * tilt;
+          const sz = Math.min(2.2, p.s * dk * 0.75);
+          // Nửa đĩa phía xa (nằm trên tâm) mờ hơn một bậc.
+          const lv = Math.min(3, Math.floor(p.o * (1 - p.f * 0.3) * (0.75 + 0.25 * Math.sin(ang)) * 4));
+          tiers[lv].rect(u * cr - v * sr - sz / 2, u * sr + v * cr - sz / 2, sz, sz);
+        }
       }
-    }
-    ctx.fillStyle = "#fff";
-    tiers.forEach((path, i) => {
-      ctx.globalAlpha = base * A0 * (i + 1) * 0.25;
-      ctx.fill(path);
-    });
-    for (let a = 0; a < arms; a++) {
-      pts.forEach((p, i) => {
-        if (!p.glint) return;
-        const ang = p.a + a * step + turn;
-        const u = Math.cos(ang) * p.f * R;
-        const v = Math.sin(ang) * p.f * R * tilt;
-        const x = u * cr - v * sr;
-        const y = u * sr + v * cr;
-        const tw = 0.55 + 0.45 * _wave(T, gt, 2 + (i % 5), i);
-        ctx.globalAlpha = base * A0 * tw;
-        const r2 = p.s * 3.2;
-        ctx.drawImage(dot, x - r2, y - r2, r2 * 2, r2 * 2);
-        const L = p.s * 8 * tw;
-        ctx.drawImage(dot, x - L, y - 0.7, L * 2, 1.4);
-        ctx.drawImage(dot, x - 0.7, y - L, 1.4, L * 2);
+      ctx.fillStyle = "#fff";
+      tiers.forEach((path, i) => {
+        ctx.globalAlpha = al * (i + 1) * 0.25;
+        ctx.fill(path);
       });
+      for (let a = 0; a < arms; a++) {
+        pts.forEach((p, i) => {
+          if (!p.glint) return;
+          const ang = p.a + a * step + turn;
+          const u = Math.cos(ang) * p.f * R;
+          const v = Math.sin(ang) * p.f * R * tilt;
+          const x = u * cr - v * sr;
+          const y = u * sr + v * cr;
+          const tw = 0.55 + 0.45 * _wave(T, gt, 2 + (i % 5), i);
+          ctx.globalAlpha = al * tw;
+          const r2 = p.s * 3.2;
+          ctx.drawImage(dot, x - r2, y - r2, r2 * 2, r2 * 2);
+          const L = p.s * 8 * tw;
+          ctx.drawImage(dot, x - L, y - 0.7, L * 2, 1.4);
+          ctx.drawImage(dot, x - 0.7, y - L, 1.4, L * 2);
+        });
+      }
     }
     ctx.restore();
     ctx.globalAlpha = base;
   }
 
-  return { build, retime, frame, indexAt, column, wrap, fontStr, typeTime, bounds, TRANSITIONS };
+  // Làm TRƯỚC phần nặng chỉ tính một lần (hạt + ảnh đệm ngân hà ở từng bề ngang canvas `widths`,
+  // hình chữ của hiệu ứng `stars`), nhường luồng giữa các việc. Không gọi thì khung đầu tự tính
+  // và khựng vài trăm ms — runtime chiếu theo giờ thật nên chờ hàm này xong mới cho giờ chạy.
+  async function prepare(P, widths) {
+    const jobs = [];
+    const walk = (el) => {
+      if (el.type === "galaxy") {
+        jobs.push(() => _galaxyPts(el));
+        widths.forEach((w) => jobs.push(() => _galaxyLayer(el, _gxK(w / P.W))));
+      } else if (el.type === "text" && el.anim?.k === "stars") {
+        jobs.push(() => _starPts(el, el.anim.n ?? 700, _starSeed(el, el.anim)));
+      }
+      el.kids?.forEach(walk);
+    };
+    P.scenes.forEach((s) => s.els.forEach(walk));
+    for (const job of jobs) {
+      job();
+      await new Promise((r) => setTimeout(r));
+    }
+  }
+
+  return { build, retime, frame, prepare, indexAt, column, wrap, fontStr, typeTime, bounds, TRANSITIONS };
 })();

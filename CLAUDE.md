@@ -673,7 +673,7 @@ Pill cố định; khác nhau ở `variant` (`fill` · `outline` · `soft` · `g
   `docs/PLAN-tao-slide.md`.
 - **Nền sân khấu (`hinh-nen-led/`):** phân hệ RIÊNG (mục navbar `feature: "led"`), chỉ có lấy
   thông tin từ thiệp + màn xem to + dải mẫu, tải video MP4 4K NỐI VÒNG (máy không mã hoá nổi 4K thì 1080p) (`loop` của `CXSlideExport.run`:
-  khung đầu là lúc cảnh cuối chuyển sang cảnh đầu), video dọc TikTok y như Tạo Slide (nút "Màn chiếu" xem trước cùng khung) hoặc ảnh PNG 4K. Mẫu là MỘT file
+  khung đầu là lúc cảnh cuối chuyển sang cảnh đầu) hoặc ảnh PNG 4K — KHÔNG có bản đặt trên ảnh hội trường (Màn chiếu / video TikTok) như Tạo Slide. Mẫu là MỘT file
   `templates/<id>.js` tự đăng ký vào `CX_LED_TEMPLATES` + một thẻ `<script>` ở `index.html`
   (sau `templates/led-kit.js` — đồ nghề dựng cảnh dùng chung); font Google mẫu dùng phải có trong
   thẻ `<link>` của trang (canvas không tự tải font). Vẽ bằng bộ vẽ của `tao-slide/engine/` (cùng
