@@ -1230,12 +1230,18 @@ window.CXSlideEngine = (() => {
 
   // Thiên hà xoắn ốc nhìn nghiêng, xoay chậm quanh tâm (x, y): `arms` cánh bụi sao cuộn `wind`
   // radian từ lõi ra mép, bán kính r, dẹt theo tilt (tỉ lệ dọc/ngang), nghiêng cả đĩa `rot` độ.
-  // Cả đĩa xoay như một khối nên bụi sao + mây vẽ SẴN một lần ra ảnh đệm phẳng (theo cỡ canvas),
-  // mỗi khung chỉ xoay rồi ép dẹt ảnh đó; riêng sao chói (tia chữ thập) và quầng lõi vẽ từng khung
-  // để không bị ép méo. Hạt của mọi cánh dùng chung một bộ số ngẫu nhiên (đối xứng 360/arms độ) nên
+  // Cả đĩa xoay như một khối nên bụi mờ + mây vẽ SẴN một lần ra ảnh đệm phẳng (theo cỡ canvas),
+  // mỗi khung chỉ xoay rồi ép dẹt ảnh đó. Ép dẹt biến hạt tròn thành vệt ngang, nên phần hạt sáng
+  // (`live`, tỉ lệ) tính vị trí từng khung rồi vẽ thẳng ở toạ độ màn — gom theo bậc độ sáng, mỗi bậc
+  // một lệnh tô; sao chói (tia chữ thập) và quầng lõi cũng vẽ từng khung. Hạt của mọi cánh dùng chung một bộ số ngẫu nhiên (đối xứng 360/arms độ) nên
   // mỗi vòng chỉ cần quay đúng một phần `arms` vòng là trùng khít chỗ nối — `spin` (độ/giây, âm =
-  // ngược chiều) làm tròn theo đó. n = số hạt mỗi cánh · hole (0–1) = lỗ trống giữa · core = bán
-  // kính quầng lõi (0 = không) · haze = độ sáng mây dọc cánh · dot = hệ số cỡ hạt · rgb · alpha.
+  // ngược chiều) làm tròn theo đó. n = số hạt mỗi cánh · hole (0–1) = lỗ trống giữa · armW = độ
+  // rộng cánh (1 = mặc định, nhỏ = cánh mảnh, lớn = gần như đĩa đều) · diskF = tỉ lệ hạt rải nền đĩa
+  // giữa các cánh · glints = tỉ lệ sao chói · live = tỉ lệ hạt lấp lánh vẽ từng khung · curve = độ cuộn chặt ở lõi (0 = các vòng cách đều,
+  // lớn = xoắn kiểu logarit: lõi cuộn dày, ra ngoài thưa dần) · core = bán kính quầng lõi (0 = không)
+  // · haze = độ sáng mây dọc cánh · dot = hệ số cỡ hạt · res = độ phân giải ảnh đệm (1 = theo canvas;
+  // nhỏ hơn cho lớp chỉ có bụi mờ, nhẹ hơn hẳn) · rgb · alpha.
+  const _gxAng = (el, f) => (el.wind ?? 4.2) * (el.curve ? Math.log(1 + el.curve * f) / Math.log(1 + el.curve) : f);
   function _galaxyPts(el) {
     if (el._gx) return el._gx;
     const seed = (el.seed || 1) * 6151;
@@ -1245,17 +1251,19 @@ window.CXSlideEngine = (() => {
       const q = (m) => _rnd(seed + i * 17 + m);
       // Hạt dồn về lõi, rìa thưa dần; một phần rải giữa hai cánh làm nền đĩa.
       const f = hole + (1 - hole) * (q(1) < 0.8 ? q(2) ** 1.3 : q(2));
-      const disk = q(3) < 0.22;
+      const disk = q(3) < (el.diskF ?? 0.22);
       const g = Math.sqrt(-2 * Math.log(Math.max(1e-6, q(4)))) * Math.cos(2 * Math.PI * q(5));
       // Gần lõi hạt toả rộng thành bầu sáng tròn, ra ngoài mới gom thành cánh rõ.
-      const spread = disk ? Math.PI * (q(6) - 0.5) * 2 : g * (0.9 * Math.max(0, 1 - f * 4) + 0.12 + 0.2 * f);
+      const spread = disk ? Math.PI * (q(6) - 0.5) * 2 : g * (el.armW ?? 1) * (0.9 * Math.max(0, 1 - f * 4) + 0.12 + 0.2 * f);
       const bright = q(7);
       pts.push({
         f: f * (1 + (q(8) - 0.5) * 0.08),
-        a: (el.wind ?? 4.2) * f + spread,
+        a: _gxAng(el, f) + spread,
         s: 0.6 + bright ** 6 * 2.4,
-        o: (disk ? 0.3 : 0.55) + 0.45 * q(9),
-        glint: bright > 0.995,
+        // Hạt trong cánh càng gần lõi càng sáng.
+        o: Math.min(1, ((disk ? 0.3 : 0.55) + 0.45 * q(9)) * (disk ? 1 : 1.5 - f * 0.7)),
+        glint: q(10) < (el.glints ?? 0.005),
+        live: q(11) < (el.live ?? 0.2),
       });
     }
     el._gx = pts;
@@ -1263,10 +1271,10 @@ window.CXSlideEngine = (() => {
   }
   const _galaxies = new Map();
   function _galaxyLayer(el, k) {
-    const key = `${k}|${JSON.stringify([el.seed, el.r, el.n, el.arms, el.wind, el.hole, el.haze, el.dot, el.rgb])}`;
+    const key = `${k}|${JSON.stringify([el.seed, el.r, el.n, el.arms, el.wind, el.curve, el.hole, el.haze, el.dot, el.rgb, el.armW, el.diskF, el.glints, el.live])}`;
     if (_galaxies.has(key)) return _galaxies.get(key);
     const R = el.r ?? 400;
-    const sc = Math.min(k, 2400 / (R * 2));
+    const sc = Math.min(k * (el.res ?? 1), 2400 / (R * 2));
     const cv = document.createElement("canvas");
     cv.width = cv.height = Math.max(2, Math.round(R * 2 * sc));
     const c = cv.getContext("2d");
@@ -1283,7 +1291,7 @@ window.CXSlideEngine = (() => {
     for (let a = 0; haze && a < arms; a++) {
       for (let i = 0; i < 48; i++) {
         const f = hole + (1 - hole) * (i / 48) ** 1.2;
-        const ang = a * step + (el.wind ?? 4.2) * f;
+        const ang = a * step + _gxAng(el, f);
         const rad = R * (0.06 + 0.14 * f);
         const x = Math.cos(ang) * f * R;
         const y = Math.sin(ang) * f * R;
@@ -1298,17 +1306,17 @@ window.CXSlideEngine = (() => {
     const pts = _galaxyPts(el);
     for (let a = 0; a < arms; a++) {
       for (const p of pts) {
-        if (p.glint) continue;
+        if (p.glint || p.live) continue;
         const ang = p.a + a * step;
         const x = Math.cos(ang) * p.f * R;
         const y = Math.sin(ang) * p.f * R;
-        const s = p.s * dk;
-        c.globalAlpha = p.o * (1 - p.f * 0.3);
-        if (s > 1.8) c.drawImage(dot, x - s * 1.6, y - s * 1.6, s * 3.2, s * 3.2);
-        else c.fillRect(x - s / 2, y - s / 2, s, s);
+        // Hạt nền: nhỏ (ép dẹt rồi chỉ còn là bụi mịn), độ sáng bù phần bị ép.
+        const s = Math.min(1.4, p.s * dk * 0.7);
+        c.globalAlpha = Math.min(1, p.o * (1 - p.f * 0.3) * 1.3);
+        c.fillRect(x - s / 2, y - s / 2, s, s);
       }
     }
-    if (_galaxies.size >= 6) _galaxies.delete(_galaxies.keys().next().value);
+    if (_galaxies.size >= 9) _galaxies.delete(_galaxies.keys().next().value);
     _galaxies.set(key, cv);
     return cv;
   }
@@ -1348,13 +1356,32 @@ window.CXSlideEngine = (() => {
     ctx.rotate(turn);
     ctx.drawImage(_galaxyLayer(el, k), -R, -R, R * 2, R * 2);
     ctx.restore();
-    // Sao chói: vị trí theo đĩa nhưng vẽ ở toạ độ màn (tia chữ thập không bị ép dẹt), nhấp nháy
-    // theo số nhịp nguyên trong vòng.
+    // Hạt lấp lánh + sao chói: vị trí theo đĩa nhưng vẽ ở toạ độ màn (không bị ép dẹt).
     ctx.setTransform(ctx.getTransform().scale(1, 1 / tilt).rotate(-rot * (180 / Math.PI)));
     const dot = _glow();
     const cr = Math.cos(rot);
     const sr = Math.sin(rot);
     const pts = _galaxyPts(el);
+    const dk = el.dot ?? 1;
+    const tiers = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    for (let a = 0; a < arms; a++) {
+      const off = a * step + turn;
+      for (const p of pts) {
+        if (!p.live) continue;
+        const ang = p.a + off;
+        const u = Math.cos(ang) * p.f * R;
+        const v = Math.sin(ang) * p.f * R * tilt;
+        const sz = Math.min(2.2, p.s * dk * 0.75);
+        // Nửa đĩa phía xa (nằm trên tâm) mờ hơn một bậc.
+        const lv = Math.min(3, Math.floor(p.o * (1 - p.f * 0.3) * (0.75 + 0.25 * Math.sin(ang)) * 4));
+        tiers[lv].rect(u * cr - v * sr - sz / 2, u * sr + v * cr - sz / 2, sz, sz);
+      }
+    }
+    ctx.fillStyle = "#fff";
+    tiers.forEach((path, i) => {
+      ctx.globalAlpha = base * A0 * (i + 1) * 0.25;
+      ctx.fill(path);
+    });
     for (let a = 0; a < arms; a++) {
       pts.forEach((p, i) => {
         if (!p.glint) return;
