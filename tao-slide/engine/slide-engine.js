@@ -540,6 +540,9 @@ window.CXSlideEngine = (() => {
       case "rings":
         _rings(ctx, P, el, lt, dur);
         break;
+      case "galaxy":
+        _galaxy(ctx, P, el, lt, dur);
+        break;
       case "text":
         _text(ctx, el, (el.ls || 0) + (lsAdd || 0));
         break;
@@ -1037,7 +1040,7 @@ window.CXSlideEngine = (() => {
     ctx.globalAlpha = base;
   }
 
-  // ── Chuyển động nền chạy suốt vòng (beams · waves · drift · rings) ──
+  // ── Chuyển động nền chạy suốt vòng (beams · waves · drift · rings · galaxy) ──
   // Cùng nguyên tắc với `sky`: tính theo giờ CHUNG của cả vòng, mọi nhịp làm tròn thành số vòng
   // nguyên trong P.total → cảnh trước/sau lúc chuyển cảnh vẽ trùng khít, chỗ nối vòng không giật.
   // Màu khai dạng "r, g, b" (rgb) để tự pha độ trong. Khung {x, y, w, h} mặc định cả slide.
@@ -1220,6 +1223,154 @@ window.CXSlideEngine = (() => {
       ctx.beginPath();
       ctx.arc(el.x, el.y, r0 + (r1 - r0) * _ease(p), 0, Math.PI * 2);
       ctx.stroke();
+    }
+    ctx.restore();
+    ctx.globalAlpha = base;
+  }
+
+  // Thiên hà xoắn ốc nhìn nghiêng, xoay chậm quanh tâm (x, y): `arms` cánh bụi sao cuộn `wind`
+  // radian từ lõi ra mép, bán kính r, dẹt theo tilt (tỉ lệ dọc/ngang), nghiêng cả đĩa `rot` độ.
+  // Cả đĩa xoay như một khối nên bụi sao + mây vẽ SẴN một lần ra ảnh đệm phẳng (theo cỡ canvas),
+  // mỗi khung chỉ xoay rồi ép dẹt ảnh đó; riêng sao chói (tia chữ thập) và quầng lõi vẽ từng khung
+  // để không bị ép méo. Hạt của mọi cánh dùng chung một bộ số ngẫu nhiên (đối xứng 360/arms độ) nên
+  // mỗi vòng chỉ cần quay đúng một phần `arms` vòng là trùng khít chỗ nối — `spin` (độ/giây, âm =
+  // ngược chiều) làm tròn theo đó. n = số hạt mỗi cánh · hole (0–1) = lỗ trống giữa · core = bán
+  // kính quầng lõi (0 = không) · haze = độ sáng mây dọc cánh · dot = hệ số cỡ hạt · rgb · alpha.
+  function _galaxyPts(el) {
+    if (el._gx) return el._gx;
+    const seed = (el.seed || 1) * 6151;
+    const hole = el.hole ?? 0;
+    const pts = [];
+    for (let i = 0; i < (el.n ?? 1200); i++) {
+      const q = (m) => _rnd(seed + i * 17 + m);
+      // Hạt dồn về lõi, rìa thưa dần; một phần rải giữa hai cánh làm nền đĩa.
+      const f = hole + (1 - hole) * (q(1) < 0.8 ? q(2) ** 1.3 : q(2));
+      const disk = q(3) < 0.22;
+      const g = Math.sqrt(-2 * Math.log(Math.max(1e-6, q(4)))) * Math.cos(2 * Math.PI * q(5));
+      // Gần lõi hạt toả rộng thành bầu sáng tròn, ra ngoài mới gom thành cánh rõ.
+      const spread = disk ? Math.PI * (q(6) - 0.5) * 2 : g * (0.9 * Math.max(0, 1 - f * 4) + 0.12 + 0.2 * f);
+      const bright = q(7);
+      pts.push({
+        f: f * (1 + (q(8) - 0.5) * 0.08),
+        a: (el.wind ?? 4.2) * f + spread,
+        s: 0.6 + bright ** 6 * 2.4,
+        o: (disk ? 0.3 : 0.55) + 0.45 * q(9),
+        glint: bright > 0.995,
+      });
+    }
+    el._gx = pts;
+    return pts;
+  }
+  const _galaxies = new Map();
+  function _galaxyLayer(el, k) {
+    const key = `${k}|${JSON.stringify([el.seed, el.r, el.n, el.arms, el.wind, el.hole, el.haze, el.dot, el.rgb])}`;
+    if (_galaxies.has(key)) return _galaxies.get(key);
+    const R = el.r ?? 400;
+    const sc = Math.min(k, 2400 / (R * 2));
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = Math.max(2, Math.round(R * 2 * sc));
+    const c = cv.getContext("2d");
+    c.scale(sc, sc);
+    c.translate(R, R);
+    c.globalCompositeOperation = "lighter";
+    const arms = Math.max(1, el.arms ?? 2);
+    const step = (2 * Math.PI) / arms;
+    const dk = el.dot ?? 1;
+    const dot = _glow();
+    const haze = el.haze ?? 0.06;
+    const hole = el.hole ?? 0;
+    const rgb = el.rgb || "150, 170, 235";
+    for (let a = 0; haze && a < arms; a++) {
+      for (let i = 0; i < 48; i++) {
+        const f = hole + (1 - hole) * (i / 48) ** 1.2;
+        const ang = a * step + (el.wind ?? 4.2) * f;
+        const rad = R * (0.06 + 0.14 * f);
+        const x = Math.cos(ang) * f * R;
+        const y = Math.sin(ang) * f * R;
+        const g = c.createRadialGradient(x, y, 0, x, y, rad);
+        g.addColorStop(0, `rgba(${rgb}, ${haze * (1 - f * 0.6)})`);
+        g.addColorStop(1, `rgba(${rgb}, 0)`);
+        c.fillStyle = g;
+        c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      }
+    }
+    c.fillStyle = "#fff";
+    const pts = _galaxyPts(el);
+    for (let a = 0; a < arms; a++) {
+      for (const p of pts) {
+        if (p.glint) continue;
+        const ang = p.a + a * step;
+        const x = Math.cos(ang) * p.f * R;
+        const y = Math.sin(ang) * p.f * R;
+        const s = p.s * dk;
+        c.globalAlpha = p.o * (1 - p.f * 0.3);
+        if (s > 1.8) c.drawImage(dot, x - s * 1.6, y - s * 1.6, s * 3.2, s * 3.2);
+        else c.fillRect(x - s / 2, y - s / 2, s, s);
+      }
+    }
+    if (_galaxies.size >= 6) _galaxies.delete(_galaxies.keys().next().value);
+    _galaxies.set(key, cv);
+    return cv;
+  }
+  function _galaxy(ctx, P, el, t, dur) {
+    const [T, gt] = _clock(P, el, t, dur);
+    const arms = Math.max(1, el.arms ?? 2);
+    const step = (2 * Math.PI) / arms;
+    const sp = el.spin ?? 4;
+    const laps = Math.max(1, Math.round((Math.abs(sp) * T) / (360 / arms)));
+    const turn = Math.sign(sp || 1) * ((laps * step * gt) / T);
+    const R = el.r ?? 400;
+    const tilt = el.tilt ?? 0.3;
+    const rot = ((el.rot || 0) * Math.PI) / 180;
+    const rgb = el.rgb || "150, 170, 235";
+    const A0 = el.alpha ?? 1;
+    const base = ctx.globalAlpha;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = base * A0;
+    // Mặt phẳng đĩa: nghiêng rot → ép dẹt tilt → xoay turn.
+    ctx.translate(el.x, el.y);
+    ctx.rotate(rot);
+    ctx.scale(1, tilt);
+    if (el.core) {
+      const c = el.core;
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, c);
+      g.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      g.addColorStop(0.1, `rgba(${rgb}, 0.75)`);
+      g.addColorStop(0.4, `rgba(${rgb}, 0.18)`);
+      g.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(-c, -c, c * 2, c * 2);
+    }
+    // Độ phân giải ảnh đệm theo cỡ canvas đang vẽ, làm tròn lên bậc 0,25 cho ít bản đệm.
+    const k = Math.max(0.25, Math.ceil((Math.hypot(ctx.getTransform().a, ctx.getTransform().b) || 1) * 4) / 4);
+    ctx.save();
+    ctx.rotate(turn);
+    ctx.drawImage(_galaxyLayer(el, k), -R, -R, R * 2, R * 2);
+    ctx.restore();
+    // Sao chói: vị trí theo đĩa nhưng vẽ ở toạ độ màn (tia chữ thập không bị ép dẹt), nhấp nháy
+    // theo số nhịp nguyên trong vòng.
+    ctx.setTransform(ctx.getTransform().scale(1, 1 / tilt).rotate(-rot * (180 / Math.PI)));
+    const dot = _glow();
+    const cr = Math.cos(rot);
+    const sr = Math.sin(rot);
+    const pts = _galaxyPts(el);
+    for (let a = 0; a < arms; a++) {
+      pts.forEach((p, i) => {
+        if (!p.glint) return;
+        const ang = p.a + a * step + turn;
+        const u = Math.cos(ang) * p.f * R;
+        const v = Math.sin(ang) * p.f * R * tilt;
+        const x = u * cr - v * sr;
+        const y = u * sr + v * cr;
+        const tw = 0.55 + 0.45 * _wave(T, gt, 2 + (i % 5), i);
+        ctx.globalAlpha = base * A0 * tw;
+        const r2 = p.s * 3.2;
+        ctx.drawImage(dot, x - r2, y - r2, r2 * 2, r2 * 2);
+        const L = p.s * 8 * tw;
+        ctx.drawImage(dot, x - L, y - 0.7, L * 2, 1.4);
+        ctx.drawImage(dot, x - 0.7, y - L, 1.4, L * 2);
+      });
     }
     ctx.restore();
     ctx.globalAlpha = base;
