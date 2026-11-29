@@ -16,7 +16,7 @@ window.CXSlideEngine = (() => {
   // mạnh: fly (bay từ ngoài khung vào) · zoom · flip (lật thẻ) · reveal (mở dần từ một mép) ·
   // track (chữ dãn rộng rồi khép lại) · letters (từng ký tự trồi lên) · lines (từng dòng) ·
   // draw (nét `stroke` tự vẽ dần theo đường).
-  const _ANIM_T = { fade: 1.4, up: 1.4, left: 1.6, right: 1.6, spread: 1.2, wipe: 1.8, fly: 1.5, zoom: 1.8, flip: 1.2, reveal: 1.4, track: 2.2, draw: 2.4 };
+  const _ANIM_T = { fade: 1.4, up: 1.4, left: 1.6, right: 1.6, spread: 1.2, wipe: 1.8, fly: 1.5, zoom: 1.8, flip: 1.2, reveal: 1.4, track: 2.2, draw: 2.4, stars: 3.4 };
   // Hiệu ứng "type" (đánh chữ): số ký tự mỗi giây mặc định, thời lượng = số ký tự / tốc độ.
   const TYPE_CPS = 24;
   const typeTime = (text, cps) => Array.from(String(text || "")).length / (cps || TYPE_CPS);
@@ -422,6 +422,7 @@ window.CXSlideEngine = (() => {
     }
     if (a?.k === "type" && el.type === "text") _typed(ctx, el, at, a.cps || TYPE_CPS);
     else if ((a?.k === "letters" || a?.k === "lines") && el.type === "text") _stagger(ctx, el, at, a);
+    else if (a?.k === "stars" && el.type === "text") _starText(ctx, P, el, at, a);
     else {
       let p = 1;
       let lsAdd = 0;
@@ -597,6 +598,107 @@ window.CXSlideEngine = (() => {
         x += g.cw[j] + ls;
       });
     });
+  }
+
+  // stars: chữ thành hình từ các ngôi sao. Hình chữ lấy mẫu thành điểm (một lần, giữ trên phần tử);
+  // mỗi sao xuất phát từ một chỗ ngẫu nhiên trong khung hình, bay theo đường cong tới đúng chỗ của
+  // nó trong nét chữ, các sao nối đuôi nhau cất cánh trong `spread` giây đầu. Sao tới gần đủ thì chữ
+  // thật hiện dần lên còn sao tan đi. t = tổng thời gian · n = số sao tối đa · fly = giây bay của
+  // một sao · seed. Thuần theo thời gian nên xuất video ra y hệt bản xem.
+  function _starPts(el, n, seed) {
+    if (el._sp) return el._sp;
+    const b = _box(el);
+    const pad = Math.ceil(el.font.size * 0.5);
+    const cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.ceil(b.w + pad * 2));
+    cv.height = Math.max(1, Math.ceil(b.h + pad * 2));
+    const c = cv.getContext("2d");
+    c.translate(pad - b.x, pad - b.y);
+    _text(c, { ...el, shadow: null, color: "#fff", _g: null }, el.ls || 0);
+    const d = c.getImageData(0, 0, cv.width, cv.height).data;
+    const all = [];
+    for (let y = 0; y < cv.height; y += 2) {
+      for (let x = 0; x < cv.width; x += 2) if (d[(y * cv.width + x) * 4 + 3] > 140) all.push([x - pad + b.x, y - pad + b.y]);
+    }
+    // Chọn đều n điểm (xáo theo seed) để sao phủ khắp nét chữ.
+    for (let i = all.length - 1; i > 0; i--) {
+      const j = Math.floor(_rnd(seed + i * 3.1) * (i + 1));
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+    el._sp = all.slice(0, n);
+    return el._sp;
+  }
+  function _starText(ctx, P, el, at, a) {
+    const T = a.t ?? _ANIM_T.stars;
+    const fly = a.fly ?? T * 0.5;
+    const spread = a.spread ?? T * 0.3;
+    const show = spread + fly * 0.7;
+    const textA = _ease(_clamp((at - show) / Math.max(0.1, T - show)));
+    const base = ctx.globalAlpha;
+    if (textA > 0) {
+      ctx.globalAlpha = base * textA;
+      _text(ctx, el, el.ls || 0);
+      ctx.globalAlpha = base;
+    }
+    if (at > T + 0.6) return;
+    const seed = a.seed ?? Math.round(el.x * 7 + el.y * 13);
+    const pts = _starPts(el, a.n ?? 700, seed);
+    const dot = _glow();
+    const tiers = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    const trails = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    const fade = 1 - _ease(_clamp((at - show) / Math.max(0.1, T + 0.6 - show)));
+    const sz = Math.max(1.2, el.font.size / 60);
+    ctx.save();
+    ctx.shadowColor = "transparent";
+    ctx.globalCompositeOperation = "lighter";
+    pts.forEach(([tx, ty], i) => {
+      const q = (m) => _rnd(seed + i * 7.3 + m);
+      const p = _clamp((at - q(1) * spread) / fly);
+      if (p <= 0) return;
+      const e = _easeIO(p);
+      const sx = q(2) * P.W;
+      const sy = q(3) * P.H;
+      // Đường cong: điểm điều khiển lệch vuông góc với đường thẳng xuất phát → đích.
+      const dx = tx - sx;
+      const dy = ty - sy;
+      const bend = (q(4) - 0.5) * 0.9;
+      const cx = (sx + tx) / 2 - dy * bend;
+      const cy = (sy + ty) / 2 + dx * bend;
+      const at2 = (u) => [(1 - u) * (1 - u) * sx + 2 * (1 - u) * u * cx + u * u * tx, (1 - u) * (1 - u) * sy + 2 * (1 - u) * u * cy + u * u * ty];
+      const [x, y] = at2(e);
+      // Tới nơi thì lấp lánh tại chỗ rồi tan cùng lúc chữ hiện.
+      const tw = p < 1 ? 1 : 0.6 + 0.4 * Math.sin(at * 9 + q(5) * 6.283);
+      const al = Math.min(1, p * 4) * tw * fade;
+      if (al <= 0.02) return;
+      if (i % 7 === 0) {
+        ctx.globalAlpha = base * al * 0.8;
+        const r = sz * (p < 1 ? 3.2 : 2.4);
+        ctx.drawImage(dot, x - r, y - r, r * 2, r * 2);
+      }
+      const lv = Math.min(3, Math.floor(al * 4));
+      tiers[lv].rect(x - sz / 2, y - sz / 2, sz, sz);
+      // Đang bay: một phần ba số sao có vệt đuôi ngắn theo đường cong (dài nhất giữa quãng, ngắn lại
+      // khi sắp tới nơi).
+      if (p < 1 && i % 3 === 0) {
+        const [px, py] = at2(_easeIO(Math.max(0, p - 0.022)));
+        trails[lv].moveTo(px, py);
+        trails[lv].lineTo(x, y);
+      }
+    });
+    ctx.strokeStyle = el.color || "#fff";
+    ctx.lineWidth = sz * 0.6;
+    ctx.lineCap = "round";
+    trails.forEach((path, k) => {
+      ctx.globalAlpha = base * (k + 1) * 0.1;
+      ctx.stroke(path);
+    });
+    ctx.fillStyle = el.color || "#fff";
+    tiers.forEach((path, k) => {
+      ctx.globalAlpha = base * (k + 1) * 0.25;
+      ctx.fill(path);
+    });
+    ctx.restore();
+    ctx.globalAlpha = base;
   }
 
   // letters: từng ký tự trồi lên nối đuôi nhau (a.step giây/ký tự) · lines: từng dòng một.

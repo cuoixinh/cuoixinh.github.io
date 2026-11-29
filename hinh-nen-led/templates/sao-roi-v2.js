@@ -89,9 +89,10 @@
     S.add(SKY, HORIZON, HALO, DUST, SPIRAL);
 
     // Chữ lồng: hai chữ cái chồng lên nhau (khoảng cách âm), chữ trái nhích lên, chữ phải hạ xuống;
-    // quanh cụm là một quỹ đạo elip mảnh vẽ dần. Mỗi chữ cái sửa riêng được ở tab Cảnh.
+    // quanh cụm là một quỹ đạo elip mảnh vẽ dần. Mọi dòng chữ thành hình từ các ngôi sao bay về
+    // (hiệu ứng `stars`). Mỗi chữ cái sửa riêng được ở tab Cảnh.
     const mono = S.col(
-      [{ pair: [initial(G), initial(B)], sep: "", gap: -0.16, font: F.mono, color: C.star, lh: 1, align: "center", shadow: C.shade, anim: A("zoom", 1, { s0: 1.12, t: 2.6 }) }],
+      [{ pair: [initial(G), initial(B)], sep: "", gap: -0.16, font: F.mono, color: C.star, lh: 1, align: "center", shadow: C.shade, anim: A("stars", 1, { t: 4, n: 800 }) }],
       340, W - 680, 40, 250, "m",
     );
     const letters = mono.filter((el) => el.type === "text" && el.lines[0]);
@@ -108,14 +109,14 @@
       // Elip nghiêng -14°, hở một khúc phía trên bên phải để nét không cắt ngang thân chữ.
       const t = (-14 * Math.PI) / 180;
       const orbit = K.ring(0, 0, rx, rx * 0.3, 200, 500, 160).map(([u, v]) => [cx + u * Math.cos(t) - v * Math.sin(t), cy + 20 + u * Math.sin(t) + v * Math.cos(t)]);
-      S.add(K.stroke([orbit], { color: "rgba(220, 228, 255, 0.75)", lw: 1.2, glow: C.glow, blur: 10, anim: A("draw", 6, { t: 3.2 }) }));
+      S.add(K.stroke([orbit], { color: "rgba(220, 228, 255, 0.75)", lw: 1.2, glow: C.glow, blur: 10, anim: A("draw", 20, { t: 3.2 }) }));
     }
 
-    // Tên hai người (viết tay, hiện lần lượt từng chữ cái) + nhẫn ở giữa, ngày cưới bên dưới.
+    // Tên hai người (viết tay) + nhẫn ở giữa, ngày cưới bên dưới.
     S.col(
       [
-        { pair: [G, B], sep: rings({ color: C.star, glow: C.glow }), sepW: 1.3, gap: 0.3, sepAnim: A("draw", 14, { t: 2.2 }), font: F.name, color: C.star, lh: 1.25, align: "center", shadow: C.shade, anim: A("letters", 10) },
-        d && { text: d.num("."), font: F.date, color: C.frost, lh: 1.2, mt: 6, ls: 8, align: "center", shadow: C.shade, anim: A("track", 22, { ls0: 26 }) },
+        { pair: [G, B], sep: rings({ color: C.star, glow: C.glow }), sepW: 1.3, gap: 0.3, sepAnim: A("draw", 30, { t: 2.2 }), font: F.name, color: C.star, lh: 1.25, align: "center", shadow: C.shade, anim: A("stars", 14, { t: 3.6, n: 650 }) },
+        d && { text: d.num("."), font: F.date, color: C.frost, lh: 1.2, mt: 6, ls: 8, align: "center", shadow: C.shade, anim: A("stars", 26, { t: 3, n: 340 }) },
       ],
       120, W - 240, 272, 432,
     );
