@@ -24,7 +24,7 @@
     <!-- Playfair + Inter cho trang; các họ còn lại là chữ vẽ trên hình nền (canvas chỉ vẽ được font
          trang đã khai) — mẫu mới dùng font Google nào thì thêm vào đây. Font viết tay tự host trong build.css. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Infant:ital,wght@0,400;0,500;1,400;1,500&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@300;500;800&family=Josefin+Sans:wght@300;600&family=Prata&family=Noto+Serif+Display:ital,wght@0,300;1,400&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Infant:ital,wght@0,400;0,500;1,400;1,500&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@300;500;800&family=Josefin+Sans:wght@300;600&family=Prata&family=Noto+Serif+Display:ital,wght@0,300;1,400&family=Great+Vibes&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="../styles/build.css" />
@@ -54,7 +54,7 @@
           </button>
           <!-- Bàn điều khiển NỔI trong màn (y như Tạo Slide, không có nút nhạc): ẩn sẵn, rê chuột lên
                màn hoặc chạm vào chỗ trống thì hiện, để yên 3 giây thì ẩn (index.js _ledOv). Dải cảnh
-               (bấm là chiếu cảnh đó) · cụm phát · Màn chiếu · Tải xuống (kiêm thanh tiến độ) · Trình chiếu. -->
+               (bấm là chiếu cảnh đó) · cụm phát · Tải xuống (kiêm thanh tiến độ) · Trình chiếu. -->
           <div class="sc-bar">
             <div class="sc-line">
               <div id="led-track" class="sc-track" role="group" aria-label="Các cảnh"></div>
@@ -68,10 +68,6 @@
               <x-button variant="bare" icon-only icon="skip-forward" class="sc-ctl-btn" data-ctl="next" aria-label="Cảnh sau" title="Cảnh sau"></x-button>
             </div>
             <div class="sc-acts">
-              <!-- Đặt hình nền lên màn chiếu của ảnh hội trường — đúng khung của video TikTok. -->
-              <x-button id="led-hall-btn" variant="bare" icon="projector" onclick="ledHall()" class="sc-ghost sc-hall-btn" aria-pressed="false" aria-label="Xem trên màn chiếu hội trường">
-                <span class="sc-act-t">Màn chiếu</span>
-              </x-button>
               <x-button id="led-dl" variant="bare" icon="download" class="sc-ghost sc-ex-btn" aria-haspopup="menu">
                 <span id="led-dl-t" class="sc-act-t">Tải xuống</span>
               </x-button>
@@ -172,6 +168,14 @@
       </div>
     </main>
 
+    <!-- Màn chờ khoá cả trang lúc chuẩn bị mẫu (F5, đổi mẫu, đổi thiệp) — cùng kiểu Tạo Slide, _ledWaitSync ở index.js. -->
+    <div id="led-wait" class="sc-wait" role="status" aria-live="polite" hidden>
+      <div class="sc-wait-card">
+        <span class="sc-wait-spin" aria-hidden="true"></span>
+        <p>Đang chuẩn bị hình nền…</p>
+      </div>
+    </div>
+
     <script src="https://unpkg.com/lucide@1.26.0/dist/umd/lucide.min.js" integrity="sha384-8/6sFI5UzGbr1Dgef7WSZvE4UemcVc/jyaQNsM+MilmnHQ9sce/pRv86XXj5Cg5m" crossorigin="anonymous"></script>
     <!-- lucide UMD không tự chạy: quét [data-lucide] một lượt khi DOM sẵn sàng.
          Markup chèn động sau đó phải tự gọi lucide.createIcons({ root }) tại chỗ chèn. -->
@@ -234,6 +238,7 @@
          (sau led-kit.js — đồ nghề dùng chung của các mẫu). -->
     <script src="templates/led-kit.js"></script>
     <script src="templates/sao-roi.js"></script>
+    <script src="templates/sao-roi-v2.js"></script>
     <script src="templates/hen-uoc-tram-nam.js"></script>
     <script src="templates/dong-long-son-sat.js"></script>
     <script src="templates/nguyen-uoc-chung-doi.js"></script>

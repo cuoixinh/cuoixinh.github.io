@@ -16,7 +16,7 @@ window.CXSlideEngine = (() => {
   // mạnh: fly (bay từ ngoài khung vào) · zoom · flip (lật thẻ) · reveal (mở dần từ một mép) ·
   // track (chữ dãn rộng rồi khép lại) · letters (từng ký tự trồi lên) · lines (từng dòng) ·
   // draw (nét `stroke` tự vẽ dần theo đường).
-  const _ANIM_T = { fade: 1.4, up: 1.4, left: 1.6, right: 1.6, spread: 1.2, wipe: 1.8, fly: 1.5, zoom: 1.8, flip: 1.2, reveal: 1.4, track: 2.2, draw: 2.4 };
+  const _ANIM_T = { fade: 1.4, up: 1.4, left: 1.6, right: 1.6, spread: 1.2, wipe: 1.8, fly: 1.5, zoom: 1.8, flip: 1.2, reveal: 1.4, track: 2.2, draw: 2.4, stars: 3.4 };
   // Hiệu ứng "type" (đánh chữ): số ký tự mỗi giây mặc định, thời lượng = số ký tự / tốc độ.
   const TYPE_CPS = 24;
   const typeTime = (text, cps) => Array.from(String(text || "")).length / (cps || TYPE_CPS);
@@ -422,6 +422,7 @@ window.CXSlideEngine = (() => {
     }
     if (a?.k === "type" && el.type === "text") _typed(ctx, el, at, a.cps || TYPE_CPS);
     else if ((a?.k === "letters" || a?.k === "lines") && el.type === "text") _stagger(ctx, el, at, a);
+    else if (a?.k === "stars" && el.type === "text") _starText(ctx, P, el, at, a);
     else {
       let p = 1;
       let lsAdd = 0;
@@ -540,6 +541,9 @@ window.CXSlideEngine = (() => {
       case "rings":
         _rings(ctx, P, el, lt, dur);
         break;
+      case "galaxy":
+        _galaxy(ctx, P, el, lt, dur);
+        break;
       case "text":
         _text(ctx, el, (el.ls || 0) + (lsAdd || 0));
         break;
@@ -594,6 +598,108 @@ window.CXSlideEngine = (() => {
         x += g.cw[j] + ls;
       });
     });
+  }
+
+  // stars: chữ thành hình từ các ngôi sao. Hình chữ lấy mẫu thành điểm (một lần, giữ trên phần tử);
+  // mỗi sao xuất phát từ một chỗ ngẫu nhiên trong khung hình, bay theo đường cong tới đúng chỗ của
+  // nó trong nét chữ, các sao nối đuôi nhau cất cánh trong `spread` giây đầu. Sao tới gần đủ thì chữ
+  // thật hiện dần lên còn sao tan đi. t = tổng thời gian · n = số sao tối đa · fly = giây bay của
+  // một sao · seed. Thuần theo thời gian nên xuất video ra y hệt bản xem.
+  const _starSeed = (el, a) => a.seed ?? Math.round(el.x * 7 + el.y * 13);
+  function _starPts(el, n, seed) {
+    if (el._sp) return el._sp;
+    const b = _box(el);
+    const pad = Math.ceil(el.font.size * 0.5);
+    const cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.ceil(b.w + pad * 2));
+    cv.height = Math.max(1, Math.ceil(b.h + pad * 2));
+    const c = cv.getContext("2d");
+    c.translate(pad - b.x, pad - b.y);
+    _text(c, { ...el, shadow: null, color: "#fff", _g: null }, el.ls || 0);
+    const d = c.getImageData(0, 0, cv.width, cv.height).data;
+    const all = [];
+    for (let y = 0; y < cv.height; y += 2) {
+      for (let x = 0; x < cv.width; x += 2) if (d[(y * cv.width + x) * 4 + 3] > 140) all.push([x - pad + b.x, y - pad + b.y]);
+    }
+    // Chọn đều n điểm (xáo theo seed) để sao phủ khắp nét chữ.
+    for (let i = all.length - 1; i > 0; i--) {
+      const j = Math.floor(_rnd(seed + i * 3.1) * (i + 1));
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+    el._sp = all.slice(0, n);
+    return el._sp;
+  }
+  function _starText(ctx, P, el, at, a) {
+    const T = a.t ?? _ANIM_T.stars;
+    const fly = a.fly ?? T * 0.5;
+    const spread = a.spread ?? T * 0.3;
+    const show = spread + fly * 0.7;
+    const textA = _ease(_clamp((at - show) / Math.max(0.1, T - show)));
+    const base = ctx.globalAlpha;
+    if (textA > 0) {
+      ctx.globalAlpha = base * textA;
+      _text(ctx, el, el.ls || 0);
+      ctx.globalAlpha = base;
+    }
+    if (at > T + 0.6) return;
+    const seed = _starSeed(el, a);
+    const pts = _starPts(el, a.n ?? 700, seed);
+    const dot = _glow();
+    const tiers = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    const trails = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    const fade = 1 - _ease(_clamp((at - show) / Math.max(0.1, T + 0.6 - show)));
+    const sz = Math.max(1.2, el.font.size / 60);
+    ctx.save();
+    ctx.shadowColor = "transparent";
+    ctx.globalCompositeOperation = "lighter";
+    pts.forEach(([tx, ty], i) => {
+      const q = (m) => _rnd(seed + i * 7.3 + m);
+      const p = _clamp((at - q(1) * spread) / fly);
+      if (p <= 0) return;
+      const e = _easeIO(p);
+      const sx = q(2) * P.W;
+      const sy = q(3) * P.H;
+      // Đường cong: điểm điều khiển lệch vuông góc với đường thẳng xuất phát → đích.
+      const dx = tx - sx;
+      const dy = ty - sy;
+      const bend = (q(4) - 0.5) * 0.9;
+      const cx = (sx + tx) / 2 - dy * bend;
+      const cy = (sy + ty) / 2 + dx * bend;
+      const at2 = (u) => [(1 - u) * (1 - u) * sx + 2 * (1 - u) * u * cx + u * u * tx, (1 - u) * (1 - u) * sy + 2 * (1 - u) * u * cy + u * u * ty];
+      const [x, y] = at2(e);
+      // Tới nơi thì lấp lánh tại chỗ rồi tan cùng lúc chữ hiện.
+      const tw = p < 1 ? 1 : 0.6 + 0.4 * Math.sin(at * 9 + q(5) * 6.283);
+      const al = Math.min(1, p * 4) * tw * fade;
+      if (al <= 0.02) return;
+      if (i % 7 === 0) {
+        ctx.globalAlpha = base * al * 0.8;
+        const r = sz * (p < 1 ? 3.2 : 2.4);
+        ctx.drawImage(dot, x - r, y - r, r * 2, r * 2);
+      }
+      const lv = Math.min(3, Math.floor(al * 4));
+      tiers[lv].rect(x - sz / 2, y - sz / 2, sz, sz);
+      // Đang bay: một phần ba số sao có vệt đuôi ngắn theo đường cong (dài nhất giữa quãng, ngắn lại
+      // khi sắp tới nơi).
+      if (p < 1 && i % 3 === 0) {
+        const [px, py] = at2(_easeIO(Math.max(0, p - 0.022)));
+        trails[lv].moveTo(px, py);
+        trails[lv].lineTo(x, y);
+      }
+    });
+    ctx.strokeStyle = el.color || "#fff";
+    ctx.lineWidth = sz * 0.6;
+    ctx.lineCap = "round";
+    trails.forEach((path, k) => {
+      ctx.globalAlpha = base * (k + 1) * 0.1;
+      ctx.stroke(path);
+    });
+    ctx.fillStyle = el.color || "#fff";
+    tiers.forEach((path, k) => {
+      ctx.globalAlpha = base * (k + 1) * 0.25;
+      ctx.fill(path);
+    });
+    ctx.restore();
+    ctx.globalAlpha = base;
   }
 
   // letters: từng ký tự trồi lên nối đuôi nhau (a.step giây/ký tự) · lines: từng dòng một.
@@ -1037,7 +1143,7 @@ window.CXSlideEngine = (() => {
     ctx.globalAlpha = base;
   }
 
-  // ── Chuyển động nền chạy suốt vòng (beams · waves · drift · rings) ──
+  // ── Chuyển động nền chạy suốt vòng (beams · waves · drift · rings · galaxy) ──
   // Cùng nguyên tắc với `sky`: tính theo giờ CHUNG của cả vòng, mọi nhịp làm tròn thành số vòng
   // nguyên trong P.total → cảnh trước/sau lúc chuyển cảnh vẽ trùng khít, chỗ nối vòng không giật.
   // Màu khai dạng "r, g, b" (rgb) để tự pha độ trong. Khung {x, y, w, h} mặc định cả slide.
@@ -1225,5 +1331,218 @@ window.CXSlideEngine = (() => {
     ctx.globalAlpha = base;
   }
 
-  return { build, retime, frame, indexAt, column, wrap, fontStr, typeTime, bounds, TRANSITIONS };
+  // Thiên hà xoắn ốc nhìn nghiêng, xoay chậm quanh tâm (x, y): `arms` cánh bụi sao cuộn `wind`
+  // radian từ lõi ra mép, bán kính r, dẹt theo tilt (tỉ lệ dọc/ngang), nghiêng cả đĩa `rot` độ.
+  // Cả đĩa xoay như một khối nên bụi mờ + mây vẽ SẴN một lần ra ảnh đệm phẳng (theo cỡ canvas),
+  // mỗi khung chỉ xoay rồi ép dẹt ảnh đó. Ép dẹt biến hạt tròn thành vệt ngang, nên phần hạt sáng
+  // (`live`, tỉ lệ) tính vị trí từng khung rồi vẽ thẳng ở toạ độ màn — gom theo bậc độ sáng, mỗi bậc
+  // một lệnh tô; sao chói (tia chữ thập) và quầng lõi cũng vẽ từng khung. Hạt của mọi cánh dùng chung một bộ số ngẫu nhiên (đối xứng 360/arms độ) nên
+  // mỗi vòng chỉ cần quay đúng một phần `arms` vòng là trùng khít chỗ nối — `spin` (độ/giây, âm =
+  // ngược chiều) làm tròn theo đó. n = số hạt mỗi cánh · hole (0–1) = lỗ trống giữa · armW = độ
+  // rộng cánh (1 = mặc định, nhỏ = cánh mảnh, lớn = gần như đĩa đều) · diskF = tỉ lệ hạt rải nền đĩa
+  // giữa các cánh · glints = tỉ lệ sao chói · live = tỉ lệ hạt lấp lánh vẽ từng khung · curve = độ cuộn chặt ở lõi (0 = các vòng cách đều,
+  // lớn = xoắn kiểu logarit: lõi cuộn dày, ra ngoài thưa dần) · core = bán kính quầng lõi (0 = không)
+  // · haze = độ sáng mây dọc cánh · dot = hệ số cỡ hạt · res = độ phân giải ảnh đệm (1 = theo canvas;
+  // nhỏ hơn cho lớp chỉ có bụi mờ, nhẹ hơn hẳn) · rgb · alpha.
+  const _gxAng = (el, f) => (el.wind ?? 4.2) * (el.curve ? Math.log(1 + el.curve * f) / Math.log(1 + el.curve) : f);
+  function _galaxyPts(el) {
+    if (el._gx) return el._gx;
+    const seed = (el.seed || 1) * 6151;
+    const hole = el.hole ?? 0;
+    const pts = [];
+    for (let i = 0; i < (el.n ?? 1200); i++) {
+      const q = (m) => _rnd(seed + i * 17 + m);
+      // Hạt dồn về lõi, rìa thưa dần; một phần rải giữa hai cánh làm nền đĩa.
+      const f = hole + (1 - hole) * (q(1) < 0.8 ? q(2) ** 1.3 : q(2));
+      const disk = q(3) < (el.diskF ?? 0.22);
+      const g = Math.sqrt(-2 * Math.log(Math.max(1e-6, q(4)))) * Math.cos(2 * Math.PI * q(5));
+      // Gần lõi hạt toả rộng thành bầu sáng tròn, ra ngoài mới gom thành cánh rõ.
+      const spread = disk ? Math.PI * (q(6) - 0.5) * 2 : g * (el.armW ?? 1) * (0.9 * Math.max(0, 1 - f * 4) + 0.12 + 0.2 * f);
+      const bright = q(7);
+      pts.push({
+        f: f * (1 + (q(8) - 0.5) * 0.08),
+        a: _gxAng(el, f) + spread,
+        s: 0.6 + bright ** 6 * 2.4,
+        // Hạt trong cánh càng gần lõi càng sáng.
+        o: Math.min(1, ((disk ? 0.3 : 0.55) + 0.45 * q(9)) * (disk ? 1 : 1.5 - f * 0.7)),
+        glint: q(10) < (el.glints ?? 0.005),
+        live: q(11) < (el.live ?? 0.2),
+      });
+    }
+    el._gx = pts;
+    return pts;
+  }
+  const _galaxies = new Map();
+  // Độ phân giải ảnh đệm theo tỉ lệ canvas / khổ thiết kế, làm tròn lên bậc 0,25 cho ít bản đệm.
+  const _gxK = (s) => Math.max(0.25, Math.ceil((s || 1) * 4) / 4);
+  function _galaxyLayer(el, k) {
+    const key = `${k}|${JSON.stringify([el.seed, el.r, el.n, el.arms, el.wind, el.curve, el.hole, el.haze, el.dot, el.rgb, el.armW, el.diskF, el.glints, el.live])}`;
+    if (_galaxies.has(key)) return _galaxies.get(key);
+    const R = el.r ?? 400;
+    const sc = Math.min(k * (el.res ?? 1), 2400 / (R * 2));
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = Math.max(2, Math.round(R * 2 * sc));
+    const c = cv.getContext("2d");
+    c.scale(sc, sc);
+    c.translate(R, R);
+    c.globalCompositeOperation = "lighter";
+    const arms = Math.max(1, el.arms ?? 2);
+    const step = (2 * Math.PI) / arms;
+    const dk = el.dot ?? 1;
+    const dot = _glow();
+    const haze = el.haze ?? 0.06;
+    const hole = el.hole ?? 0;
+    const rgb = el.rgb || "150, 170, 235";
+    for (let a = 0; haze && a < arms; a++) {
+      for (let i = 0; i < 48; i++) {
+        const f = hole + (1 - hole) * (i / 48) ** 1.2;
+        const ang = a * step + _gxAng(el, f);
+        const rad = R * (0.06 + 0.14 * f);
+        const x = Math.cos(ang) * f * R;
+        const y = Math.sin(ang) * f * R;
+        const g = c.createRadialGradient(x, y, 0, x, y, rad);
+        g.addColorStop(0, `rgba(${rgb}, ${haze * (1 - f * 0.6)})`);
+        g.addColorStop(1, `rgba(${rgb}, 0)`);
+        c.fillStyle = g;
+        c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      }
+    }
+    c.fillStyle = "#fff";
+    const pts = _galaxyPts(el);
+    for (let a = 0; a < arms; a++) {
+      for (const p of pts) {
+        if (p.glint || p.live) continue;
+        const ang = p.a + a * step;
+        const x = Math.cos(ang) * p.f * R;
+        const y = Math.sin(ang) * p.f * R;
+        // Hạt nền: nhỏ (ép dẹt rồi chỉ còn là bụi mịn), độ sáng bù phần bị ép.
+        const s = Math.min(1.4, p.s * dk * 0.7);
+        c.globalAlpha = Math.min(1, p.o * (1 - p.f * 0.3) * 1.3);
+        c.fillRect(x - s / 2, y - s / 2, s, s);
+      }
+    }
+    if (_galaxies.size >= 9) _galaxies.delete(_galaxies.keys().next().value);
+    _galaxies.set(key, cv);
+    return cv;
+  }
+  // blend (giây) = quay ĐÚNG `spin`, không làm tròn theo vòng: trong `blend` giây cuối vòng, đĩa đang
+  // quay mờ dần còn bản ở tư thế đầu vòng hiện dần lên → quay chậm tuỳ ý mà chỗ nối vẫn khớp.
+  function _galaxy(ctx, P, el, t, dur) {
+    const [T, gt] = _clock(P, el, t, dur);
+    const arms = Math.max(1, el.arms ?? 2);
+    const step = (2 * Math.PI) / arms;
+    const sp = el.spin ?? 4;
+    const bl = Math.min(el.blend || 0, T / 2);
+    const copies = [];
+    if (bl > 0) {
+      const w = (sp * Math.PI) / 180;
+      const u = _ease(_clamp((gt - (T - bl)) / bl));
+      copies.push([w * gt, 1 - u]);
+      if (u > 0) copies.push([w * (gt - T), u]);
+    } else {
+      const laps = Math.max(1, Math.round((Math.abs(sp) * T) / (360 / arms)));
+      copies.push([Math.sign(sp || 1) * ((laps * step * gt) / T), 1]);
+    }
+    const R = el.r ?? 400;
+    const tilt = el.tilt ?? 0.3;
+    const rot = ((el.rot || 0) * Math.PI) / 180;
+    const rgb = el.rgb || "150, 170, 235";
+    const A0 = el.alpha ?? 1;
+    const base = ctx.globalAlpha;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = base * A0;
+    // Mặt phẳng đĩa: nghiêng rot → ép dẹt tilt → xoay turn.
+    ctx.translate(el.x, el.y);
+    ctx.rotate(rot);
+    ctx.scale(1, tilt);
+    if (el.core) {
+      const c = el.core;
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, c);
+      g.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      g.addColorStop(0.1, `rgba(${rgb}, 0.75)`);
+      g.addColorStop(0.4, `rgba(${rgb}, 0.18)`);
+      g.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(-c, -c, c * 2, c * 2);
+    }
+    const disk = ctx.getTransform();
+    const layer = _galaxyLayer(el, _gxK(Math.hypot(disk.a, disk.b)));
+    // Hạt lấp lánh + sao chói: vị trí theo đĩa nhưng vẽ ở toạ độ màn (không bị ép dẹt).
+    const scr = disk.scale(1, 1 / tilt).rotate(-rot * (180 / Math.PI));
+    const dot = _glow();
+    const cr = Math.cos(rot);
+    const sr = Math.sin(rot);
+    const pts = _galaxyPts(el);
+    const dk = el.dot ?? 1;
+    for (const [turn, wt] of copies) {
+      const al = base * A0 * wt;
+      ctx.setTransform(disk);
+      ctx.rotate(turn);
+      ctx.globalAlpha = al;
+      ctx.drawImage(layer, -R, -R, R * 2, R * 2);
+      ctx.setTransform(scr);
+      const tiers = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+      for (let a = 0; a < arms; a++) {
+        const off = a * step + turn;
+        for (const p of pts) {
+          if (!p.live) continue;
+          const ang = p.a + off;
+          const u = Math.cos(ang) * p.f * R;
+          const v = Math.sin(ang) * p.f * R * tilt;
+          const sz = Math.min(2.2, p.s * dk * 0.75);
+          // Nửa đĩa phía xa (nằm trên tâm) mờ hơn một bậc.
+          const lv = Math.min(3, Math.floor(p.o * (1 - p.f * 0.3) * (0.75 + 0.25 * Math.sin(ang)) * 4));
+          tiers[lv].rect(u * cr - v * sr - sz / 2, u * sr + v * cr - sz / 2, sz, sz);
+        }
+      }
+      ctx.fillStyle = "#fff";
+      tiers.forEach((path, i) => {
+        ctx.globalAlpha = al * (i + 1) * 0.25;
+        ctx.fill(path);
+      });
+      for (let a = 0; a < arms; a++) {
+        pts.forEach((p, i) => {
+          if (!p.glint) return;
+          const ang = p.a + a * step + turn;
+          const u = Math.cos(ang) * p.f * R;
+          const v = Math.sin(ang) * p.f * R * tilt;
+          const x = u * cr - v * sr;
+          const y = u * sr + v * cr;
+          const tw = 0.55 + 0.45 * _wave(T, gt, 2 + (i % 5), i);
+          ctx.globalAlpha = al * tw;
+          const r2 = p.s * 3.2;
+          ctx.drawImage(dot, x - r2, y - r2, r2 * 2, r2 * 2);
+          const L = p.s * 8 * tw;
+          ctx.drawImage(dot, x - L, y - 0.7, L * 2, 1.4);
+          ctx.drawImage(dot, x - 0.7, y - L, 1.4, L * 2);
+        });
+      }
+    }
+    ctx.restore();
+    ctx.globalAlpha = base;
+  }
+
+  // Làm TRƯỚC phần nặng chỉ tính một lần (hạt + ảnh đệm ngân hà ở từng bề ngang canvas `widths`,
+  // hình chữ của hiệu ứng `stars`), nhường luồng giữa các việc. Không gọi thì khung đầu tự tính
+  // và khựng vài trăm ms — runtime chiếu theo giờ thật nên chờ hàm này xong mới cho giờ chạy.
+  async function prepare(P, widths) {
+    const jobs = [];
+    const walk = (el) => {
+      if (el.type === "galaxy") {
+        jobs.push(() => _galaxyPts(el));
+        widths.forEach((w) => jobs.push(() => _galaxyLayer(el, _gxK(w / P.W))));
+      } else if (el.type === "text" && el.anim?.k === "stars") {
+        jobs.push(() => _starPts(el, el.anim.n ?? 700, _starSeed(el, el.anim)));
+      }
+      el.kids?.forEach(walk);
+    };
+    P.scenes.forEach((s) => s.els.forEach(walk));
+    for (const job of jobs) {
+      job();
+      await new Promise((r) => setTimeout(r));
+    }
+  }
+
+  return { build, retime, frame, prepare, indexAt, column, wrap, fontStr, typeTime, bounds, TRANSITIONS };
 })();

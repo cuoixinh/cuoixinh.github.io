@@ -1,7 +1,6 @@
 // Trang "Nền sân khấu": màn LED to chạy mẫu đang chọn (bộ vẽ slide dùng chung), nguồn thông tin là
 // thiệp của tài khoản (getWeddingById, chỉ chủ thiệp) hoặc dữ liệu mẫu; tải xuống ảnh PNG
-// 3840×2160, video MP4 4K nối vòng liền mạch, hoặc video dọc 2K đăng TikTok (hình nền trên màn
-// chiếu của ảnh hội trường). Mọi thứ dựng trên máy khách.
+// 3840×2160 hoặc video MP4 4K nối vòng liền mạch. Mọi thứ dựng trên máy khách.
 
 const _LED_TPLS = window.CX_LED_TEMPLATES || [];
 const _ledS = { tpl: _LED_TPLS[0]?.id || "", real: false, wid: null, user: null };
@@ -12,9 +11,12 @@ const _ledData = new Map(); // id thiệp → hàng thiệp đầy đủ
 const _ledP = new Map(); // id mẫu → dự án đã dựng (CXSlideEngine.build)
 let _ledT0 = performance.now(); // mốc giờ của màn lớn (đặt lại khi đổi mẫu / mở toàn màn)
 let _ledHold = null; // giây đang đứng khi tạm dừng; null = đang chạy
-const _ledNow = () => _ledHold ?? (performance.now() - _ledT0) / 1000;
+let _ledPrepN = 0; // số lượt đang giữ màn (_ledHoldOn: chuẩn bị / dựng mới) — khác 0 thì giờ đứng ở _ledPrepT, màn không vẽ
+let _ledPrepT = 0;
+const _ledNow = () => (_ledPrepN ? _ledPrepT : _ledHold ?? (performance.now() - _ledT0) / 1000);
 // Đặt giờ màn lớn về giây s (đang dừng thì vẫn dừng, đứng ở đó).
 function _ledSetT(s) {
+  if (_ledPrepN) _ledPrepT = s;
   if (_ledHold != null) _ledHold = s;
   else _ledT0 = performance.now() - s * 1000;
 }
@@ -56,20 +58,33 @@ async function _ledInput(tpl) {
 
 // Dựng lại mọi mẫu theo nguồn thông tin hiện tại: mẫu đang chọn trước (màn lớn), rồi tới ảnh nhỏ.
 // keep: giữ nguyên giờ đang chiếu (đổi ảnh thì đứng lại đúng cảnh đó, không chạy lại từ đầu).
+// Dựng mới (không keep) thì màn ĐỨNG ở khung đầu tới khi dựng xong mọi mẫu: dựng + vẽ ảnh nhỏ của
+// mỗi mẫu khác chiếm luồng từng quãng 0,1–0,5 giây, chiếu song song là giật mấy giây đầu.
 async function _ledBuild(keep) {
   const gen = ++_ledGen;
-  await _ledPhLoad();
-  if (gen !== _ledGen) return;
-  const order = [_ledTpl(), ..._LED_TPLS.filter((t) => t !== _ledTpl())];
-  for (const tpl of order) {
-    const P = await CXSlideEngine.build(tpl, await _ledInput(tpl), _ledTexts(tpl.id), _ledPhFor(tpl.id), _ledTiming(tpl.id));
+  if (!keep) _ledHoldOn(true);
+  try {
+    await _ledPhLoad();
     if (gen !== _ledGen) return;
-    _ledP.set(tpl.id, P);
-    if (tpl.id === _ledS.tpl) {
-      if (!keep) _ledSetT(0);
-      _ledSyncTpl();
+    const order = [_ledTpl(), ..._LED_TPLS.filter((t) => t !== _ledTpl())];
+    for (const tpl of order) {
+      const P = await CXSlideEngine.build(tpl, await _ledInput(tpl), _ledTexts(tpl.id), _ledPhFor(tpl.id), _ledTiming(tpl.id));
+      if (gen !== _ledGen) return;
+      _ledP.set(tpl.id, P);
+      if (tpl.id === _ledS.tpl) {
+        if (!keep) _ledSetT(0);
+        _ledSyncTpl();
+        await _ledPrepare(P, _ledCanvasW(P)[0]);
+        if (gen !== _ledGen) return;
+        _ledDraw(P); // khung đầu đứng yên trong lúc dựng các mẫu còn lại
+      } else await CXSlideEngine.prepare(P, [480]); // chia nhỏ phần nặng, đỡ khựng khi đang chiếu (keep)
+      if (gen !== _ledGen) return;
+      _ledThumb(tpl, P);
     }
-    _ledThumb(tpl, P);
+  } finally {
+    // Nhả sau khi trình duyệt vẽ xong dải ảnh nhỏ vừa gán (giải mã + vẽ ảnh cũng chiếm một nhịp).
+    if (!keep) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (!keep) _ledHoldOff(true);
   }
 }
 
@@ -916,23 +931,82 @@ _ledEl("led-tabs").addEventListener("keydown", (e) => {
   _ledEl(`led-tabbtn-${next}`).focus();
 });
 
-// Một vòng rAF vẽ màn lớn: canvas theo bề ngang thật × tỉ lệ điểm ảnh (trần 1920px, toàn màn 3840px).
+// Khổ canvas màn lớn: bề ngang thật × tỉ lệ điểm ảnh (trần 1920px, toàn màn 3840px).
+function _ledCanvasW(P) {
+  const k = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = Math.min(_ledFullOn ? 3840 : 1920, Math.round(_ledEl("led-canvas").clientWidth * k));
+  return [cw, Math.round((cw * P.H) / P.W)];
+}
+// Làm trước phần nặng của mẫu (ảnh đệm, hình chữ — CXSlideEngine.prepare) ở khổ sắp vẽ + khổ ảnh
+// nhỏ. Trong lúc đó màn giữ khung cũ và giờ chiếu đứng yên, nên chiếu lên là mượt, không nhảy cóc.
+// Mẫu chưa vẽ thử lần nào (lần đầu chiếu, vừa đổi sang) thì hiện màn chờ; dựng lại khi sửa chữ hay
+// đổi khổ thì chỉ đứng một nhịp ngắn, không khoá trang (đang gõ mà khoá là mất con trỏ ở ô nhập).
+async function _ledPrepare(P, cw) {
+  (P._ready ||= new Set()).add(cw);
+  const wait = !_ledWarmed.has(_ledS.tpl);
+  _ledHoldOn(wait);
+  try {
+    await CXSlideEngine.prepare(P, [cw, 480].filter(Boolean));
+    _ledWarm(P);
+  } finally {
+    _ledHoldOff(wait);
+  }
+}
+// Vẽ thử cả vòng (mỗi giây một khung) lên chính canvas màn lớn: kiểu vẽ nào lần đầu GPU mới gặp
+// thì phải dịch shader, để tới lúc chiếu thật mới gặp là khựng một nhịp. Shader dùng lại được cho
+// mọi khổ canvas nên mỗi mẫu chỉ vẽ thử một lần (dựng lại khi sửa chữ không phải chờ thêm).
+const _ledWarmed = new Set();
+function _ledWarm(P) {
+  const cv = _ledEl("led-canvas");
+  const [cw, ch] = _ledCanvasW(P);
+  if (!cw || _ledWarmed.has(_ledS.tpl)) return;
+  _ledWarmed.add(_ledS.tpl);
+  if (cv.width !== cw || cv.height !== ch) {
+    cv.width = cw;
+    cv.height = ch;
+  }
+  const ctx = cv.getContext("2d");
+  for (let t = 0; t < P.total; t += 1) CXSlideEngine.frame(ctx, P, t, { loop: true });
+  CXSlideEngine.frame(ctx, P, _ledNow(), { loop: true });
+}
+// Giữ giờ màn lớn đứng yên (lồng nhau được); lượt giữ cuối cùng nhả ra thì chạy tiếp từ chỗ đứng.
+// wait: lượt giữ này kèm màn chờ khoá trang (#led-wait) — cặp On/Off phải truyền cùng một giá trị.
+let _ledWaitN = 0;
+function _ledHoldOn(wait) {
+  if (!_ledPrepN) _ledPrepT = _ledNow();
+  _ledPrepN++;
+  if (wait && !_ledWaitN++) _ledWaitSync(true);
+}
+function _ledHoldOff(wait) {
+  if (wait && !--_ledWaitN) _ledWaitSync(false);
+  if (!--_ledPrepN) _ledSetT(_ledPrepT);
+}
+// Hiện/ẩn màn chờ; inert để bàn phím (Tab, phím tắt) cũng không lọt xuống trang bên dưới.
+function _ledWaitSync(on) {
+  _ledEl("led-wait").hidden = !on;
+  _ledEl("led-app").toggleAttribute("inert", on);
+}
+
+// Một vòng rAF vẽ màn lớn; khổ canvas đổi (mở toàn màn, đổi cỡ cửa sổ) là chuẩn bị lại trước.
 function _ledTick(now) {
   const P = _ledP.get(_ledS.tpl);
-  const cv = _ledEl("led-canvas");
   if (P && !document.hidden) {
-    const k = Math.min(window.devicePixelRatio || 1, 2);
-    const cw = Math.min(_ledFullOn ? 3840 : 1920, Math.round(cv.clientWidth * k));
-    const ch = Math.round((cw * P.H) / P.W);
-    if (cv.width !== cw || cv.height !== ch) {
-      cv.width = cw;
-      cv.height = ch;
-    }
-    CXSlideEngine.frame(cv.getContext("2d"), P, _ledNow(), { loop: true });
-    _ledEditDraw(cv, P);
-    _ledClock(P);
+    const [cw] = _ledCanvasW(P);
+    if (cw && !P._ready?.has(cw)) _ledPrepare(P, cw);
+    if (!_ledPrepN) _ledDraw(P);
   }
   requestAnimationFrame(_ledTick);
+}
+function _ledDraw(P) {
+  const cv = _ledEl("led-canvas");
+  const [cw, ch] = _ledCanvasW(P);
+  if (cv.width !== cw || cv.height !== ch) {
+    cv.width = cw;
+    cv.height = ch;
+  }
+  CXSlideEngine.frame(cv.getContext("2d"), P, _ledNow(), { loop: true });
+  _ledEditDraw(cv, P);
+  _ledClock(P);
 }
 
 // ── Toàn màn ──
@@ -1112,7 +1186,6 @@ function _ledOvLater() {
   clearTimeout(_ledOvT);
   _ledOvT = setTimeout(() => (_ledOvHold() ? _ledOvLater() : _ledOv(false)), _LED_OV_MS);
 }
-// Nghe trên CẢ khung màn (không chỉ canvas): ở chế độ Màn chiếu, dải đáy là ảnh hội trường.
 _ledScr.addEventListener("pointermove", (e) => e.pointerType === "mouse" && !_ledFullOn && _ledOv(true));
 // Dải đáy màn — chỗ bàn điều khiển hiện ra (từ đầu dải cảnh xuống đáy, đo cả lúc thanh đang ẩn):
 // bấm vào đó luôn là gọi bàn điều khiển, không bắt chữ/ảnh nằm bên dưới.
@@ -1170,16 +1243,12 @@ function ledImage() {
   cv.toBlob((blob) => blob && _ledSaveBlob(blob, _ledFile("png")), "image/png");
 }
 
-// Video MP4 nối vòng. kind "tiktok": video dọc 2K, hình nền đặt trên màn chiếu ảnh hội trường
-// (CXSlideExport.HALL); còn lại 4K, máy không mã hoá nổi 4K thì lùi về 1080p và báo.
-async function ledVideo(kind) {
+// Video MP4 4K nối vòng; máy không mã hoá nổi 4K thì lùi về 1080p và báo.
+async function ledVideo() {
   const P = _ledP.get(_ledS.tpl);
   if (!P || _ledJob) return;
-  const tiktok = kind === "tiktok";
-  if (tiktok && !(await CXSlideExport.pickCodec("tiktok")))
-    return window.showToast?.("Máy này không tạo được video TikTok 2K. Hãy thử bản 4K hoặc mở bằng Chrome bản mới", "error");
   _ledJob = new AbortController();
-  const h = tiktok ? "tiktok" : (await CXSlideExport.pickCodec(2160)) ? 2160 : 1080;
+  const h = (await CXSlideExport.pickCodec(2160)) ? 2160 : 1080;
   _ledProg(0);
   let wake = null;
   try {
@@ -1188,7 +1257,7 @@ async function ledVideo(kind) {
   } catch (e) {}
   try {
     const blob = await CXSlideExport.run(P, { height: h, loop: true, signal: _ledJob.signal, onProgress: _ledProg });
-    _ledSaveBlob(blob, _ledFile("mp4", tiktok ? "tiktok" : h === 1080 ? "1080p" : "4k"));
+    _ledSaveBlob(blob, _ledFile("mp4", h === 1080 ? "1080p" : "4k"));
     if (h === 1080) window.showToast?.("Máy này không tạo được video 4K nên đã tạo bản 1080p", "warning");
   } catch (e) {
     if (e?.code !== "ABORTED")
@@ -1224,27 +1293,11 @@ const _ledDlPop = _ledEl("led-dl-pop");
 _ledEl("led-dl").addEventListener("click", (e) => {
   if (_ledJob) e.stopImmediatePropagation();
 }, true);
-// tiktok: false khi máy không mã hoá được khổ dọc 2K (dò một lần lúc nạp trang).
-function _ledDlItems(tiktok) {
-  const vid = !!window.CXSlideExport?.supported();
-  _ledDlPop.setItems([
-    { icon: _ledIco("image"), label: "Ảnh (PNG - 4K)", onClick: ledImage },
-    { icon: _ledIco("film"), label: "Video (MP4 - 4K)", onClick: () => ledVideo("4k"), disabled: !vid },
-    { icon: _ledIco("smartphone"), label: "Video TikTok (dọc 2K)", onClick: () => ledVideo("tiktok"), disabled: !vid || !tiktok },
-  ]);
-  window.lucide?.createIcons({ root: _ledDlPop });
-}
-_ledDlItems(true);
-window.CXSlideExport?.supported() && CXSlideExport.pickCodec("tiktok").then((c) => !c && _ledDlItems(false));
-
-// ── Màn chiếu: đặt hình nền lên ảnh hội trường (đúng bố cục video TikTok) để xem nó trông ra sao
-// trên sân khấu. Chỉ đổi CSS của khung — canvas tự vẽ lại theo khổ mới, không chạy lại từ đầu.
-function ledHall(on) {
-  const stage = _ledEl("led-screen").closest(".sc-stage");
-  on = typeof on === "boolean" ? on : !stage.classList.contains("is-hall");
-  stage.classList.toggle("is-hall", on);
-  _ledEl("led-hall-btn")?.setAttribute("aria-pressed", String(on));
-}
+_ledDlPop.setItems([
+  { icon: _ledIco("image"), label: "Ảnh (PNG - 4K)", onClick: ledImage },
+  { icon: _ledIco("film"), label: "Video (MP4 - 4K)", onClick: ledVideo, disabled: !window.CXSlideExport?.supported() },
+]);
+window.lucide?.createIcons({ root: _ledDlPop });
 
 // ── Nguồn thông tin: công tắc "Dùng thiệp của tôi" + dải thẻ thiệp (cùng kiểu Tạo Slide) ──
 function _ledState(state) {
