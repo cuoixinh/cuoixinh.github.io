@@ -1370,11 +1370,7 @@ const CX_PLAYER_STATE = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFER
 // opts.whole = tải TRỌN file (blob) rồi mới phát: kho nhạc không trả Range nên <audio> trỏ thẳng
 // vào kho không tua được — cần cho giây bắt đầu `opts.start`. Bấm phát lúc file chưa về thì phát
 // CÂM bản trên kho để giữ quyền phát của cú chạm (iOS chặn play() ngoài cú chạm), file về mới ra
-// tiếng từ đúng giây đó. opts.onMeta(dur) = đã biết độ dài bản tua được (0 = tải hỏng) — gọi MỘT lần.
-// opts.preview (trình nghe thử của trang Thiết lập): đọc độ dài ngay từ đầu file mp3 lúc đang tải
-// (Safari không nạp media trước cú bấm), và KHÔNG BAO GIỜ tráo nguồn: thẻ chỉ nhận đúng file đã tải
-// — WebKit đổi src sau khi đã phát là bỏ mọi lệnh tua, giây đứng ở 0. Bấm phát lúc file chưa về thì
-// chờ (BUFFERING), opts.onProgress(0..1) báo tiến độ tải, opts.onFile() báo file đã về.
+// tiếng từ đúng giây đó. opts.onMeta(dur) = đã biết độ dài bản tua được (0 = tải hỏng).
 // WebKit (Safari, WebView của Messenger/Zalo trên iPhone) hay bỏ lệnh tua đặt lúc mới có metadata
 // rồi phát từ giây 0 → giữ câm và tua lại ở mỗi mốc tới khi thấy ĐANG PHÁT đúng chỗ (settle).
 function cxAudioPlayer(src, opts = {}) {
@@ -1389,27 +1385,16 @@ function cxAudioPlayer(src, opts = {}) {
   let seekWait = whole && at > 0; // chưa thấy phát tới `at` → còn câm
   let seekTries = 0;
   let objUrl = "";
-  // Preview, file chưa về: thẻ chưa có nguồn nên trạng thái do lệnh tự báo.
-  let held = !!(opts.preview && whole);
-  let estDur = 0; // độ dài đọc từ đầu file (preview) khi <audio> chưa nạp
-  let metaSent = false;
-  const sendMeta = (dur) => {
-    if (metaSent) return;
-    metaSent = true;
-    opts.onMeta?.(dur);
-  };
   const meta = { title: opts.title || "", author: opts.author || "" };
   const p = {
     playVideo() {
       want = true;
-      if (held) return fire(S.BUFFERING);
       if (whole || seekWait) a.muted = true;
       a.play()?.catch?.(() => {});
     },
     pauseVideo() {
       want = false;
       a.pause();
-      if (held) fire(S.PAUSED);
     },
     seekTo(sec) {
       sec = Math.max(0, sec || 0);
@@ -1427,7 +1412,7 @@ function cxAudioPlayer(src, opts = {}) {
       a.volume = Math.max(0, Math.min(1, (Number(v) || 0) / 100));
     },
     getCurrentTime: () => (whole || seekWait ? at : a.currentTime || 0),
-    getDuration: () => (!whole && Number.isFinite(a.duration) ? a.duration : estDur),
+    getDuration: () => (!whole && Number.isFinite(a.duration) ? a.duration : 0),
     getPlayerState: () => state,
     getVideoData: () => ({ title: meta.title, author: meta.author, video_id: "" }),
     setMeta(m) {
@@ -1472,20 +1457,14 @@ function cxAudioPlayer(src, opts = {}) {
     } catch (e) {}
   };
   ["loadeddata", "canplay", "playing", "seeked", "timeupdate"].forEach((ev) => a.addEventListener(ev, settle));
-  const onHead = (dur) => {
-    if (!whole || dur <= 1) return;
-    estDur = dur;
-    at = Math.min(at, dur - 1);
-    sendMeta(dur);
-  };
-  if (!held) a.src = src;
+  a.src = src;
   if (!opts.whole) {
-    a.addEventListener("loadedmetadata", () => sendMeta(p.getDuration()), { once: true });
+    a.addEventListener("loadedmetadata", () => opts.onMeta?.(p.getDuration()), { once: true });
   } else {
     fetch(src)
-      .then((r) => (r.ok ? _cxReadAudio(r, () => whole, opts.preview && onHead, opts.preview && opts.onProgress) : Promise.reject(new Error("HTTP " + r.status))))
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error("HTTP " + r.status))))
       .then((b) => {
-        if (!whole || !b) return; // đã destroy trong lúc tải
+        if (!whole) return; // đã destroy trong lúc tải
         objUrl = URL.createObjectURL(b);
         a.addEventListener(
           "loadedmetadata",
@@ -1496,50 +1475,160 @@ function cxAudioPlayer(src, opts = {}) {
             try {
               a.currentTime = at;
             } catch (e) {}
-            // Preview: chỉ câm-chờ-tua khi sắp phát thật; tải ngầm xong thì lần bấm sau tự tua.
-            if (opts.preview) seekWait = want && at > 0;
             if (!seekWait) a.muted = false;
-            sendMeta(dur);
+            opts.onMeta?.(dur);
             if (want) a.play()?.catch?.(() => {});
           },
           { once: true },
         );
         a.preload = "auto";
         a.src = objUrl;
-        if (held) release();
       })
       .catch((e) => {
         // Tải hỏng: vẫn còn bản trên kho — phát được, chỉ không tua (từ đầu bài).
         console.error("cxAudioPlayer: không tải được file nhạc", e);
         if (!whole) return;
         whole = false;
-        estDur = 0;
         unmute();
-        if (held) {
-          a.src = src;
-          release();
-        }
         a.preload = "auto";
-        metaSent = false;
-        sendMeta(0);
+        opts.onMeta?.(0);
         if (want) a.play()?.catch?.(() => {});
       });
   }
-  // Preview: thẻ vừa có nguồn — đã bấm phát lúc chờ thì thử phát (Safari ngoài cú chạm có thể từ
-  // chối → trả về "dừng" để bấm lại, không kẹt ở trạng thái chờ).
-  function release() {
-    held = false;
-    opts.onFile?.();
-    if (!want) return;
-    a.muted = whole && at > 0; // tải hỏng (whole đã tắt) thì phát bản trên kho từ đầu, có tiếng
-    const r = a.play();
-    r?.catch?.(() => {
-      if (!want || !a.paused) return;
-      want = false;
-      fire(S.PAUSED);
-    });
-  }
   setTimeout(() => opts.onReady?.({ target: p }), 0);
+  return p;
+}
+
+// Trình nghe thử bài thư viện của trang Thiết lập (cùng bộ lệnh kiểu YT.Player như cxAudioPlayer):
+// tải trọn file rồi GIẢI MÃ sẵn bằng Web Audio, bấm phát là chạy ngay đúng giây `at` (start(0, at)).
+// Không dùng <audio> vì Safari iPhone không nạp media trước cú bấm, tua lúc vừa nạp hay bị bỏ và
+// mẹo câm-chờ-tua làm phải bấm vài lần. opts: start, onProgress(0..1), onMeta(dur, 0 = hỏng),
+// onFile() (đã phát được), onStateChange({data}). Mọi trình phát dùng chung MỘT AudioContext.
+let _cxActx = null;
+function cxBufferPlayer(src, opts = {}) {
+  const S = CX_PLAYER_STATE;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  // Bộ giải mã đổi về tần số của context: 22,05 kHz là đủ nghe thử, tốn nửa bộ nhớ (bài 4 phút ≈ 40 MB).
+  if (!_cxActx) {
+    try {
+      _cxActx = new AC({ sampleRate: 22050 });
+    } catch (e) {
+      _cxActx = new AC();
+    }
+  }
+  const ctx = _cxActx;
+  const gain = ctx.createGain();
+  gain.connect(ctx.destination);
+  let state = S.UNSTARTED;
+  let at = Math.max(0, opts.start || 0); // giây phát tiếp (lúc không phát)
+  let buf = null;
+  let node = null;
+  let t0 = 0; // ctx.currentTime ứng với giây 0 của bài khi đang phát
+  let want = false;
+  let alive = true;
+  let estDur = 0;
+  let metaSent = false;
+  const meta = (d) => {
+    if (metaSent) return;
+    metaSent = true;
+    opts.onMeta?.(d);
+  };
+  const fire = (s) => {
+    state = s;
+    opts.onStateChange?.({ target: p, data: s });
+  };
+  const dur = () => (buf ? buf.duration : estDur);
+  const now = () => (node ? Math.min(dur() || Infinity, Math.max(0, ctx.currentTime - t0)) : at);
+  const stop = () => {
+    if (!node) return;
+    const n = node;
+    node = null;
+    n.onended = null;
+    try {
+      n.stop();
+    } catch (e) {}
+    n.disconnect();
+  };
+  const start = () => {
+    stop();
+    if (dur() && at >= dur() - 0.25) at = 0;
+    const n = ctx.createBufferSource();
+    n.buffer = buf;
+    n.connect(gain);
+    n.onended = () => {
+      if (node !== n) return;
+      node = null;
+      at = 0;
+      want = false;
+      fire(S.ENDED);
+    };
+    n.start(0, at);
+    t0 = ctx.currentTime - at;
+    node = n;
+    fire(S.PLAYING);
+  };
+  const p = {
+    playVideo() {
+      want = true;
+      // Phải gọi NGAY trong cú chạm: Safari chỉ cho context chạy khi người dùng bấm. Chế độ "playback"
+      // để iPhone gạt im lặng vẫn nghe được (Web Audio mặc định theo công tắc đó).
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = "playback";
+      } catch (e) {}
+      if (ctx.state !== "running") ctx.resume().catch(() => {});
+      if (!buf) return fire(S.BUFFERING);
+      start();
+    },
+    pauseVideo() {
+      want = false;
+      if (node) at = now();
+      stop();
+      if (state !== S.UNSTARTED) fire(S.PAUSED);
+    },
+    seekTo(sec) {
+      at = Math.max(0, Math.min(sec || 0, dur() ? dur() - 0.25 : Infinity));
+      if (node) start();
+    },
+    cueVideoById(o) {
+      want = false;
+      stop();
+      at = Math.max(0, o?.startSeconds || 0);
+    },
+    setVolume(v) {
+      gain.gain.value = Math.max(0, Math.min(1, (Number(v) || 0) / 100));
+    },
+    getCurrentTime: now,
+    getDuration: dur,
+    getPlayerState: () => state,
+    destroy() {
+      alive = false;
+      want = false;
+      stop();
+      gain.disconnect();
+    },
+  };
+  fetch(src)
+    .then((r) => (r.ok ? _cxReadAudio(r, () => alive, (d) => (estDur = d) && meta(d), (f) => opts.onProgress?.(f * 0.95)) : Promise.reject(new Error("HTTP " + r.status))))
+    .then((b) => b && b.arrayBuffer())
+    .then((ab) => ab && new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)))
+    .then((decoded) => {
+      if (!alive || !decoded) return;
+      buf = decoded;
+      at = Math.min(at, Math.max(0, buf.duration - 1));
+      meta(buf.duration);
+      opts.onFile?.();
+      if (want) start(); // đã bấm phát lúc đang tải: context đã được mở trong cú bấm đó
+    })
+    .catch((e) => {
+      console.error("cxBufferPlayer: không tải/giải mã được file nhạc", e);
+      if (!alive) return;
+      meta(0);
+      opts.onFile?.();
+      if (want) {
+        want = false;
+        fire(S.PAUSED);
+      }
+    });
   return p;
 }
 

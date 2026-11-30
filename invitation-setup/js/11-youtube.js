@@ -533,9 +533,9 @@ function renderExistingYouTubeMusic(musicUrl) {
 }
 
 // ============= THƯ VIỆN NHẠC =============
-// Bài thư viện lưu "lib:<file>[?t=<giây>]" (cxIsLibMusic, core/utils.js), nghe thử bằng thẻ
-// <audio> bọc kiểu YT.Player (cxAudioPlayer). Kho không trả Range nên trình nghe thử tải TRỌN
-// file (`whole`) mới tua được — chung thanh "Bắt đầu phát từ" với YouTube.
+// Bài thư viện lưu "lib:<file>[?t=<giây>]" (cxIsLibMusic, core/utils.js), nghe thử bằng
+// cxBufferPlayer (Web Audio, cùng bộ lệnh kiểu YT.Player). Kho không trả Range nên phải tải TRỌN
+// file mới tua được — chung thanh "Bắt đầu phát từ" với YouTube.
 
 // Đổi khung tìm giữa YouTube và Thư viện — không đụng bài đang chọn.
 function cxMusicSrc(src) {
@@ -616,26 +616,27 @@ function showLibPreview(url) {
   if (!src) return;
   _setMusicStartMode("loading");
   _musicLoadShow(0);
-  const p = cxAudioPlayer(src, {
-    whole: true,
-    preview: true,
+  const p = cxBufferPlayer(src, {
     start: cxYtStart(url),
     onProgress: (f) => _ytPreviewPlayer === p && _musicLoadShow(f),
     onFile: () => _ytPreviewPlayer === p && _musicLoadShow(null),
     onMeta: (dur) => {
       if (_ytPreviewPlayer !== p) return;
       if (dur > 1) return _setMusicStartMode("slider", Math.floor(dur));
-      // Tải hỏng: vẫn nhập tay được (thiệp tự tải lại lúc phát), chỉ không nghe thử đúng giây.
+      // Tải hỏng: vẫn nhập tay được (thiệp tự tải lại lúc phát), chỉ không nghe thử được.
       _setMusicStartMode("manual");
       _musicStartError("Chưa tải được bài để nghe thử — vẫn nhập được giây bắt đầu.");
+      _musicLoadShow(null);
+      const btn = document.getElementById("music-listen-btn");
+      if (btn) btn.disabled = true;
     },
     onStateChange: (e) => _ytPreviewPlayer === p && _ytListenSync(e.data),
   });
   _ytPreviewPlayer = p;
 }
 
-// Đang tải file bài thư viện (frac 0..1, null = xong): nút nghe khoá + vòng xoay (bấm lúc đó Safari
-// không phát được — xem opts.preview của cxAudioPlayer), thanh có dải đã tải, chữ "Đang tải bài… %".
+// Đang tải file bài thư viện (frac 0..1, null = xong): nút nghe khoá + vòng xoay, thanh có dải đã
+// tải, chữ "Đang tải bài… %" — để người dùng hiểu vì sao chưa nghe được.
 let _musicLoadPct = -1;
 function _musicLoadShow(frac) {
   const loading = frac != null;
@@ -677,9 +678,9 @@ _onDomReady(function () {
   const pickAndPlay = (file) => {
     if (file === cxLibMusicFile(_currentMusicUrl)) return playMusicFromStart();
     const t = _musicLib?.find((x) => x.file === file);
-    // selectLibSong dựng trình nghe thử ĐỒNG BỘ (trước await đầu tiên) nên phát được ngay
-    // trong cú bấm này — iOS chặn play() ngoài cú chạm. File chưa tải xong thì cxAudioPlayer
-    // tự giữ lượt phát, tải xong mới ra tiếng.
+    // selectLibSong dựng trình nghe thử ĐỒNG BỘ (trước await đầu tiên) nên lệnh phát chạy ngay
+    // trong cú bấm này — Safari chỉ mở âm thanh trong cú chạm. File chưa tải xong thì
+    // cxBufferPlayer giữ lượt phát, tải xong mới ra tiếng.
     selectLibSong(CX_LIB_PREFIX + file, t ? _musicLibLabel(t) : "");
     playMusicFromStart();
     _scheduleAutoSave("config");
