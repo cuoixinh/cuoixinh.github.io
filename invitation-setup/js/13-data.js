@@ -698,7 +698,7 @@ function _fillForm(data) {
   IS_TRIAL_LOCKED = !!data.trial_locked;
   IS_PLAN_LOCKED = !!data.plan_locked;
   IS_THEME_LOCKED = !!data.theme_locked;
-  FREE_SIDE = data.free_side || null;
+  OPEN_SIDE = data.open_side || data.free_side || null;
   VIEW_COUNT = data.view_count ?? null;
   VIEW_LIMIT = data.view_limit ?? null;
   _warnFreeViews();

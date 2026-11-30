@@ -2992,8 +2992,8 @@ html.cx-landing {
     margin: 0 0 0 auto;
   }
 }
-/* Minh hoạ cột chữ (chỉ từ lg): vòm hoa nhạt phía sau, máy 216px ở giữa vòm, thẻ QR
-   đè mép phải máy, nhãn "Thiệp đã mở" đè mép trái. Ô màn theo đúng inset của
+/* Minh hoạ cột chữ (chỉ từ lg): vòm hoa nhạt phía sau, máy 216px ở giữa vòm (ảnh bìa mẫu
+   basic-gold), thẻ QR đè mép phải máy, nhãn "Thiệp đã mở" đè mép trái — cả hai đứng thẳng. Ô màn theo đúng inset của
    .cx-phone-screen (styles/_setup.css) vì cùng ảnh iphone_mockup.svg. */
 .prc-art {
   display: none;
@@ -3051,7 +3051,7 @@ html.cx-landing {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center top;
+    object-position: center;
   }
   .prc-art-frame {
     position: absolute;
@@ -3076,7 +3076,6 @@ html.cx-landing {
     top: 200px;
     padding: 12px 20px 12px 12px;
     border-radius: 20px;
-    transform: rotate(3deg);
   }
   .prc-art-qr-code {
     display: inline-flex;
@@ -3101,17 +3100,15 @@ html.cx-landing {
     color: rgb(var(--text-caption-rgb));
   }
   .prc-art-qr-txt b {
-    font-size: 20px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: rgb(var(--action-primary-deep-rgb));
+    font-size: 14px;
+    font-weight: 600;
+    color: rgb(var(--text-heading-rgb));
   }
   .prc-art-ok {
     left: 0;
     bottom: 56px;
     padding: 8px 20px 8px 8px;
     border-radius: 999px;
-    transform: rotate(-3deg);
   }
   .prc-art-ok-ico {
     display: inline-flex;
@@ -3198,6 +3195,19 @@ html.cx-landing {
 .faq-link {
   @apply font-semibold underline;
   color: rgb(var(--brand-accent-rgb));
+}
+/* Bố cục hai cột từ lg (tiêu đề trái, danh sách phải) — chung cho #faq trang chủ và .tg-faq
+   trang Mẫu thiệp. */
+@media (min-width: 1024px) {
+  .faq-split {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    align-items: start;
+    gap: 64px;
+  }
+  .faq-split .faq-list {
+    margin-top: 0;
+  }
 }
 
 /* ══ KHỐI KÊU GỌI CUỐI TRANG (#contact) ═══════════════════════════════════
@@ -3600,8 +3610,7 @@ html.cx-landing {
   color: rgb(var(--text-caption-rgb));
 }
 
-/* Hỏi đáp: nội dung dùng chung lớp .faq-* của trang chủ; ở đây lo đệm + bố cục
-   hai cột từ lg (tiêu đề trái, danh sách phải).
+/* Hỏi đáp: nội dung + bố cục hai cột (.faq-split) dùng chung với trang chủ; ở đây chỉ lo đệm.
    Đệm đáy 96px trên điện thoại chừa nút nổi "Bắt đầu miễn phí". */
 .tg-faq {
   padding-top: 64px;
@@ -3663,16 +3672,6 @@ html.cx-landing {
   .tg-perk {
     flex-direction: column;
     padding: 24px;
-  }
-  /* Hỏi đáp hai cột: tiêu đề trái, danh sách phải. */
-  .tg-faq {
-    display: grid;
-    grid-template-columns: 5fr 7fr;
-    align-items: start;
-    gap: 64px;
-  }
-  .tg-faq .faq-list {
-    margin-top: 0;
   }
 }
 

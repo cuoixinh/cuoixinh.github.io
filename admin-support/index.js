@@ -285,7 +285,7 @@ const payDate = (t) => (t ? new Date(t).toLocaleDateString("vi-VN") : "");
 
 function payStatusText(w) {
   if (!w.current_plan) return w.payment_status === "pending" ? "Chưa thanh toán (có đơn PayOS đang chờ)" : "Chưa thanh toán";
-  const label = w.current_plan === "lifetime" ? "Forever" : "Premium";
+  const label = { lifetime: "Forever", "6m": "Premium", basic: "Cơ bản" }[w.current_plan] || w.current_plan;
   if (!w.plan_expires_at) return `Đã thanh toán — gói ${label}`;
   const over = new Date(w.plan_expires_at).getTime() < Date.now();
   return `Đã thanh toán — gói ${label}, ${over ? "đã hết hạn" : "hạn tới"} ${payDate(w.plan_expires_at)}`;
@@ -320,9 +320,9 @@ function payRender() {
       (p, i) => `
       <label class="flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 cursor-pointer hover:border-rose-300">
         <input type="radio" name="pay-plan" value="${escapeHtml(p.id)}" data-amount="${p.amount}" ${i === 0 ? "checked" : ""}
-          onchange="document.getElementById('pay-amount').value = this.dataset.amount" class="accent-rose-500" />
+          onchange="paySyncPlan(this)" class="accent-rose-500" />
         <span class="flex-1 text-sm text-gray-800">
-          <strong>${escapeHtml(p.label)}</strong>${p.expires_at ? ` · tới ${payDate(p.expires_at)}` : " · vĩnh viễn"}
+          <strong>${escapeHtml(p.label)}</strong>${p.sides === 1 ? " · 1 bên" : ""}${p.expires_at ? ` · tới ${payDate(p.expires_at)}` : " · vĩnh viễn"}
           ${w.current_plan ? '<span class="text-[11px] text-gray-400">(nâng gói, phần chênh)</span>' : ""}
         </span>
         <span class="text-sm font-semibold text-gray-800">${payMoney(p.amount)}</span>
@@ -367,6 +367,11 @@ function payRender() {
           ? `<div class="space-y-2">
               <p class="text-xs font-medium text-gray-600">Gói đã thu tiền</p>
               ${planRows}
+            </div>
+            <div id="pay-side" class="${first.sides === 1 ? "" : "hidden "}flex items-center gap-4 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-800">
+              <span class="text-xs font-medium text-gray-600">Bên được mở</span>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="pay-side" value="groom" class="accent-rose-500" ${w.open_side !== "bride" ? "checked" : ""} />Nhà trai</label>
+              <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="pay-side" value="bride" class="accent-rose-500" ${w.open_side === "bride" ? "checked" : ""} />Nhà gái</label>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -553,6 +558,13 @@ async function payShowcase(input) {
   }
 }
 
+// Đổi gói trong form: điền lại số tiền theo báo giá + chỉ hiện ô chọn bên cho gói 1 bên.
+function paySyncPlan(input) {
+  document.getElementById("pay-amount").value = input.dataset.amount;
+  const plan = payWedding?.plans.find((p) => p.id === input.value);
+  document.getElementById("pay-side")?.classList.toggle("hidden", plan?.sides !== 1);
+}
+
 async function payConfirm() {
   const w = payWedding;
   const picked = document.querySelector('input[name="pay-plan"]:checked');
@@ -560,9 +572,12 @@ async function payConfirm() {
   const amount = Number(document.getElementById("pay-amount").value);
   if (!Number.isInteger(amount) || amount < 0) return showToast("Số tiền không hợp lệ", "error");
   const plan = w.plans.find((p) => p.id === picked.value);
+  const side = plan.sides === 1 ? document.querySelector('input[name="pay-side"]:checked')?.value : null;
+  if (plan.sides === 1 && !side) return showToast("Chọn bên được mở cho gói Cơ bản", "error");
+  const sideText = side ? ` (mở thiệp ${side === "groom" ? "nhà trai" : "nhà gái"})` : "";
   const ok = await showConfirm(
     "Xác nhận đã nhận tiền?",
-    `Thiệp ${w.couple || w.slug} lên gói ${plan.label}, đã nhận ${payMoney(amount)}` +
+    `Thiệp ${w.couple || w.slug} lên gói ${plan.label}${sideText}, đã nhận ${payMoney(amount)}` +
       (amount !== plan.amount ? ` (giá gói ${payMoney(plan.amount)})` : "") +
       ". Thao tác này không hoàn tác được ở đây.",
     { confirmText: "Xác nhận" },
@@ -575,6 +590,7 @@ async function payConfirm() {
       payload: {
         id: w.id,
         plan: plan.id,
+        side,
         amount,
         note: document.getElementById("pay-note").value.trim(),
         showcase_consent: !!document.getElementById("pay-showcase")?.checked,

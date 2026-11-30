@@ -69,10 +69,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   boot?.classList.remove("gs-booting");
 });
 
-// Bên DUY NHẤT trang này được mở (guest-handler trả): gói Miễn phí chỉ mở free_side,
+// Bên DUY NHẤT trang này được mở (guest-handler trả): gói Free / Cơ bản chỉ mở open_side,
 // thành viên được mời một bên chỉ quản lý member_side. null = cả hai bên.
 function _lockedSide() {
-  const s = _wedding?.free_side || _wedding?.member_side;
+  const s = _wedding?.open_side || _wedding?.free_side || _wedding?.member_side;
   return s === "groom" || s === "bride" ? s : null;
 }
 

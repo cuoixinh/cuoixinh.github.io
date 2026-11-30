@@ -4,7 +4,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createDbClient } from "../_shared/db-client.ts";
 import { withAxiom, type Logger } from "../_shared/axiom.ts";
-import { currentPlan, isPlanId, planExpiry } from "../_shared/plans.ts";
+import { currentPlan, isPlanId, planExpiry, PLANS } from "../_shared/plans.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -264,7 +264,7 @@ serve(withAxiom("payos-webhook", async (req, log) => {
       
       const { data: weddingData, error: weddingError } = await supabaseClient
         .from("weddings")
-        .select("id, theme, payment_amount, payment_status, plan, plan_expires_at, pending_plan, pending_amount, pending_theme")
+        .select("id, theme, payment_amount, payment_status, plan, plan_expires_at, pending_plan, pending_side, pending_amount, pending_theme")
         .eq("payment_order_id", fullOrderId)
         .single();
 
@@ -367,6 +367,7 @@ serve(withAxiom("payos-webhook", async (req, log) => {
           payment_time: new Date().toISOString(),
         };
       updateFields.pending_plan = null;
+      updateFields.pending_side = null;
       updateFields.pending_amount = null;
       updateFields.pending_theme = null;
       // Thanh toán thành công → gỡ hạn dùng thử, áp gói. Đơn tạo trước khi có gói
@@ -377,6 +378,14 @@ serve(withAxiom("payos-webhook", async (req, log) => {
         updateFields.expires_at = null;
         updateFields.plan = to;
         updateFields.plan_expires_at = planExpiry(from, weddingData.plan_expires_at, to);
+        // Gói 1 bên: bên khách chọn lúc tạo đơn. Gói 2 bên (kể cả nâng từ gói 1 bên) gỡ về null.
+        const oneSide = PLANS[to].sides === 1;
+        const side = weddingData.pending_side;
+        if (oneSide && side !== "groom" && side !== "bride") {
+          // Không nên xảy ra (payment-handler bắt buộc side) — tiền đã vào nên vẫn mở thiệp, cả hai bên.
+          log.error("payos.plan_side_missing", { orderCode: orderCodeFromPayOS, manage_id, plan: to });
+        }
+        updateFields.plan_side = oneSide && (side === "groom" || side === "bride") ? side : null;
         // Trả giá mẫu nào nhận mẫu đó: đơn chốt tiền theo mẫu lúc tạo, mà thiệp chưa
         // trả tiền vẫn đổi mẫu được giữa chừng (docs/security-checklist.md A29).
         if (weddingData.pending_theme && weddingData.pending_theme !== weddingData.theme) {

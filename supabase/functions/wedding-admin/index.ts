@@ -18,7 +18,7 @@ import { handlePromoCodes } from './promo-codes.ts'
 import { handleSupportWeddings } from './support-weddings.ts'
 import { supportStaffEmail } from '../_shared/support-staff.ts'
 import { findSlugHold, getUniqueSlug } from '../_shared/slug-holds.ts'
-import { applyFreeLimits, countsViews, currentPlan, FREE_PLAN, freeSide, isFreePlan, isPlanExpired, startingPrice } from '../_shared/plans.ts'
+import { applyFreeLimits, countsViews, currentPlan, FREE_PLAN, freeSide, isPlanExpired, openSide, startingPrice } from '../_shared/plans.ts'
 import {
   checkWeddingLimit,
   FREE_LIMIT_MESSAGE,
@@ -1430,7 +1430,7 @@ Deno.serve(withAxiom('wedding-admin', async (req, log) => {
       // hai cột này là mọi thiệp cùng mẫu trông giống hệt nhau.
       const { data, error } = await supabase
         .from('weddings')
-        .select('id, slug, groom_name, bride_name, theme, is_published, created_at, expires_at, payment_status, plan, plan_expires_at, cover_image_url, gallery_images, free_side')
+        .select('id, slug, groom_name, bride_name, theme, is_published, created_at, expires_at, payment_status, plan, plan_side, plan_expires_at, cover_image_url, gallery_images, free_side')
         .eq('user_id', userId)
         .eq('is_active', true)
         .order('created_at', { ascending: false })
@@ -1442,10 +1442,10 @@ Deno.serve(withAxiom('wedding-admin', async (req, log) => {
 
       // Gói của chính chủ thiệp là TRẠNG THÁI để vẽ nhãn hạn; payment_status chỉ lấy
       // để suy ra gói (thiệp mua trước khi có gói = vĩnh viễn) rồi bỏ.
-      const rows = (data ?? []).map(({ payment_status, plan, plan_expires_at, free_side, ...w }: Record<string, unknown>) => {
-        const cur = currentPlan({ payment_status: payment_status as string, plan: plan as string })
-        const fs = freeSide({ payment_status: payment_status as string, free_side: free_side as string })
-        return { ...w, plan: cur, plan_expires_at: cur ? plan_expires_at : null, free_side: fs }
+      const rows = (data ?? []).map(({ payment_status, plan, plan_side, plan_expires_at, free_side, ...w }: Record<string, unknown>) => {
+        const row = { payment_status: payment_status as string, plan: plan as string, plan_side: plan_side as string, free_side: free_side as string }
+        const cur = currentPlan(row)
+        return { ...w, plan: cur, plan_expires_at: cur ? plan_expires_at : null, free_side: freeSide(row), open_side: openSide(row) }
       })
 
       // Lượt xem chỉ thiệp chưa thanh toán có (view_limit = trần, countsViews); thiệp đã
@@ -1541,7 +1541,7 @@ Deno.serve(withAxiom('wedding-admin', async (req, log) => {
     // wedding_stats nhúng cùng lượt (khoá trần lượt xem thiệp chưa thanh toán), khỏi một vòng DB nữa.
     let query = supabase
       .from('weddings')
-      .select(isAdmin ? '*' : `${PUBLIC_WEDDING_COLUMNS}, expires_at, payment_status, plan, plan_expires_at, user_id, storage_key, wedding_stats(view_count)`)
+      .select(isAdmin ? '*' : `${PUBLIC_WEDDING_COLUMNS}, expires_at, payment_status, plan, plan_side, plan_expires_at, user_id, storage_key, wedding_stats(view_count)`)
 
     if (slug) {
       query = query.eq('slug', slug)
@@ -1617,9 +1617,12 @@ Deno.serve(withAxiom('wedding-admin', async (req, log) => {
       const planLocked = data.is_published && isPlanExpired(data)
       const plan = currentPlan(data)
       const planExpiresAt = plan ? data.plan_expires_at : null
-      // Gói Free suy từ payment_status + free_side — tính TRƯỚC khi gỡ payment_status.
-      const isFree = isFreePlan(data)
+      // Gói Free / gói 1 bên suy từ payment_status + free_side/plan_side — tính TRƯỚC khi
+      // gỡ payment_status. open_side = bên duy nhất được mở (trang thiệp chuyển link bên kia về đây).
+      const open = openSide(data)
       data.free_side = freeSide(data)
+      data.open_side = open
+      delete data.plan_side
       // Thiệp chưa thanh toán (dùng thử + gói Free) đủ FREE_PLAN.views lượt xem = khoá với
       // khách mời, như hết hạn. Lượt xem nhúng sẵn trong truy vấn trên (quan hệ 1-1 →
       // object, chưa có hàng → null = 0 lượt); truy vấn đó hỏng thì đã dừng ở 500 phía
@@ -1676,9 +1679,9 @@ Deno.serve(withAxiom('wedding-admin', async (req, log) => {
         }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
       }
 
-      // Gói Free: gỡ phần trả phí ở đường CÔNG KHAI. Đường id (trình chỉnh sửa) giữ
-      // nguyên, cắt ở đó là lần lưu sau ghi đè mất dữ liệu thật.
-      if (slug && isFree) applyFreeLimits(data, data.free_side)
+      // Gói chỉ mở một bên: gỡ phần của bên kia ở đường CÔNG KHAI. Đường id (trình chỉnh
+      // sửa) giữ nguyên, cắt ở đó là lần lưu sau ghi đè mất dữ liệu thật.
+      if (slug && open) applyFreeLimits(data, open)
 
       // Cờ cho trang thiệp biết có phải gọi resource=view không — thiệp đã thanh toán khỏi
       // tốn một request mỗi lượt mở. Chỉ là gợi ý: server vẫn tự xét lại ở resource=view.

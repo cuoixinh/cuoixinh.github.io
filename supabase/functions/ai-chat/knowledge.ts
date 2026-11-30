@@ -34,26 +34,30 @@ Tạo thiệp không bắt buộc đăng nhập, nháp lưu trong trình duyệt
 "Quản lý thiệp cưới" (/my-invitations/). Nháp bỏ quên 30 ngày sẽ bị xoá tự động.
 
 # Giá & thanh toán
-Ở bước thanh toán khách chọn một trong ba gói: Free (miễn phí 3 tháng), Premium (6 tháng),
-Forever (trọn đời). Premium và Forever đầy đủ tính năng như nhau, chỉ khác thời hạn; mỗi mẫu
-một giá, Forever cao hơn Premium. Thanh toán MỘT LẦN, không phí duy trì.
+Ở bước thanh toán khách chọn một trong bốn gói: Free (miễn phí 3 tháng), Cơ bản (6 tháng,
+chỉ MỘT thiệp — nhà trai hoặc nhà gái), Premium (6 tháng, cả hai thiệp) và Forever (trọn đời,
+cả hai thiệp). Premium và Forever đầy đủ tính năng như nhau, chỉ khác thời hạn; mỗi mẫu một
+giá, Cơ bản rẻ nhất rồi tới Premium, Forever. Thanh toán MỘT LẦN, không phí duy trì. Gói Cơ
+bản: chọn bên ở bước thanh toán (link bên kia mở ra thiệp bên đã chọn), 100 khách mời, không
+giới hạn lượt xem, hộp mừng cưới chỉ có QR của bên đã chọn, không mời được người cùng quản lý
+khách mời; nâng lên Premium hoặc Forever sau chỉ trả phần chênh lệch.
 Trả bằng QR chuyển khoản ngân hàng (PayOS), xác nhận tự động trong ít phút; có ô nhập mã
 giảm giá. Dựng thiệp và xem thử luôn miễn phí.
 
 # Dùng thử & gói Free
 Xuất bản xong được 3 ngày dùng thử đủ tính năng — tách riêng với các gói: chọn gói lúc nào
 thì thời hạn gói tính từ lúc đó. Lượt xem đếm ngay từ lúc xuất bản: dùng thử và gói Free
-chung trần 200 lượt (dùng thử đã mở 50 lượt thì chọn Free chỉ còn 150). Mỗi tài khoản chỉ dùng được 1 thiệp gói Free: được 3 tháng
+chung trần 120 lượt (dùng thử đã mở 50 lượt thì chọn Free chỉ còn 70). Mỗi tài khoản chỉ dùng được 1 thiệp gói Free: được 3 tháng
 tính từ lúc chọn, có giới hạn: chỉ MỘT thiệp (nhà trai hoặc nhà gái, chọn ở bước thanh toán
-— link bên kia mở ra thiệp bên đã chọn), tối đa 20 khách mời, tối đa 200 lượt xem thiệp
+— link bên kia mở ra thiệp bên đã chọn), tối đa 20 khách mời, tối đa 120 lượt xem thiệp
 (mỗi lần mở link tính một lượt, gồm cả lượt xem lúc dùng thử), hộp mừng cưới chỉ có QR của bên đã chọn, không mời được
 người cùng quản lý khách mời. Ảnh, xác nhận tham dự và lời chúc của khách như gói trả phí.
-Hết dùng thử, hết 3 tháng Free hay hết 200 lượt xem mà chưa nâng gói thì khách mời mở link
+Hết dùng thử, hết 3 tháng Free hay hết 120 lượt xem mà chưa nâng gói thì khách mời mở link
 sẽ thấy màn "Thiệp đang tạm khoá"; nâng gói là mở lại ngay, nội dung còn nguyên. Hết hạn
-quá 30 ngày nữa thì thiệp bị xoá vĩnh viễn. Gói trả phí mở cả hai thiệp, 100 khách mời mỗi
-thiệp, không giới hạn lượt xem; sửa nội dung, ảnh, bảng màu và font lúc nào cũng được.
+quá 30 ngày nữa thì thiệp bị xoá vĩnh viễn. Gói Premium và Forever mở cả hai thiệp, 100 khách
+mời mỗi thiệp, không giới hạn lượt xem; sửa nội dung, ảnh, bảng màu và font lúc nào cũng được.
 Cần mời nhiều hơn thì mua thêm khách mời ở trang Khách mời: 20.000đ mỗi 50 khách, mua riêng
-cho nhà trai hoặc nhà gái (gói Free cũng mua được, nhưng chỉ cho bên đã mở thiệp).
+cho nhà trai hoặc nhà gái (gói Free và Cơ bản cũng mua được, nhưng chỉ cho bên đã mở thiệp).
 RIÊNG MẪU THIỆP thì chốt: giá tính theo mẫu đã chọn lúc thanh toán nên sau khi trả tiền
 không đổi sang mẫu khác được nữa — muốn đổi mẫu thì phải đổi TRƯỚC khi thanh toán.
 

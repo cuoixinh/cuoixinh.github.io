@@ -13,6 +13,7 @@ import {
   currentPlan,
   GUEST_ADDON,
   isPlanId,
+  openSide,
   planExpiry,
   PLANS,
   quotePlans,
@@ -211,7 +212,7 @@ async function fetchActivePricing(supabaseClient: any, theme: string) {
     .maybeSingle();
 }
 
-// Báo giá ba gói cho màn thanh toán. Có manage_id của thiệp ĐÃ thanh toán mà người
+// Báo giá các gói cho màn thanh toán. Có manage_id của thiệp ĐÃ thanh toán mà người
 // gọi là chủ → báo giá NÂNG gói (phần chênh) theo mẫu đang lưu; còn lại là mua mới.
 async function handleQuote(req: Request, supabaseClient: any, log: Logger) {
   const body = await req.json().catch(() => ({}));
@@ -222,12 +223,14 @@ async function handleQuote(req: Request, supabaseClient: any, log: Logger) {
   // toán. used = tài khoản đã có thiệp Miễn phí khác (thẻ hiện nhưng khoá), current =
   // thiệp này đang ở gói Miễn phí. Kiểm hỏng thì khoá thẻ (fail-closed).
   let free: { available: boolean; reason?: "used" | "current" } | null = null;
+  // Bên đang mở (gói Free / gói 1 bên) — màn thanh toán chọn sẵn bên này cho gói Cơ bản.
+  let curSide: "groom" | "bride" | null = null;
 
   const buyerId = body.manage_id ? await resolveAuthUserId(req, supabaseClient) : null;
   if (body.manage_id && buyerId) {
     const { data: row, error } = await supabaseClient
       .from("weddings")
-      .select("user_id, theme, payment_status, plan, plan_expires_at, free_side")
+      .select("user_id, theme, payment_status, plan, plan_expires_at, free_side, plan_side")
       .eq("id", body.manage_id)
       .maybeSingle();
     if (error) {
@@ -236,6 +239,7 @@ async function handleQuote(req: Request, supabaseClient: any, log: Logger) {
     }
     if (row && row.user_id === buyerId) {
       from = currentPlan(row);
+      curSide = openSide(row);
       if (from) {
         theme = row.theme || theme;
         curExpires = row.plan_expires_at;
@@ -266,6 +270,7 @@ async function handleQuote(req: Request, supabaseClient: any, log: Logger) {
     theme,
     current_plan: from,
     plan_expires_at: from ? curExpires : null,
+    open_side: curSide,
     plans: quotePlans(pricing.price, pricing.original_price, from, curExpires),
     free,
     // Khối "Thêm khách mời" của màn thanh toán (mua kèm đơn gói, cộng vào cùng mã QR).
@@ -312,6 +317,23 @@ async function handleCreatePayment(req: Request, supabaseClient: any, log: Logge
       return new Response(JSON.stringify({
         error: "Vui lòng tải lại trang và chọn gói thiệp",
         code: "PLAN_REQUIRED",
+      }), { status: 400, headers: JSON_HEADERS });
+    }
+    // Gói 1 bên phải kèm bên được mở; gói 2 bên thì bỏ qua `side`. Chỉ MUA MỚI mới vào
+    // được gói 1 bên (nó là gói thấp nhất, không gì nâng xuống nó) — quotePlans chặn.
+    const oneSide = PLANS[plan].sides === 1;
+    const planSide = oneSide ? body.side : null;
+    if (oneSide && planSide !== "groom" && planSide !== "bride") {
+      return new Response(JSON.stringify({
+        error: "Vui lòng chọn mở thiệp nhà trai hoặc nhà gái",
+        code: "SIDE_REQUIRED",
+      }), { status: 400, headers: JSON_HEADERS });
+    }
+    // Gói 1 bên chỉ mua thêm khách cho bên được mở — bên kia không mời được ai.
+    if (oneSide && addonPacks[planSide === "groom" ? "bride" : "groom"] > 0) {
+      return new Response(JSON.stringify({
+        error: "Gói Cơ bản chỉ mua thêm khách cho bên đã chọn",
+        code: "ADDON_UNAVAILABLE",
       }), { status: 400, headers: JSON_HEADERS });
     }
     // Thiệp đã thanh toán → đơn này là NÂNG gói (đặt ở phép kiểm quyền bên dưới).
@@ -458,7 +480,7 @@ async function handleCreatePayment(req: Request, supabaseClient: any, log: Logge
       log.warn("payment.plan_unavailable", { manage_id, plan, from: upgrade?.from, reason: quote?.reason });
       return new Response(JSON.stringify({
         error: !quote
-          ? "Gói không hợp lệ, vui lòng chọn gói Premium hoặc Forever"
+          ? "Gói không hợp lệ, vui lòng chọn lại gói"
           : quote.reason === "too_late"
             ? "Gói này đã quá hạn để nâng, vui lòng chọn gói Forever"
             : "Thiệp đang ở gói này hoặc gói cao hơn",
@@ -470,7 +492,9 @@ async function handleCreatePayment(req: Request, supabaseClient: any, log: Logge
     const planDoneFields = () => ({
       plan,
       plan_expires_at: planExpiry(upgrade?.from ?? null, upgrade?.planExpiresAt, plan),
+      plan_side: planSide,
       pending_plan: null,
+      pending_side: null,
       pending_amount: null,
       pending_theme: null,
       expires_at: null,
@@ -553,6 +577,7 @@ async function handleCreatePayment(req: Request, supabaseClient: any, log: Logge
       original_price: quote.original_price,
       template_name: pricingData.template_name,
       plan,
+      side: planSide,
       upgrade_from: upgrade?.from ?? null,
       discount_amount: discountAmount,
       guest_addons: addonAmount ? { ...addonPacks, guests_per_pack: GUEST_ADDON.guests, amount: addonAmount } : null,
@@ -679,6 +704,7 @@ async function handleCreatePayment(req: Request, supabaseClient: any, log: Logge
         .update({
           payment_order_id: fullOrderId,
           pending_plan: plan,
+          pending_side: planSide,
           pending_amount: paymentAmount,
           pending_theme: theme_name,
         })
@@ -696,6 +722,7 @@ async function handleCreatePayment(req: Request, supabaseClient: any, log: Logge
           payment_amount: planPay,
           showcase_consent: showcaseConsent,
           pending_plan: plan,
+          pending_side: planSide,
           pending_amount: paymentAmount,
           // Mẫu ĐÃ BÁO GIÁ cho đơn này: thiệp chưa trả tiền vẫn đổi mẫu được, nên
           // webhook đặt lại theme theo cột này — trả giá mẫu nào nhận mẫu đó (A29).
@@ -808,7 +835,7 @@ async function handleCreateGuestAddon(req: Request, supabaseClient: any, log: Lo
 
   const { data: w, error: wErr } = await supabaseClient
     .from("weddings")
-    .select("id, user_id, payment_status, free_side, plan, plan_expires_at, expires_at, is_active")
+    .select("id, user_id, payment_status, free_side, plan, plan_side, plan_expires_at, expires_at, is_active")
     .eq("id", manage_id)
     .maybeSingle();
   if (wErr) {
@@ -823,7 +850,7 @@ async function handleCreateGuestAddon(req: Request, supabaseClient: any, log: Lo
   const buyable = addonBuyableSides(w);
   if (!buyable.includes(side)) {
     const reason = buyable.length
-      ? "Gói Free chỉ mua thêm khách cho bên đã mở thiệp"
+      ? "Thiệp chỉ mở một bên nên chỉ mua thêm khách cho bên đã mở"
       : "Thiệp chưa có gói hoặc đã hết hạn, chưa mua thêm khách được";
     return new Response(JSON.stringify({ error: reason, code: "ADDON_UNAVAILABLE" }), { status: 409, headers: JSON_HEADERS });
   }

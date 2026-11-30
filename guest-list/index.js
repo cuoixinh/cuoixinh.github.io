@@ -62,7 +62,7 @@ function _glTag(w) {
     return `<span class="mi-tag mi-tag--live">${_ico("users-round")}Được chia sẻ · ${side}</span>`;
   }
   const state = _glStateOf(w);
-  const planName = { "6m": "Premium" }[w.plan] || "";
+  const planName = { "6m": "Premium", basic: "Cơ bản" }[w.plan] || "";
   const soon = state === "plan" && _glDays(w.plan_expires_at) <= _GL_PLAN_WARN_DAYS;
   const T = {
     trial: ["trial", "clock", `Dùng thử · còn ${Math.min(_glDays(w.expires_at || 0), CONFIG.trialDays)} ngày`],
@@ -103,13 +103,14 @@ function _glCardHTML(w) {
   const cover = _glCover(w);
   const href = _glGuestsHref(w, "list");
   const url = w.slug ? `${location.origin}/${w.slug}` : "";
-  // Gói Miễn phí / thành viên một bên → Xem/Sao chép đi thẳng bên đó (cxPickSide only).
-  const oneSide = w.free_side || w.member_side;
+  // Gói chỉ mở một bên (Free / Cơ bản) / thành viên một bên → Xem/Sao chép đi thẳng bên đó (cxPickSide only).
+  const openSide = w.open_side || w.free_side;
+  const oneSide = openSide || w.member_side;
   const only = oneSide ? ` data-only="${_glEsc(oneSide)}"` : "";
   const created = w.created_at ? new Date(w.created_at).toLocaleDateString("vi-VN") : "";
-  // Mời thành viên: chỉ thiệp của chính mình, không ở gói Miễn phí (server chặn lại lần
-  // nữa). Có nút này thì chân thẻ hẹp (.gl-foot) hai nút phụ chỉ còn icon cho vừa một hàng.
-  const canInvite = !w.shared && !w.free_side;
+  // Mời thành viên: chỉ thiệp của chính mình, không ở gói chỉ mở một bên (server chặn lại
+  // lần nữa). Có nút này thì chân thẻ hẹp (.gl-foot) hai nút phụ chỉ còn icon cho vừa một hàng.
+  const canInvite = !w.shared && !openSide;
   return `
     <article class="mi-card">
       <div class="mi-card-top">

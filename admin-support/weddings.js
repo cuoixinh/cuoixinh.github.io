@@ -10,15 +10,18 @@ const ST_PAGE = 50;
 // Nhóm hiển thị: màu gắn với NHÓM (không theo thứ hạng), đã qua validate_palette (light, adjacent).
 const ST_GROUPS = [
   { key: "lifetime", label: "Vĩnh viễn", color: "#2a78d6", statuses: ["lifetime"] },
-  { key: "6m", label: "Gói 6 tháng", color: "#eb6834", statuses: ["6m", "6m_expired"] },
+  { key: "6m", label: "Premium 6 tháng", color: "#eb6834", statuses: ["6m", "6m_expired"] },
+  { key: "basic", label: "Cơ bản (1 bên)", color: "#8a63d2", statuses: ["basic", "basic_expired"] },
   { key: "free", label: "Miễn phí", color: "#1baf7a", statuses: ["free", "free_expired"] },
   { key: "trial", label: "Dùng thử", color: "#eda100", statuses: ["trial", "trial_expired"] },
   { key: "draft", label: "Nháp", color: "#e87ba4", statuses: ["draft"] },
 ];
 const ST_LABEL = {
   lifetime: "Vĩnh viễn",
-  "6m": "Gói 6 tháng",
-  "6m_expired": "Gói 6 tháng, hết hạn",
+  "6m": "Premium 6 tháng",
+  "6m_expired": "Premium 6 tháng, hết hạn",
+  basic: "Cơ bản (1 bên)",
+  basic_expired: "Cơ bản, hết hạn",
   free: "Miễn phí",
   free_expired: "Miễn phí, hết hạn",
   trial: "Dùng thử",
@@ -26,8 +29,8 @@ const ST_LABEL = {
   draft: "Nháp, chưa xuất bản",
 };
 const ST_GROUP_OF = Object.fromEntries(ST_GROUPS.flatMap((g) => g.statuses.map((s) => [s, g])));
-const ST_PAID = new Set(["lifetime", "6m", "6m_expired"]);
-const ST_EXPIRED = new Set(["6m_expired", "free_expired", "trial_expired"]);
+const ST_PAID = new Set(["lifetime", "6m", "6m_expired", "basic", "basic_expired"]);
+const ST_EXPIRED = new Set(["6m_expired", "basic_expired", "free_expired", "trial_expired"]);
 
 // Bộ lọc danh sách: nhóm + vài lát cắt hay dùng để phân tích.
 const ST_FILTERS = [

@@ -5896,10 +5896,11 @@ button.cx-ok-close:hover {
     opacity: 0;
   }
 }
-/* Bảng so sánh gói (core/payment.js → _renderCompare): khối riêng dưới thẻ gói, không
-   tô cột gói đang chọn. */
+/* Bảng so sánh gói (core/payment.js → _compareHTML, dùng chung với bảng giá trang chủ). Mỗi
+   quyền lợi là một <tbody>: dòng tên chạy hết bề ngang, dòng dưới là một ô cho mỗi gói — không
+   có cột nhãn nên 4 cột gói chia đều cả khung, chữ không bị ép xuống nhiều dòng. */
 .cx-ord-cmp-card {
-  padding: 16px 12px 8px;
+  padding: 16px 12px 12px;
   border: 1px solid rgb(var(--border-subtle-rgb));
   border-radius: 20px;
   background: rgb(var(--white-rgb));
@@ -5916,49 +5917,76 @@ button.cx-ok-close:hover {
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
-.cx-ord-cmp-lbl {
-  width: 30%;
-}
-.cx-ord-cmp th,
 .cx-ord-cmp td {
-  padding: 10px 4px;
-  border-top: 1px solid rgb(var(--border-subtle-rgb));
+  padding: 8px 2px 4px;
   text-align: center;
   vertical-align: middle;
   font-weight: 500;
   color: rgb(var(--text-heading-rgb));
 }
-.cx-ord-cmp thead th,
-.cx-ord-cmp thead td {
-  padding: 0;
-  border-top: 0;
-}
+/* Dòng tên quyền lợi: dải hồng nhạt bo góc (thay vạch kẻ ngăn mục) + ô icon trắng đầu dải. */
 .cx-ord-cmp tbody th {
-  padding-left: 4px;
+  padding: 12px 0 0;
   text-align: left;
-  font-weight: 400;
-  color: rgb(var(--text-secondary-rgb));
+  font-weight: 500;
 }
-/* Hàng tiêu đề nhóm (Cơ bản / Nâng cao): không kẻ, chữ nhỏ in đậm. */
-.cx-ord-cmp .cx-ord-cmp-grp th,
-.cx-ord-cmp .cx-ord-cmp-grp td {
-  padding: 16px 4px 4px;
-  border-top: 0;
-}
-.cx-ord-cmp .cx-ord-cmp-grp th {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.cx-ord-cmp-k {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 12px;
+  background: rgb(var(--surface-blossom-rgb) / 0.55);
+  font-size: 12px;
+  line-height: 1.3;
   color: rgb(var(--text-heading-rgb));
+}
+.cx-ord-cmp-kico {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: rgb(var(--white-rgb));
+  color: rgb(var(--brand-accent-rgb));
+  box-shadow: 0 1px 2px rgb(var(--action-primary-rgb) / 0.12);
+}
+/* Tiêu đề nhóm (Tính năng / Nâng cao): chữ hồng đậm kéo theo một vệt nhạt dần sang phải. */
+.cx-ord-cmp tbody.cx-ord-cmp-grp th {
+  padding: 20px 0 0;
+}
+.cx-ord-cmp thead + tbody.cx-ord-cmp-grp th {
+  padding-top: 8px;
+}
+.cx-ord-cmp-g {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgb(var(--action-primary-deep-rgb));
+}
+.cx-ord-cmp-g::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgb(var(--brand-accent-rgb) / 0.45), rgb(var(--brand-accent-rgb) / 0));
+}
+.cx-ord-cmp thead th {
+  padding: 0;
 }
 .cx-ord-cmp-pick {
   display: block;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 4px;
-  border-radius: 12px 12px 0 0;
-  font-size: 13px;
+  min-height: 36px;
+  padding: 8px 2px;
+  border-radius: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
   font-weight: 600;
   color: rgb(var(--text-heading-rgb));
 }
@@ -5996,17 +6024,42 @@ button.cx-ok-close:hover {
 .cx-ord-cmp-no svg {
   stroke-width: 3;
 }
-.cx-ord-cmp-nw {
+/* Ô "không giới hạn": điện thoại vẽ icon ∞ (chữ chỉ còn cho trình đọc màn hình), từ 640px
+   đủ chỗ thì hiện chữ "Không giới hạn" và ẩn icon. */
+.cx-ord-cmp-ico {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.cx-ord-cmp-txt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
-/* Nút "i" sau nhãn hàng có lời giải thích (cxCmpInfo), ô bấm 24px. */
+@media (min-width: 640px) {
+  .cx-ord-cmp-ico {
+    display: none;
+  }
+  .cx-ord-cmp-txt {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+}
+/* Nút "i" sau tên quyền lợi có lời giải thích (cxCmpInfo), ô bấm 24px. */
 .cx-ord-cmp-info {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   width: 24px;
   height: 24px;
-  margin: -4px 0 -4px 2px;
+  margin: -4px 0 -4px -4px;
   vertical-align: middle;
   color: rgb(var(--text-secondary-rgb));
 }
@@ -6018,164 +6071,127 @@ button.cx-ok-close:hover {
   font-weight: 700;
   color: rgb(var(--action-primary-deep-rgb));
 }
-/* Ba thẻ chọn gói (core/payment.js → _renderPlans). Thẻ đang chọn thêm .is-on,
-   gói không mua được (đang dùng / thấp hơn) thêm thuộc tính disabled. Lưới chừa
-   12px phía trên cho huy hiệu "Khuyên dùng" nhô ra khỏi mép thẻ. */
+/* Thẻ chọn gói (core/payment.js → _renderPlans, js/section-pricing.js): mọi thẻ nằm MỘT hàng ở
+   mọi khổ màn (4 thẻ ~75px ở điện thoại 375px) nên giá viết gọn "129k" — số chính xác nằm ở
+   chi tiết thanh toán. Thẻ đang chọn thêm .is-on (viền + nền hồng), gói không mua được thêm
+   thuộc tính disabled. Mọi thẻ chừa dải trên 24px cho nhãn "Khuyên dùng" để giá thẳng hàng. */
 .cx-ord-plans {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding-top: 12px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
 }
 .cx-ord-plan {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
   min-width: 0;
-  min-height: 112px;
-  padding: 24px 4px 12px;
+  min-height: 88px;
+  padding: 24px 2px 12px;
   border: 1px solid rgb(var(--border-subtle-rgb));
   border-radius: 16px;
+  overflow: hidden;
   background: rgb(var(--white-rgb));
   text-align: center;
   font-variant-numeric: tabular-nums;
-  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s, transform 0.15s;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
 }
 .cx-ord-plan:hover {
   border-color: rgb(var(--brand-accent-light-rgb));
-  transform: translateY(-1px);
 }
 .cx-ord-plan.is-on {
   border-color: rgb(var(--brand-accent-rgb));
-  background: linear-gradient(180deg, rgb(var(--surface-blossom-rgb) / 0.6), rgb(var(--white-rgb)));
-  box-shadow:
-    0 0 0 1px rgb(var(--brand-accent-rgb)),
-    0 12px 24px -16px rgb(var(--action-primary-rgb) / 0.5);
+  background: linear-gradient(180deg, rgb(var(--surface-blossom-rgb) / 0.7), rgb(var(--white-rgb)));
+  box-shadow: inset 0 0 0 1px rgb(var(--brand-accent-rgb));
 }
 .cx-ord-plan[disabled] {
   opacity: 0.5;
   cursor: not-allowed;
-  transform: none;
   background: rgb(var(--surface-tint-rgb));
 }
 .cx-ord-plan:focus-visible {
   outline: 2px solid rgb(var(--focus-ring-rgb));
   outline-offset: 2px;
 }
-/* Chấm chọn góc phải: vòng rỗng → vòng đặc có dấu ✓ khi .is-on. */
-.cx-ord-plan-dot {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid rgb(var(--divider-rgb));
-  border-radius: 999px;
-  transition: background-color 0.15s, border-color 0.15s;
-}
-.cx-ord-plan.is-on .cx-ord-plan-dot {
-  border-color: rgb(var(--brand-accent-rgb));
-  background: rgb(var(--brand-accent-rgb));
-}
-.cx-ord-plan.is-on .cx-ord-plan-dot::after {
-  content: "✓";
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
-  color: rgb(var(--white-rgb));
-}
+/* Nhãn "Khuyên dùng": dải màu sát mép trên của thẻ, không nhô ra ngoài. */
 .cx-ord-plan-badge {
   position: absolute;
-  top: -10px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 4px 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
   color: rgb(var(--white-rgb));
   background: linear-gradient(135deg, rgb(var(--brand-accent-rgb)), rgb(var(--action-primary-rgb)));
-  box-shadow: 0 4px 8px -4px rgb(var(--action-primary-rgb) / 0.6);
 }
 .cx-ord-plan-name {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 13px;
+  gap: 2px;
+  max-width: 100%;
+  white-space: nowrap;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.3;
   color: rgb(var(--text-heading-rgb));
 }
+/* Giá: số lớn + đơn vị nhỏ ("129" "k"). */
 .cx-ord-plan-price {
+  display: inline-flex;
+  align-items: baseline;
   margin-top: 4px;
   white-space: nowrap;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   color: rgb(var(--action-primary-deep-rgb));
+}
+.cx-ord-plan-price small {
+  margin-left: 1px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 .cx-ord-plan-was {
   white-space: nowrap;
-  font-size: 11px;
-  line-height: 1;
-  color: rgb(var(--text-tertiary-rgb));
-}
-/* Thẻ Miễn phí: icon quà thế chỗ giá (gói này không có giá để hiện), nhãn hồng ở đáy
-   nói đây là ưu đãi một lần; thẻ khoá (đã dùng) thì icon về xám theo opacity của thẻ. */
-.cx-ord-plan-gift {
-  color: rgb(var(--brand-accent-rgb));
-}
-.cx-ord-plan[disabled] .cx-ord-plan-gift {
-  color: rgb(var(--text-tertiary-rgb));
-}
-.cx-ord-plan-tag {
-  margin-top: auto;
-  padding: 2px 6px;
-  border-radius: 999px;
-  white-space: nowrap;
   font-size: 10px;
-  font-weight: 600;
-  color: rgb(var(--action-primary-deep-rgb));
-  background: rgb(var(--surface-brand-rgb));
+  line-height: 1.3;
+  color: rgb(var(--text-tertiary-rgb));
 }
 .cx-ord-plan-sub {
   margin-top: auto;
   padding-top: 4px;
-  font-size: 11px;
+  white-space: nowrap;
+  font-size: 10px;
+  line-height: 1.2;
   color: rgb(var(--text-tertiary-rgb));
 }
-/* Màn hẹp (điện thoại nhỏ ~360px): thẻ chỉ còn ~90px nên thu chữ + khe, huy hiệu
-   gọn lại cho khỏi tràn mép thẻ. */
-@media (max-width: 400px) {
+.cx-ord-plan.is-on .cx-ord-plan-sub {
+  color: rgb(var(--action-primary-deep-rgb));
+}
+@media (min-width: 481px) {
   .cx-ord-plans {
-    gap: 6px;
-  }
-  .cx-ord-plan {
-    min-height: 104px;
-    padding: 24px 2px 12px;
+    gap: 8px;
   }
   .cx-ord-plan-name {
-    font-size: 12px;
+    font-size: 13px;
   }
   .cx-ord-plan-price {
-    font-size: 14px;
+    font-size: 24px;
   }
   .cx-ord-plan-was,
   .cx-ord-plan-sub {
-    font-size: 10px;
+    font-size: 11px;
   }
   .cx-ord-plan-badge {
-    padding: 2px 6px;
-    font-size: 9px;
-    letter-spacing: 0;
+    font-size: 10px;
   }
 }
 /* Ô đồng ý hiện thiệp ở trang chủ, trong dải trả tiền (payment.js → _syncShowcase).
