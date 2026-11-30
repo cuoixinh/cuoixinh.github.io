@@ -51,7 +51,7 @@ changelogs/              Lịch sử thay đổi DB
 cloudflare-worker/       Workers proxy/cache
 hinh-nen-led/            "Nền sân khấu" — mẫu màn chờ chiếu lặp lên LED sân khấu, tải video/ảnh (vẽ bằng bộ vẽ của tao-slide/)
 tao-slide/               "Tạo Slide" — công cụ NỘI BỘ dựng slide trình chiếu cho khách (mẫu ở templates/, bộ vẽ canvas ở engine/)
-mau-slide/               "Mẫu Slide" — trang quảng cáo: video YouTube khung ngang từng mẫu slide (mã ở `youtube` của tao-slide/templates.js) + nút "Gửi Messenger"
+mau-slide/               "Mẫu Slide" — trang quảng cáo: video YouTube khung ngang từng mẫu slide (mã ở `youtube` của tao-slide/templates.js) + nút "Đặt làm ngay" (mở Messenger)
 poster/                  "Ảnh TikTok" — loạt ảnh ghép lời lên ảnh cưới để đăng bài nhiều ảnh (canvas riêng, không dùng bộ vẽ slide)
 cloudflare-media/        Kho nhạc thư viện của Tạo Slide (Worker file tĩnh ở tài khoản Cloudflare phụ, cuoixinh-media.cx-music.workers.dev) — file nhạc KHÔNG vào git
 worker/                  Worker của site chính — trả trang thiệp tại /<slug> + thẻ og:*

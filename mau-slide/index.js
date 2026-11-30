@@ -1,4 +1,4 @@
-// Trang "Mẫu Slide": danh sách mẫu slide, mỗi mẫu một video YouTube khung ngang + nút "Gửi Messenger".
+// Trang "Mẫu Slide": danh sách mẫu slide, mỗi mẫu một video YouTube khung ngang + nút "Đặt làm ngay".
 // Video nạp kiểu "mặt tiền": chỉ có ảnh bìa, bấm Phát mới chèn trình phát (~1 MB mã mỗi cái), cùng
 // lúc một video phát. Chỉ liệt kê mẫu ĐÃ có mã video (`youtube` ở tao-slide/templates.js).
 // `?mau=<id>` trên URL (link trong lời nhắn) cuộn tới đúng mẫu đó.
@@ -28,7 +28,7 @@ function _msItem(t, i) {
           <p class="ms-desc">${_msEsc(t.desc)}</p>
         </div>
         <x-button variant="bare" class="ms-msg ms-send" data-id="${_msEsc(t.id)}">
-          <i data-icon="messenger" data-size="14"></i>Gửi Messenger
+          <i data-icon="messenger" data-size="14"></i>Đặt làm ngay
         </x-button>
       </div>
     </article>`;
@@ -98,7 +98,7 @@ async function _msCopy(text) {
   }
 }
 
-// ── Hộp "Gửi Messenger": link m.me không điền sẵn được lời nhắn, nên chép sẵn lời nhắn (tên
+// ── Hộp "Đặt làm ngay": link m.me không điền sẵn được lời nhắn, nên chép sẵn lời nhắn (tên
 // mẫu + link tới đúng mẫu) rồi mở hộp cho khách xem, bấm "Mở Messenger" sang khung chat và dán.
 const _msDlg = document.getElementById("ms-dlg");
 let _msText = "";

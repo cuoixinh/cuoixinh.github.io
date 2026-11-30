@@ -44,10 +44,22 @@ const SI_MAX_LOVE_STORY = CONFIG.maxLoveStoryItems || 10;
 const SI_IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 const SI_LAST_THEME_KEY = "si_last_theme";
 
-// Ngưỡng nén của ảnh mẫu — RỘNG HƠN ảnh khách tự upload. Khai báo ở
-// CONFIG.image.sampleData (core/config.js); phần không khai lấy theo mặc định
-// của ImageHelper (khung ảnh 1920px).
-const SI_IMAGE_LIMITS = CONFIG.image.sampleData;
+// Ảnh mẫu nén ĐÚNG ngưỡng ảnh khách tự upload (CONFIG.image.customer) — bản xem thử mẫu phải
+// nhẹ như thiệp thật; chỉ whitelist định dạng nhận vào lấy riêng (CONFIG.image.sampleData).
+const SI_IMAGE_LIMITS = { ...CONFIG.image.customer, allowedTypes: CONFIG.image.sampleData.allowedTypes };
+
+// Nén MỘT lần lúc ảnh vào state, như trang Thiết lập (CXImagePick.prepare); ảnh đã đạt ngưỡng giữ
+// nguyên bản. Đầu ra có thể đổi sang WebP — lúc lưu đuôi file lấy theo định dạng thật (siExtFromBlob).
+// Không nén được (định dạng lạ, file quá lớn) thì báo rồi giữ bản gốc — nhánh cắt ảnh không tự bắt lỗi.
+async function siPrepare(file) {
+  try {
+    const { file: out } = await ImageHelper.prepareImage(file, SI_IMAGE_LIMITS);
+    return out;
+  } catch (e) {
+    showToast(`Không nén được ảnh (${e.message}) — giữ nguyên bản gốc`, "warning");
+    return file;
+  }
+}
 
 // Cờ "lưu dở dang": đặt lúc bắt đầu ghi, xoá ở finally. Trang chết giữa chừng
 // thì cờ còn lại → lần mở sau tự ghi tiếp. Chặn số vòng để không lặp vô tận.
@@ -61,10 +73,6 @@ const SI_FIELD_BASENAME = {
   groom_qr_url: "groom-qr",
   bride_qr_url: "bride-qr",
 };
-
-// Thống kê ảnh bị nén trong lần nạp gần nhất (siBindImage cộng dồn) — chỉ để báo
-// cho admin biết thư mục theme vừa có ảnh quá khổ.
-const siLoadCompressed = { count: 0, savedBytes: 0 };
 
 let siRootHandle = null;
 let siThemeHandle = null;
@@ -372,13 +380,10 @@ async function siReadAsMemoryFile(dirHandle, filename) {
   }
 }
 
-// KHÔNG NÉN ẢNH MẪU — giữ nguyên full chất lượng.
-// Đọc file thẳng vào state, không đi qua ImageHelper.prepareImage().
+// Ảnh đã nằm trong thư mục thì đọc nguyên bản, không nén lại — chỉ ảnh MỚI chọn mới qua siPrepare.
 async function siBindImage(dirHandle, filename) {
   const raw = await siReadAsMemoryFile(dirHandle, filename);
   if (!raw) return null;
-
-  // Giữ nguyên ảnh gốc, không nén
   return { blob: raw, srcName: filename, srcSize: raw.size };
 }
 
@@ -424,8 +429,6 @@ async function siLoadThemeData() {
   siRevokePreviews();
   siData = siEmptyData();
   siSuspendDraft = true;
-  siLoadCompressed.count = 0;
-  siLoadCompressed.savedBytes = 0;
 
   try {
     const json = await siReadJsonSafe(siThemeHandle);
@@ -547,13 +550,6 @@ async function siLoadThemeData() {
     const skipped = strays.length - strays.filter((n) => used.has(n)).length;
     if (skipped > 0) {
       showToast(`${skipped} ảnh trong thư mục bị bỏ qua (vượt giới hạn)`, "warning");
-    }
-
-    if (siLoadCompressed.count > 0) {
-      showToast(
-        `Đã nén ${siLoadCompressed.count} ảnh quá khổ trong thư mục (giảm ${siFormatMB(siLoadCompressed.savedBytes)}) — bấm Lưu để ghi đè xuống đĩa`,
-        "warning",
-      );
     }
 
     siRenderAll();
@@ -794,8 +790,7 @@ async function siHandleSingleUpload(event, fieldName) {
   openFocalPointPicker(file, current, async (focal, cropped) => {
     showLoading(true, "Đang xử lý ảnh...");
     try {
-      // Giữ nguyên ảnh gốc, không nén
-      const blob = cropped || file;
+      const blob = await siPrepare(cropped || file);
       siData.singleImages[fieldName] = {
         blob,
         focal,
@@ -814,8 +809,8 @@ async function siHandleSingleUpload(event, fieldName) {
 function siCropSingle(fieldName) {
   const entry = siData.singleImages[fieldName];
   if (!entry.blob) return;
-  openRatioCropSheet(entry.blob, (file) => {
-    siSetCroppedBlob(entry, file);
+  openRatioCropSheet(entry.blob, async (file) => {
+    await siSetCroppedBlob(entry, file);
     siRenderSingleImage(fieldName);
     siMarkDirty(true);
   });
@@ -824,8 +819,8 @@ function siCropSingle(fieldName) {
 function siAdjustSingleFocal(fieldName) {
   const entry = siData.singleImages[fieldName];
   if (!entry.previewUrl) return;
-  openFocalPointPicker(entry.blob, entry.focal, (focal, cropped) => {
-    if (cropped) siSetCroppedBlob(entry, cropped);
+  openFocalPointPicker(entry.blob, entry.focal, async (focal, cropped) => {
+    if (cropped) await siSetCroppedBlob(entry, cropped);
     entry.focal = focal;
     siRenderSingleImage(fieldName);
     siMarkDirty(true);
@@ -837,9 +832,7 @@ function siAdjustSingleFocal(fieldName) {
 // KHÔNG NÉN — giữ nguyên full chất lượng.
 async function siStoreCropped(fieldName, blob) {
   if (!blob) return;
-  const cropped = new File([blob], "cropped.png", { type: "image/png" });
-  
-  // Giữ nguyên ảnh gốc, không nén
+  const cropped = await siPrepare(new File([blob], "cropped.png", { type: "image/png" }));
   siData.singleImages[fieldName] = {
     blob: cropped,
     focal: { x: 50, y: 50 },
@@ -865,7 +858,8 @@ function siRemoveSingle(fieldName) {
 
 // Ảnh vừa cắt thay ảnh cũ: bỏ dấu file gốc (srcName/srcSize) để lần lưu ghi file mới,
 // điểm nhìn về giữa vì toạ độ cũ tính theo khung ảnh trước khi cắt.
-function siSetCroppedBlob(entry, file) {
+async function siSetCroppedBlob(entry, file) {
+  file = await siPrepare(file);
   if (entry.previewUrl) URL.revokeObjectURL(entry.previewUrl);
   Object.assign(entry, {
     blob: file,
@@ -1063,11 +1057,11 @@ async function siHandleGalleryUpload(event) {
   try {
     for (const file of files.slice(0, room)) {
       if (!file.type.startsWith("image/")) continue;
-      // Giữ nguyên ảnh gốc, không nén
+      const blob = await siPrepare(file);
       siData.gallery.push({
-        blob: file,
+        blob,
         focal: { x: 50, y: 50 },
-        previewUrl: URL.createObjectURL(file),
+        previewUrl: URL.createObjectURL(blob),
       });
     }
   } catch (e) {
@@ -1082,8 +1076,8 @@ async function siHandleGalleryUpload(event) {
 function siCropGallery(idx) {
   const item = siData.gallery[idx];
   if (!item?.blob) return;
-  openRatioCropSheet(item.blob, (file) => {
-    siSetCroppedBlob(item, file);
+  openRatioCropSheet(item.blob, async (file) => {
+    await siSetCroppedBlob(item, file);
     siRenderGallery();
     siMarkDirty(true);
   });
@@ -1092,8 +1086,8 @@ function siCropGallery(idx) {
 function siAdjustGalleryFocal(idx) {
   const item = siData.gallery[idx];
   if (!item) return;
-  openFocalPointPicker(item.blob, item.focal, (focal, cropped) => {
-    if (cropped) siSetCroppedBlob(item, cropped);
+  openFocalPointPicker(item.blob, item.focal, async (focal, cropped) => {
+    if (cropped) await siSetCroppedBlob(item, cropped);
     item.focal = focal;
     siRenderGallery();
     siMarkDirty(true);
@@ -1257,9 +1251,8 @@ async function siHandleLoveStoryUpload(event, idx) {
   openFocalPointPicker(file, current, async (focal, cropped) => {
     showLoading(true, "Đang xử lý ảnh...");
     try {
-      // Giữ nguyên ảnh gốc, không nén
       // Bỏ dấu file cũ, không thì ảnh mới trùng số byte bị coi là "chưa đổi".
-      const blob = cropped || file;
+      const blob = await siPrepare(cropped || file);
       Object.assign(siData.loveStory[idx], { blob, srcName: null, srcSize: 0 });
       siData.loveStory[idx].focal = focal;
       siData.loveStory[idx].previewUrl = URL.createObjectURL(blob);
@@ -1276,8 +1269,8 @@ async function siHandleLoveStoryUpload(event, idx) {
 function siCropLoveStory(idx) {
   const item = siData.loveStory[idx];
   if (!item?.blob) return;
-  openRatioCropSheet(item.blob, (file) => {
-    siSetCroppedBlob(item, file);
+  openRatioCropSheet(item.blob, async (file) => {
+    await siSetCroppedBlob(item, file);
     siRenderLoveStory();
     siMarkDirty(true);
   });
@@ -1286,8 +1279,8 @@ function siCropLoveStory(idx) {
 function siAdjustLoveStoryFocal(idx) {
   const item = siData.loveStory[idx];
   if (!item.previewUrl) return;
-  openFocalPointPicker(item.blob, item.focal, (focal, cropped) => {
-    if (cropped) siSetCroppedBlob(item, cropped);
+  openFocalPointPicker(item.blob, item.focal, async (focal, cropped) => {
+    if (cropped) await siSetCroppedBlob(item, cropped);
     item.focal = focal;
     siRenderLoveStory();
     siMarkDirty(true);
@@ -1590,7 +1583,7 @@ async function saveSampleImages({ scan = true } = {}) {
       const entry = siData.singleImages[field];
       if (!entry.blob) continue;
       const isCrop = SI_CROP_FIELDS.includes(field);
-      const ext = isCrop ? "png" : siExtFromBlob(entry.blob, "jpg");
+      const ext = siExtFromBlob(entry.blob, isCrop ? "png" : "jpg");
       const base = SI_FIELD_BASENAME[field];
       const filename = nameFor(entry, (n) => (n === 1 ? base : `${base}-${n}`), ext);
       await siWriteImage(entry, filename, kept.has(entry), progress);

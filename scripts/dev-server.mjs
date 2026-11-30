@@ -87,10 +87,11 @@ const RELOAD_EXT =
 
 function watchRepo() {
   const skip = /(^|[\\/])(\.git|node_modules|dist|\.vscode|\.promo-videos)([\\/]|$)/;
-  // Ảnh mẫu: tab "Dữ liệu mẫu" của admin ghi hàng chục MB xuống đây, mỗi file
-  // là một lượt tải lại cắt ngang chính vòng lưu đó (xem assets/data-template/
-  // README.md). Phần chữ (data.json) vẫn theo dõi bình thường.
-  const skipImg = /(^|[\\/])assets[\\/]data-template[\\/].*(?<!\.json)$/i;
+  // Dữ liệu mẫu: tab "Dữ liệu mẫu" của admin ghi ảnh + data.json xuống đây, mỗi file là một lượt
+  // tải lại cắt ngang chính vòng lưu đó (xem assets/data-template/README.md). Bỏ TRỌN thư mục,
+  // kể cả data.json: nó được ghi ngay ĐẦU lần lưu, theo dõi nó là trang tải lại sau 120ms rồi
+  // "lưu dở dang tự ghi tiếp" ghi lại nó → tải lại vô tận.
+  const skipImg = /(^|[\\/])assets[\\/]data-template([\\/]|$)/i;
   const seen = new Map(); // đường dẫn → mtime lần trước
   // Ổ NTFS bật Last Access Time thì chỉ cần ĐỌC file (chính server trả file,
   // editor, git, antivirus…) cũng bắn "change". File chưa có trong `seen` mà

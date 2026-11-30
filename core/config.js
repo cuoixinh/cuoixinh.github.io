@@ -13,7 +13,7 @@ const USE_CACHE = true;
 // Bản thân file này KHÔNG mang `?v=` (nó là mỏ neo, phải đọc được version từ
 // nó trước đã) → trên Cloudflare phải có Cache Rule bypass `/core/config.js`,
 // nếu không đổi số ở đây cũng vô nghĩa.
-const CX_VERSION = "2026.11.30-12";
+const CX_VERSION = "2026.11.30-13";
  
 // Thẻ <link> CSS viết cứng trong HTML không tự mang `?v=` → dễ rơi vào cảnh
 // HTML/partial đã là bản mới mà CSS vẫn là bản cũ (trang không vỡ, chỉ sai bố
@@ -139,11 +139,9 @@ const CONFIG = {
       quality: 0.85,
     },
 
-    // Ảnh mẫu của theme (admin → tab "Dữ liệu mẫu"). Ghi thẳng vào repo, admin
-    // tự kiểm soát nên cho nặng hơn khách để giữ chất lượng. Chỉ ghi đè phần
-    // khác `customer`; khung ảnh vẫn 1920px.
+    // Ảnh mẫu của theme (admin → tab "Dữ liệu mẫu"): nén ĐÚNG ngưỡng `customer`
+    // (bản xem thử mẫu phải nhẹ như thiệp thật), chỉ khai riêng định dạng nhận vào.
     sampleData: {
-      maxSizeMB: 1.5,
       // Khớp SI_IMAGE_EXT_RE trong admin/js/03-sample-images.js (có thêm BMP).
       allowedTypes: [
         "image/jpeg",

@@ -236,6 +236,98 @@
   font-display: swap;
 }
 
+/* ── Thư pháp nét thanh nét đậm ─────────────────────────────────────────── */
+
+/* Tải từ kho Google Fonts (giấy phép OFL, dùng thương mại được), đủ dấu tiếng Việt. */
+@font-face {
+  font-family: "PinyonScript";
+  src: url("../assets/fonts/pinyon-script.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "AlexBrush";
+  src: url("../assets/fonts/alex-brush.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "ImperialScript";
+  src: url("../assets/fonts/imperial-script.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Ballet";
+  src: url("../assets/fonts/ballet.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "LavishlyYours";
+  src: url("../assets/fonts/lavishly-yours.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "MeaCulpa";
+  src: url("../assets/fonts/mea-culpa.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Cùng kiểu PinyonScript nhưng chữ hoa (T, S…) dễ đọc hơn. */
+@font-face {
+  font-family: "GreatVibes";
+  src: url("../assets/fonts/great-vibes.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Arizonia";
+  src: url("../assets/fonts/arizonia.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Ephesis";
+  src: url("../assets/fonts/ephesis.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Italianno";
+  src: url("../assets/fonts/italianno.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "MonteCarlo";
+  src: url("../assets/fonts/monte-carlo.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ── Serif trang trí / tiêu đề ───────────────────────────────────────────── */
 
 @font-face {
