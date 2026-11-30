@@ -893,7 +893,8 @@
       ? plan.expires_at ? `hết ngày ${_fmtDate(plan.expires_at)}` : "Trọn đời"
       : "";
     if (plan) {
-      document.getElementById("success-plan").textContent = plan.label;
+      document.getElementById("success-plan").textContent =
+        plan.sides === 1 ? `${plan.label} · thiệp ${window._freeSide === "bride" ? "nhà gái" : "nhà trai"}` : plan.label;
       document.getElementById("success-expiry").textContent = until;
     }
     const subEl = document.getElementById("success-sub");
@@ -1057,13 +1058,13 @@
               </div>
             </div>
 
-            <!-- Chọn gói: ba thẻ do _renderPlans vẽ từ báo giá của server. Thiệp
+            <!-- Chọn gói: các thẻ do _renderPlans vẽ từ báo giá của server. Thiệp
                  đã thanh toán thì đây là bảng NÂNG gói (giá trên thẻ = phần chênh). -->
             <div class="px-6 pb-5">
               <p id="payment-plans-title" class="cx-ord-eyebrow">Chọn gói</p>
               <div id="payment-plans" class="cx-ord-plans" role="radiogroup" aria-labelledby="payment-plans-title"></div>
-              <!-- Gói Miễn phí: chọn bên được mở (_syncFree). Giới hạn của gói nằm ở bảng
-                   so sánh. Chỉ có với thiệp đã lưu mà chưa thanh toán (_freeOk). -->
+              <!-- Gói chỉ mở một bên (Free, Cơ bản): chọn bên được mở (_syncFree). Giới hạn
+                   của gói nằm ở bảng so sánh. -->
               <fieldset id="payment-free-box" class="cx-ord-free" style="display:none;">
                 <legend class="cx-ord-free-label">Mở thiệp của</legend>
                 <div class="cx-ord-free-opts">
@@ -1576,6 +1577,11 @@
     if (!_addonShown()) return 0;
     return (window._addonPacks.groom + window._addonPacks.bride) * _addonInfo().price;
   }
+  // Gói 1 bên: bên kia không mời được ai nên bỏ số gói đã chọn ở đó (server cũng từ chối).
+  function _dropClosedAddon() {
+    if (_planSides() !== 1) return;
+    window._addonPacks[window._freeSide === "groom" ? "bride" : "groom"] = 0;
+  }
 
   function _syncAddon() {
     const box = document.getElementById("payment-addon-box");
@@ -1588,10 +1594,14 @@
       if (row) row.style.display = "none";
       return;
     }
+    const only = _planSides() === 1 ? window._freeSide : null;
     const hint = document.getElementById("payment-addon-hint");
-    if (hint) hint.textContent = `Mỗi bên có sẵn ${base} khách, thêm ${a.guests} khách giá ${_addonVnd(a.price)}.`;
+    if (hint)
+      hint.textContent = `${only ? "Thiệp" : "Mỗi bên"} có sẵn ${base} khách, thêm ${a.guests} khách giá ${_addonVnd(a.price)}.`;
     let guests = 0;
     ["groom", "bride"].forEach((side) => {
+      const rowEl = document.querySelector(`[data-addon-row="${side}"]`);
+      if (rowEl) rowEl.style.display = only && side !== only ? "none" : "";
       const n = window._addonPacks[side];
       const extra = n * a.guests;
       guests += extra;
@@ -1631,6 +1641,7 @@
   };
 
   function _renderPrices() {
+    _dropClosedAddon();
     const { price, originalPrice } = window._paymentPricing || {};
     const known = Number.isFinite(price);
     // Đang áp mã thì ẩn hàng ưu đãi ra mắt: mã thay cho nó.
@@ -1666,10 +1677,10 @@
   }
 
   /**
-   * Giá CHỐT chỉ có MỘT nguồn: payment-handler/quote báo giá ba gói từ hàng
-   * `template_pricing` (giá gốc, hệ số 1) × hệ số gói ở server — đúng phép tính lúc
-   * tạo đơn. Thiệp đã thanh toán thì server trả bảng NÂNG gói (giá = phần chênh).
-   * Client không giữ hệ số nào: viết cứng là khách nhìn một giá, quét QR trả giá khác.
+   * Giá CHỐT chỉ có MỘT nguồn: payment-handler/quote báo giá các gói từ hàng
+   * `template_pricing` + phần cộng của từng gói ở server — đúng phép tính lúc tạo đơn.
+   * Thiệp đã thanh toán thì server trả bảng NÂNG gói (giá = phần chênh).
+   * Client không giữ con số nào: viết cứng là khách nhìn một giá, quét QR trả giá khác.
    */
   let _pricingSeq = 0;
   async function _resolvePricing(theme, manageId) {
@@ -1704,6 +1715,8 @@
     window._pricingPending = false;
     window._planQuote = quote;
     if (quote?.theme) window._paymentTheme = quote.theme;
+    // Thiệp đang mở một bên (gói Free): gói Cơ bản chọn sẵn đúng bên đó.
+    if (quote?.open_side === "groom" || quote?.open_side === "bride") window._freeSide = quote.open_side;
     const plans = quote?.plans || [];
     const pick =
       plans.find((p) => p.id === window._paymentPlan && p.available) ||
@@ -1745,7 +1758,7 @@
         ? `Đang dùng gói ${cur.label}` +
           (q.plan_expires_at ? ` · hạn ${_fmtDate(q.plan_expires_at)}` : "")
         : p
-          ? `Thiệp cưới online · ${p.months ? `hiển thị ${p.months} tháng` : "dùng trọn đời"}`
+          ? `Thiệp cưới online · ${p.sides === 1 ? "1 bên · " : ""}${p.months ? `hiển thị ${p.months} tháng` : "dùng trọn đời"}`
           : "Thiệp cưới online";
     }
     _renderPlans();
@@ -1761,8 +1774,13 @@
   // mỗi tài khoản 1 thiệp, hạn = hôm nay + FREE_PLAN.days). Thẻ chỉ có khi báo giá
   // trả `free` (thiệp của chính người mua, chưa thanh toán); free.available = false
   // (tài khoản đã dùng / thiệp đang ở gói này) thì thẻ hiện nhưng khoá.
+  // `_freeSide` = bên được mở của gói đang chọn khi gói đó chỉ mở một bên (Free hoặc Cơ bản).
   window._freeSide = "groom";
   window._freeBlocked = false;
+  // Số bên của gói trả phí đang chọn (Free không tính — nó đi đường riêng).
+  function _planSides() {
+    return window._planQuote?.plans?.find((p) => p.id === window._paymentPlan)?.sides || 2;
+  }
   const _freeShown = () => !!window._planQuote?.free && !window._planQuote.current_plan;
   function _freeOk() {
     return _freeShown() && !!window._planQuote.free.available && !window._freeBlocked;
@@ -1784,6 +1802,7 @@
   window.cxPickFreeSide = function (side) {
     window._freeSide = side === "bride" ? "bride" : "groom";
     _syncFree();
+    _renderPrices(); // gói 1 bên: khối mua thêm khách đổi theo bên
   };
 
   // Ô đồng ý hiện ở trang chủ: chỉ khi mua lần đầu một gói trả phí (gói Free không
@@ -1796,12 +1815,12 @@
     if (box) box.style.display = _showcaseShown() ? "flex" : "none";
   }
 
-  // Hộp chọn bên + chữ trên nút theo gói đang chọn.
+  // Hộp chọn bên (gói Free / gói 1 bên) + chữ trên nút theo gói đang chọn.
   function _syncFree() {
     _syncShowcase();
     const on = window._paymentPlan === "free";
     const box = document.getElementById("payment-free-box");
-    if (box) box.style.display = on ? "block" : "none";
+    if (box) box.style.display = on || _planSides() === 1 ? "block" : "none";
     box?.querySelectorAll("[data-free-side]").forEach((opt) => {
       const on = opt.dataset.freeSide === window._freeSide;
       opt.classList.toggle("is-on", on);
@@ -1851,36 +1870,45 @@
   }
 
   // Bảng so sánh: hàng = quyền lợi, cột = gói trong báo giá (+ Free khi thẻ đó có).
-  // `free` là giá trị của gói Free, `paid` của mọi gói trả tiền; true/false vẽ ✓/✗.
-  // `info` = lời giải thích, nhãn hàng có thêm nút "i" mở popover (cxCmpInfo).
+  // `free` là giá trị của gói Free, `paid` của gói trả tiền — hằng số, hoặc hàm nhận gói
+  // (p.months, p.sides) khi gói khác nhau; true/false vẽ ✓/✗.
+  // `icon` = icon lucide đầu nhãn. `info` = lời giải thích, nhãn có thêm nút "i" mở popover (cxCmpInfo).
   // `group` = nhóm hàng (_CMP_GROUPS), không khai là nhóm đầu.
-  // Con số phải khớp FREE_PLAN (_shared/plans.ts) và trần khách của guest-handler.
+  // Con số phải khớp FREE_PLAN / PLANS (_shared/plans.ts) và trần khách của guest-handler.
   const _CMP_GROUPS = [
-    { id: "basic", label: "Cơ bản" },
+    { id: "basic", label: "Tính năng" },
     { id: "adv", label: "Nâng cao" },
   ];
+  const _oneSide = (p) => p.sides === 1;
+  // Ô "không giới hạn" vẽ bằng icon ∞ (chữ đủ bốn ô thì xuống ba dòng ở điện thoại).
+  const _CMP_UNLIMITED = { icon: "infinity", text: "Không giới hạn" };
   const _CMP_ROWS = [
-    { label: "Thời hạn", free: _freeTerm(), paid: (p) => (p.months ? `${p.months} tháng` : "Trọn đời") },
-    { label: "Lượt xem thiệp", free: `${CONFIG.freePlanViews} lượt`, paid: "Không giới hạn" },
-    { label: "Thiệp nhà trai, nhà gái", free: "1 trong 2", paid: "Cả 2" },
-    // Gói trả phí: tổng cả hai thiệp (mỗi bên maxPerSide khách).
-    { label: "Khách mời có tên", free: "20", paid: String(CONFIG.guestImport.maxPerSide * 2) },
+    { label: "Thời hạn", icon: "calendar-clock", free: _freeTerm(), paid: (p) => (p.months ? `${p.months} tháng` : "Trọn đời") },
+    { label: "Lượt xem thiệp", icon: "eye", free: `${CONFIG.freePlanViews} lượt`, paid: _CMP_UNLIMITED },
+    // Tổng mọi thiệp được mở (mỗi bên maxPerSide khách).
+    {
+      label: "Khách mời có tên",
+      icon: "contact-round",
+      free: "20",
+      paid: (p) => String(CONFIG.guestImport.maxPerSide * (_oneSide(p) ? 1 : 2)),
+    },
     // Tổng trần của trình chỉnh sửa: 10 ảnh album + 10 mốc chuyện tình (mỗi mốc 1 ảnh).
-    { label: "Ảnh album, chuyện tình", free: "20 ảnh", paid: "20 ảnh" },
+    { label: "Ảnh album, chuyện tình", icon: "images", free: "20 ảnh", paid: "20 ảnh" },
     {
       label: "Chia sẻ quyền quản lý",
+      icon: "user-plus",
       group: "adv",
       free: false,
-      paid: true,
+      paid: (p) => !_oneSide(p),
       info:
         "Mời thêm 1 người (người bạn đời, bố mẹ…) bằng email để cùng quản lý khách mời: " +
         "thêm khách, gửi link mời, theo dõi xác nhận tham dự. Có thể chỉ giao khách nhà trai " +
         "hoặc nhà gái. Người được mời không sửa được nội dung thiệp.",
     },
-    { label: "Xác nhận tham dự", free: true, paid: true },
-    { label: "Lời chúc của khách", free: true, paid: true },
-    { label: "Hộp mừng cưới (QR)", free: true, paid: true },
-    { label: "Nhạc nền, bản đồ", free: true, paid: true },
+    { label: "Xác nhận tham dự", icon: "calendar-check", free: true, paid: true },
+    { label: "Lời chúc của khách", icon: "message-circle-heart", free: true, paid: true },
+    { label: "Hộp mừng cưới (QR)", icon: "gift", free: true, paid: true },
+    { label: "Nhạc nền, bản đồ", icon: "music", free: true, paid: true },
   ];
 
   // Chỉ có khi MUA gói (bảng nâng gói đã nói rõ phần chênh). Bấm tiêu đề cột = chọn gói,
@@ -1901,8 +1929,10 @@
   }
 
   // Markup bảng so sánh, dùng chung với bảng giá trang chủ (js/section-pricing.js).
-  // `cols` = [{id, label, months, available}], `pick` = tên hàm toàn cục nhận id gói.
+  // `cols` = [{id, label, months, sides, available}], `pick` = tên hàm toàn cục nhận id gói.
+  // Mỗi quyền lợi là một <tbody>: dòng tên chạy hết bề ngang + dòng một ô cho mỗi gói.
   function _compareHTML(cols, pick) {
+    const n = cols.length;
     const head = cols
       .map(
         (p) =>
@@ -1911,19 +1941,25 @@
           `>${p.label}</button></th>`,
       )
       .join("");
-    // `lim` = ô Free tô đậm kiểu giới hạn — chỉ khi nó thật sự kém gói trả tiền.
+    // `lim` = ô tô đậm kiểu giới hạn — chỉ khi nó thật sự kém gói mở đủ.
     const cell = (v, lim) =>
       v === true
         ? '<span class="cx-ord-cmp-yes"><i data-lucide="check" style="width:12px;height:12px"></i></span><span class="sr-only">Có</span>'
         : v === false
           ? '<span class="cx-ord-cmp-no"><i data-lucide="x" style="width:10px;height:10px"></i></span><span class="sr-only">Không</span>'
-          : `<span${lim ? ' class="cx-ord-cmp-lim"' : ""}>${v}</span>`;
+          : v && typeof v === "object"
+            ? `<span class="cx-ord-cmp-ico" title="${v.text}" aria-hidden="true"><i data-lucide="${v.icon}" style="width:16px;height:16px"></i></span>` +
+              `<span class="cx-ord-cmp-txt">${v.text}</span>`
+            : `<span${lim ? ' class="cx-ord-cmp-lim"' : ""}>${v}</span>`;
+    const paidOf = (r, p) => (typeof r.paid === "function" ? r.paid(p) : r.paid);
     const row = (r, i) => {
       const tds = cols
         .map((p) => {
           const free = p.id === "free";
-          const v = free ? r.free : typeof r.paid === "function" ? r.paid(p) : r.paid;
-          return `<td>${cell(v, free && v !== r.paid)}</td>`;
+          const v = free ? r.free : paidOf(r, p);
+          // Gói 1 bên: tô đậm ô kém hơn chính gói đó khi mở đủ 2 bên (thời hạn không tính).
+          const lim = free ? v !== r.paid : _oneSide(p) && v !== paidOf(r, { ...p, sides: 2 });
+          return `<td>${cell(v, lim)}</td>`;
         })
         .join("");
       const info = r.info
@@ -1931,24 +1967,23 @@
           ` aria-label="Giải thích: ${r.label}" title="${r.label} là gì?">` +
           '<i data-lucide="info" style="width:14px;height:14px"></i></x-button>'
         : "";
-      // Nút "i" dính vào chữ cuối của nhãn, không rớt xuống dòng một mình.
-      const cut = r.label.lastIndexOf(" ");
-      const label = info
-        ? `${r.label.slice(0, cut + 1)}<span class="cx-ord-cmp-nw">${r.label.slice(cut + 1)}${info}</span>`
-        : r.label;
-      return `<tr><th scope="row">${label}</th>${tds}</tr>`;
+      const ico = r.icon
+        ? `<span class="cx-ord-cmp-kico" aria-hidden="true"><i data-lucide="${r.icon}" style="width:14px;height:14px"></i></span>`
+        : "";
+      return (
+        `<tbody><tr><th scope="rowgroup" colspan="${n}"><span class="cx-ord-cmp-k">${ico}` +
+        `<span>${r.label}</span>${info}</span></th></tr><tr>${tds}</tr></tbody>`
+      );
     };
-    // Mỗi nhóm mở bằng một hàng tiêu đề.
-    const groupHead = (g) =>
-      `<tr class="cx-ord-cmp-grp"><th scope="colgroup">${g.label}</th>` + "<td></td>".repeat(cols.length) + "</tr>";
     const body = _CMP_GROUPS.map((g) => {
       const rows = _CMP_ROWS.map((r, i) => ((r.group || _CMP_GROUPS[0].id) === g.id ? row(r, i) : "")).join("");
-      return rows ? groupHead(g) + rows : "";
+      return rows
+        ? `<tbody class="cx-ord-cmp-grp"><tr><th colspan="${n}"><span class="cx-ord-cmp-g">${g.label}</span></th></tr></tbody>${rows}`
+        : "";
     }).join("");
     return (
       `<p class="cx-ord-eyebrow">So sánh các gói</p>` +
-      `<table class="cx-ord-cmp"><colgroup><col class="cx-ord-cmp-lbl" /></colgroup>` +
-      `<thead><tr><td></td>${head}</tr></thead><tbody>${body}</tbody></table>`
+      `<table class="cx-ord-cmp"><thead><tr>${head}</tr></thead>${body}</table>`
     );
   }
   window.cxPlanCompareHTML = _compareHTML;
@@ -1988,8 +2023,40 @@
         "để xem. Sau khi thanh toán, nếu muốn gỡ thiệp xuống, bạn chỉ cần liên hệ Cưới Xinh.",
     );
 
-  // Ba thẻ gói. Gói đang dùng / thấp hơn / quá hạn để nâng vẫn hiện (khách cần
-  // thấy mình đang ở đâu) nhưng khoá lại. Huy hiệu "Khuyên dùng" chỉ khi mua mới.
+  // Giá gọn cho thẻ gói: "129" + "k" (số lẻ nghìn thì một chữ số thập phân, 0 thì "0đ").
+  // Số chính xác nằm ở chi tiết thanh toán và nút trả tiền.
+  function _priceK(v, plus) {
+    const unit = v === 0 ? "đ" : "k";
+    const num = v === 0 ? "0" : (v / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+    return `${plus ? "+" : ""}${num}<small>${unit}</small>`;
+  }
+
+  // Markup một thẻ gói, dùng chung với bảng giá trang chủ (js/section-pricing.js).
+  // `o` = {id, on, disabled, title, badge, name, price (HTML), was (số), sub, pick}.
+  function _planCardHTML(o) {
+    const was = o.was ? (o.was / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "k" : "";
+    return (
+      `<button type="button" role="radio" aria-checked="${!!o.on}" class="cx-ord-plan${o.on ? " is-on" : ""}"` +
+      (o.disabled ? " disabled" : ` onclick="${o.pick}('${o.id}')"`) +
+      (o.title ? ` title="${o.title}"` : "") +
+      ">" +
+      (o.badge ? `<span class="cx-ord-plan-badge">${o.badge}</span>` : "") +
+      `<span class="cx-ord-plan-name">${o.name}</span>` +
+      `<span class="cx-ord-plan-price">${o.price}</span>` +
+      (was ? `<s class="cx-ord-plan-was">${was}</s>` : "") +
+      (o.sub ? `<span class="cx-ord-plan-sub">${o.sub}</span>` : "") +
+      "</button>"
+    );
+  }
+  // Tên gói trên thẻ: gói trọn đời thêm icon ∞.
+  const _planName = (p) =>
+    p.months ? p.label : `<i data-lucide="infinity" style="width:12px;height:12px"></i>${p.label}`;
+  window.cxPriceK = _priceK;
+  window.cxPlanCardHTML = _planCardHTML;
+  window.cxPlanName = _planName;
+
+  // Thẻ gói (Free + các gói trả phí). Gói đang dùng / thấp hơn / quá hạn để nâng vẫn hiện
+  // (khách cần thấy mình đang ở đâu) nhưng khoá lại. Huy hiệu "Khuyên dùng" chỉ khi mua mới.
   function _renderPlans() {
     const box = document.getElementById("payment-plans");
     if (!box) return;
@@ -2002,26 +2069,21 @@
       box.innerHTML = `<p class="text-xs text-gray-400 m-0" style="grid-column:1/-1">${msg}</p>`;
       return;
     }
-    const SUB = { current: "Đang dùng", too_late: "Đã quá hạn nâng", lower: "Gói thấp hơn" };
-    const sub = (p) =>
-      SUB[p.reason] || (q.current_plan ? "Trả thêm" : "");
-    const freeOn = window._paymentPlan === "free";
-    // Thời hạn từng gói đã nằm ở bảng so sánh → dòng phụ chỉ còn cho trạng thái.
-    const subEl = (t) => (t ? `<span class="cx-ord-plan-sub">${t}</span>` : "");
-    const freeSub = _freeOk() ? "" : q.free?.reason === "current" ? "Đang dùng" : "Đã dùng";
+    const SUB = { current: "Đang dùng", too_late: "Quá hạn nâng", lower: "Gói thấp hơn" };
     const freeCard = _freeShown()
-      ? `<button type="button" role="radio" aria-checked="${freeOn}" class="cx-ord-plan${freeOn ? " is-on" : ""}"` +
-        (_freeOk() ? ` onclick="cxPickPlan('free')"` : ` disabled title="Mỗi tài khoản chỉ dùng được 1 thiệp gói Free"`) +
-        `><span class="cx-ord-plan-dot" aria-hidden="true"></span>` +
-        `<i data-lucide="gift" class="cx-ord-plan-gift" style="width:18px;height:18px"></i>` +
-        `<span class="cx-ord-plan-name">Free</span>` +
-        (freeSub ? subEl(freeSub) : '<span class="cx-ord-plan-tag">1 lần / tài khoản</span>') +
-        `</button>`
+      ? _planCardHTML({
+          id: "free",
+          on: window._paymentPlan === "free",
+          disabled: !_freeOk(),
+          title: "Mỗi tài khoản dùng gói Free cho 1 thiệp",
+          name: "Free",
+          price: _priceK(0),
+          sub: _freeOk() ? "1 thiệp" : q.free?.reason === "current" ? "Đang dùng" : "Đã dùng",
+          pick: "cxPickPlan",
+        })
       : "";
     box.innerHTML = freeCard + q.plans
       .map((p) => {
-        const on = p.id === window._paymentPlan;
-        const badge = !q.current_plan && p.id === RECOMMENDED_PLAN ? '<span class="cx-ord-plan-badge">Khuyên dùng</span>' : "";
         // Đang có mã mà mã áp được cho gói này → thẻ hiện đúng số phải trả sau
         // mã (mã thay ưu đãi ra mắt nên bỏ giá gạch), khớp với tổng trên nút.
         const v = p.available && window._promoCandidate
@@ -2029,21 +2091,19 @@
           : null;
         const withPromo = v && v.ok;
         const shown = withPromo ? Math.max(0, v.total) : p.amount;
-        const price = p.available ? (q.current_plan ? "+" : "") + _fmtVnd(shown) : "—";
-        const was = p.available && !withPromo && p.original_price > p.amount
-          ? `<s class="cx-ord-plan-was">${_fmtVnd(p.original_price)}</s>`
-          : "";
-        const name = p.months
-          ? p.label
-          : `<i data-lucide="infinity" style="width:14px;height:14px"></i>${p.label}`;
-        return (
-          `<button type="button" role="radio" aria-checked="${on}" class="cx-ord-plan${on ? " is-on" : ""}"` +
-          (p.available ? ` onclick="cxPickPlan('${p.id}')"` : " disabled") +
-          `>${badge}<span class="cx-ord-plan-dot" aria-hidden="true"></span>` +
-          `<span class="cx-ord-plan-name">${name}</span>` +
-          `<span class="cx-ord-plan-price">${price}</span>${was}` +
-          `${subEl(withPromo ? "Đã gồm mã" : sub(p))}</button>`
-        );
+        return _planCardHTML({
+          id: p.id,
+          on: p.id === window._paymentPlan,
+          disabled: !p.available,
+          badge: !q.current_plan && p.id === RECOMMENDED_PLAN ? "Khuyên dùng" : "",
+          name: _planName(p),
+          price: p.available ? _priceK(shown, !!q.current_plan) : "—",
+          was: p.available && !withPromo && p.original_price > p.amount ? p.original_price : 0,
+          sub: withPromo
+            ? "Đã gồm mã"
+            : SUB[p.reason] || (q.current_plan ? "Trả thêm" : `${p.sides} thiệp`),
+          pick: "cxPickPlan",
+        });
       })
       .join("");
     window.lucide?.createIcons({ root: box });
@@ -2523,6 +2583,8 @@
           template_name: templateName,
           theme: window._paymentTheme || "basic-gold",
           plan: window._paymentPlan,
+          // Gói 1 bên (Cơ bản): bên được mở; server bỏ qua với gói 2 bên.
+          side: _planSides() === 1 ? window._freeSide : undefined,
           is_existing_draft: !!window._existingManageId,
           showcase_consent:
             _showcaseShown() && !!document.getElementById("payment-showcase-input")?.checked,

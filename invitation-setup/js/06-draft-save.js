@@ -79,7 +79,7 @@ function _initAutoSave() {
 
 // ============= DRAFT PAYMENT =============
 
-// plan: id gói chọn sẵn ở màn thanh toán ("6m" | "lifetime" — xem PLANS ở _shared/plans.ts),
+// plan: id gói chọn sẵn ở màn thanh toán ("basic" | "6m" | "lifetime" — xem PLANS ở _shared/plans.ts),
 // bỏ trống = mặc định.
 function openPaymentForDraft(plan) {
   const templateName =

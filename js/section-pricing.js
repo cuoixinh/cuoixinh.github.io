@@ -1,4 +1,4 @@
-// Bảng giá trang chủ (#pricing): ba thẻ gói + bảng so sánh y như màn thanh toán (cùng
+// Bảng giá trang chủ (#pricing): thẻ gói + bảng so sánh y như màn thanh toán (cùng
 // lớp .cx-ord-*, bảng do cxPlanCompareHTML của core/payment.js dựng — nạp SAU file đó).
 // Giá đọc từ assets/data/pricing.json, CHỈ để hiện: số tiền thật vẫn do payment-handler
 // báo giá lúc thanh toán, nên đổi giá trong DB thì sửa luôn file này.
@@ -27,9 +27,6 @@ async function initPricing() {
     return;
   }
   _prcPick = _prcData.recommended || _prcData.plans[0].id;
-  const rec = _prcData.plans.find((p) => p.id === _prcPick);
-  const art = document.getElementById("pricingArtAmount");
-  if (art && rec) art.textContent = _prcVnd(rec.price);
   const cmp = document.getElementById("pricingCompare");
   if (cmp && window.cxPlanCompareHTML) {
     const cols = [{ id: "free", label: "Free", available: true }].concat(
@@ -45,27 +42,21 @@ async function initPricing() {
 function _renderPricing() {
   const box = document.getElementById("pricingPlans");
   if (!box || !_prcData) return;
-  const freeOn = _prcPick === "free";
-  const free =
-    `<button type="button" role="radio" aria-checked="${freeOn}" class="cx-ord-plan${freeOn ? " is-on" : ""}"` +
-    ` onclick="cxPricingPick('free')"><span class="cx-ord-plan-dot" aria-hidden="true"></span>` +
-    `<i data-lucide="gift" class="cx-ord-plan-gift" style="width:18px;height:18px"></i>` +
-    `<span class="cx-ord-plan-name">Free</span><span class="cx-ord-plan-tag">1 lần / tài khoản</span></button>`;
+  const card = (o) => window.cxPlanCardHTML({ ...o, pick: "cxPricingPick" });
   box.innerHTML =
-    free +
+    card({ id: "free", on: _prcPick === "free", name: "Free", price: window.cxPriceK(0), sub: "1 thiệp" }) +
     _prcData.plans
-      .map((p) => {
-        const on = p.id === _prcPick;
-        const badge = p.id === _prcData.recommended ? '<span class="cx-ord-plan-badge">Khuyên dùng</span>' : "";
-        const name = p.months ? p.label : `<i data-lucide="infinity" style="width:14px;height:14px"></i>${p.label}`;
-        const was = p.original_price > p.price ? `<s class="cx-ord-plan-was">${_prcVnd(p.original_price)}</s>` : "";
-        return (
-          `<button type="button" role="radio" aria-checked="${on}" class="cx-ord-plan${on ? " is-on" : ""}"` +
-          ` onclick="cxPricingPick('${p.id}')">${badge}<span class="cx-ord-plan-dot" aria-hidden="true"></span>` +
-          `<span class="cx-ord-plan-name">${name}</span>` +
-          `<span class="cx-ord-plan-price">${_prcVnd(p.price)}</span>${was}</button>`
-        );
-      })
+      .map((p) =>
+        card({
+          id: p.id,
+          on: p.id === _prcPick,
+          badge: p.id === _prcData.recommended ? "Khuyên dùng" : "",
+          name: window.cxPlanName(p),
+          price: window.cxPriceK(p.price),
+          was: p.original_price > p.price ? p.original_price : 0,
+          sub: `${p.sides} thiệp`,
+        }),
+      )
       .join("");
   window.lucide?.createIcons({ root: box });
 
@@ -73,7 +64,10 @@ function _renderPricing() {
   const p = _prcData.plans.find((x) => x.id === _prcPick);
   const sub = document.getElementById("pricingSub");
   const total = document.getElementById("pricingTotal");
-  if (sub) sub.textContent = p ? `Gói ${p.label} · ${p.months ? `${p.months} tháng` : "trọn đời"}` : `Gói Free · ${_prcFreeTerm()}`;
+  if (sub)
+    sub.textContent = p
+      ? `Gói ${p.label} · ${p.sides === 1 ? "1 thiệp · " : ""}${p.months ? `${p.months} tháng` : "trọn đời"}`
+      : `Gói Free · ${_prcFreeTerm()}`;
   if (total) total.textContent = p ? _prcVnd(p.price) : "0đ";
 }
 

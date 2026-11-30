@@ -190,12 +190,13 @@ async function loadWeddingData(weddingSlug, renderCallback) {
         }
         return;
       }
-      // Gói Miễn phí chỉ mở một bên (free_side, server tính): link bên kia chuyển về
+      // Gói chỉ mở một bên (Free / Cơ bản — open_side, server tính): link bên kia chuyển về
       // bên đã chọn, giữ nguyên các tham số khác (tên khách mời…). Trang tải lại vì
       // mẫu thiệp đọc isGroomSide() ngay lúc nạp index.js.
-      if (wedding.free_side && (wedding.free_side === "groom") !== isGroomSide()) {
+      const openSide = wedding.open_side || wedding.free_side;
+      if (openSide && (openSide === "groom") !== isGroomSide()) {
         const u = new URL(window.location.href);
-        u.searchParams.set("isGroom", String(wedding.free_side === "groom"));
+        u.searchParams.set("isGroom", String(openSide === "groom"));
         window.location.replace(u.toString());
         return;
       }

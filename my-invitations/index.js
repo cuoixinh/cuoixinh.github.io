@@ -372,6 +372,8 @@ function _cardFromWedding(w) {
     planExpiresAt: w.plan_expires_at || null,
     // Gói Free: bên được mở (server trả null khi đã thanh toán / đang dùng thử).
     freeSide: w.free_side || null,
+    // Bên DUY NHẤT được mở — gói Free hoặc gói Cơ bản; null = cả hai.
+    openSide: w.open_side || w.free_side || null,
     // Lượt mở link công khai — chỉ thiệp chưa thanh toán có (viewLimit = trần); null = không có số.
     views: w.view_count ?? null,
     viewLimit: w.view_limit ?? null,
@@ -773,7 +775,7 @@ function draftKeepText(c) {
 // MỘT nhãn trạng thái mỗi thẻ: tông màu + icon + chữ, chi tiết hạn nằm ở title.
 function tagHTML(c, state) {
   const days = daysLeft(c);
-  const planName = { "6m": "Premium" }[c.plan] || "";
+  const planName = { "6m": "Premium", basic: "Cơ bản" }[c.plan] || "";
   const soon = state === "plan" && planDaysLeft(c) <= PLAN_WARN_DAYS;
   const T = {
     draft: ["draft", "pen-line", "Nháp", draftKeepText(c)],
@@ -815,7 +817,9 @@ function hintHTML(c, state) {
     plan:
       planDaysLeft(c) <= PLAN_WARN_DAYS
         ? ["warn", "triangle-alert", `Còn ${planDaysLeft(c)} ngày (đến ${planEndText(c)}) — nâng gói để giữ thiệp`]
-        : ["", "calendar-check", `Khách mời xem được đến hết ngày ${planEndText(c)}`],
+        : c.openSide
+          ? ["", "calendar-check", `Mở thiệp ${c.openSide === "groom" ? "nhà trai" : "nhà gái"} đến hết ngày ${planEndText(c)}`]
+          : ["", "calendar-check", `Khách mời xem được đến hết ngày ${planEndText(c)}`],
     planExpired: ["warn", "triangle-alert", "Khách mời tạm thời không mở được thiệp"],
   }[state];
   if (!H) return "";
@@ -971,13 +975,13 @@ function openEditor(i) {
 function viewCard(i, btn) {
   const c = CARDS[i];
   if (!c?.slug) return;
-  cxPickSide(btn, (side) => window.open(cxSideUrl(publicUrl(c), side), "_blank"), { only: c.freeSide });
+  cxPickSide(btn, (side) => window.open(cxSideUrl(publicUrl(c), side), "_blank"), { only: c.openSide });
 }
 
 function shareCard(i, btn) {
   const c = CARDS[i];
   if (!c?.slug) return;
-  cxPickSide(btn, (side) => _shareSide(c, side), { only: c.freeSide });
+  cxPickSide(btn, (side) => _shareSide(c, side), { only: c.openSide });
 }
 
 // Bấm mục trong popover vẫn là thao tác của người dùng nên navigator.share chạy được.
@@ -999,7 +1003,7 @@ async function _shareSide(c, side) {
 function copyLink(i, btn) {
   const c = CARDS[i];
   if (!c?.slug) return;
-  cxPickSide(btn, (side) => _copySideLink(c, side, btn), { only: c.freeSide });
+  cxPickSide(btn, (side) => _copySideLink(c, side, btn), { only: c.openSide });
 }
 
 async function _copySideLink(c, side, btn) {

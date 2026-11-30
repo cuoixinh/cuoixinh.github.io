@@ -611,24 +611,23 @@
           <ul class="prc-points">
             <li><i data-lucide="calendar-check" style="width:18px;height:18px"></i>Xuất bản xong được dùng thử 3 ngày</li>
             <li><i data-lucide="qr-code" style="width:18px;height:18px"></i>Quét QR chuyển khoản, thiệp mở trong ít phút</li>
-            <li><i data-lucide="arrow-up-circle" style="width:18px;height:18px"></i>Lên Forever sau chỉ trả phần chênh lệch</li>
+            <li><i data-lucide="arrow-up-circle" style="width:18px;height:18px"></i>Nâng gói sau chỉ trả phần chênh lệch</li>
           </ul>
-          <!-- Minh hoạ (chỉ từ lg, cột chữ cạnh thẻ gói cao): thiệp trong khung máy đứng
-               dưới vòm hoa, thẻ QR (giá = gói khuyên dùng, js/section-pricing.js) và nhãn
-               thiệp đã mở. Ảnh chụp mẫu 782×1444 dùng chung với tường ảnh ở #hero. -->
+          <!-- Minh hoạ (chỉ từ lg, cột chữ cạnh thẻ gói cao): ảnh bìa mẫu basic-gold trong
+               khung máy đứng dưới vòm hoa, thẻ QR và nhãn thiệp đã mở. -->
           <div class="prc-art" aria-hidden="true">
             <span class="prc-art-arch"></span>
             <div class="prc-art-phone">
               <span class="prc-art-screen">
-                <img src="assets/images/templates/romantic-blush.jpg" width="782" height="1444" alt="" loading="lazy" />
+                <img src="assets/data-template/basic-gold/cover.webp" width="1437" height="2429" alt="" loading="lazy" />
               </span>
               <img class="prc-art-frame" src="assets/images/iphone_mockup.svg" width="383" height="785" alt="" loading="lazy" />
             </div>
             <div class="prc-art-qr">
               <span class="prc-art-qr-code"><i data-lucide="qr-code" style="width:40px;height:40px"></i></span>
               <span class="prc-art-qr-txt">
-                <span>Quét QR thanh toán</span>
-                <b id="pricingArtAmount">129.000đ</b>
+                <b>Quét QR thanh toán</b>
+                <span>Ngân hàng nào cũng quét được</span>
               </span>
             </div>
             <div class="prc-art-ok">
@@ -644,6 +643,7 @@
         <div class="prc-sheet reveal reveal-delay-2">
           <p id="pricingPlansTitle" class="cx-ord-eyebrow">Chọn gói</p>
           <div id="pricingPlans" class="cx-ord-plans" role="radiogroup" aria-labelledby="pricingPlansTitle">
+            <div class="cx-ord-plan animate-pulse" aria-hidden="true"></div>
             <div class="cx-ord-plan animate-pulse" aria-hidden="true"></div>
             <div class="cx-ord-plan animate-pulse" aria-hidden="true"></div>
             <div class="cx-ord-plan animate-pulse" aria-hidden="true"></div>
@@ -669,8 +669,8 @@
     <!-- Mỗi <details> là một cặp hỏi–đáp; khối JSON-LD FAQPage ở cuối trang dựng từ chính
          các thẻ này nên sửa chữ ở đây là đủ. Số liệu phải khớp trang Điều khoản (/policy/). -->
     <section id="faq" class="pt-16 md:pt-24">
-      <div class="faq max-w-3xl mx-auto px-5">
-        <div class="text-center reveal">
+      <div class="faq faq-split max-w-3xl lg:max-w-6xl mx-auto px-5 lg:px-8">
+        <div class="text-center lg:text-left reveal">
           <span class="bnf-eyebrow"><i data-lucide="message-circle-question" style="width:14px;height:14px"></i>Hỏi đáp</span>
           <h2 class="mt-4 font-playfair text-3xl md:text-4xl font-semibold leading-tight text-[rgb(var(--text-heading-rgb))]">
             Câu hỏi thường gặp
@@ -706,9 +706,10 @@
             <summary class="faq-q">Tạo thiệp cưới online có mất phí không?<i data-lucide="chevron-down"></i></summary>
             <div class="faq-a">
               Tạo và xem trước thiệp hoàn toàn miễn phí. Khi xuất bản, thiệp được dùng thử 3 ngày để gửi
-              cho khách mời. Sau đó bạn chọn một trong ba gói: Free (miễn phí, có giới hạn), Premium
-              (khách xem được trong 6 tháng) hoặc Forever (lâu dài). Gói trả phí thanh toán một lần,
-              không tự gia hạn — giá từng gói xem ở mục Bảng giá phía trên.
+              cho khách mời. Sau đó bạn chọn một trong bốn gói: Free (miễn phí, có giới hạn), Cơ bản
+              (một thiệp nhà trai hoặc nhà gái, 6 tháng), Premium (cả hai thiệp, 6 tháng) hoặc Forever
+              (cả hai thiệp, lâu dài). Gói trả phí thanh toán một lần, không tự gia hạn — giá từng gói
+              xem ở mục Bảng giá phía trên.
             </div>
           </details>
           <details class="faq-item">
@@ -716,8 +717,9 @@
             <div class="faq-a">
               Gói Free chỉ mở thiệp cho một bên (nhà trai hoặc nhà gái), giới hạn số khách mời và số lượt
               mở thiệp, khách xem được trong 3 tháng, và mỗi tài khoản chỉ dùng cho một thiệp. Thiệp gói
-              Free vẫn có xác nhận tham dự và lời chúc. Gói Premium và Forever mở đủ cả hai bên, không giới
-              hạn như vậy. Chi tiết ở trang <a href="/policy/" class="faq-link">Điều khoản</a>.
+              Free vẫn có xác nhận tham dự và lời chúc. Gói Cơ bản cũng chỉ mở một bên nhưng không giới hạn
+              lượt xem và mời được tới 100 khách; gói Premium và Forever mở đủ cả hai bên. Chi tiết ở trang
+              <a href="/policy/" class="faq-link">Điều khoản</a>.
             </div>
           </details>
           <details class="faq-item">
@@ -739,7 +741,7 @@
             <div class="faq-a">
               Có. Bạn nhập danh sách khách mời, khách xác nhận tham dự và gửi lời chúc ngay trên thiệp, còn
               bạn theo dõi tất cả ở trang Khách mời. Bạn cũng có thể chia sẻ quyền quản lý khách mời cho
-              một người nữa (gói trả phí).
+              một người nữa (gói Premium và Forever).
             </div>
           </details>
           <details class="faq-item">

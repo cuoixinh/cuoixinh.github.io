@@ -156,8 +156,9 @@ function renderQRCodes(wedding) {
   setAttr("bride-qr-img", "src", getImageUrl(wedding.bride_qr_url));
   applyFocalPoint("bride-qr-img", wedding.image_focal_points?.bride_qr_url);
 
-  // Gói Free chỉ có QR của bên được mở (server gỡ thông tin bên kia) → ẩn hẳn thẻ bên kia.
-  if (wedding.free_side) _cxHideGiftSide(wedding.free_side === "groom" ? "bride" : "groom");
+  // Gói chỉ mở một bên (Free / Cơ bản) chỉ có QR của bên đó (server gỡ thông tin bên kia) → ẩn hẳn thẻ bên kia.
+  const openSide = wedding.open_side || wedding.free_side;
+  if (openSide) _cxHideGiftSide(openSide === "groom" ? "bride" : "groom");
   // Chủ thiệp tick "Chỉ hiển thị QR của thiệp tương ứng" → thiệp mỗi bên chỉ còn QR bên đó.
   else if (wedding.gift_own_side === true || wedding.gift_own_side === "true")
     _cxHideGiftSide(isGroomSide() ? "bride" : "groom");

@@ -3647,11 +3647,11 @@ function showPublishSuccessPopup() {
       </div>
     </div>`;
 
-  // Đủ hai link (mọi chỗ đưa link thiệp đều cho chọn nhà trai / nhà gái), trừ gói Miễn
-  // phí chỉ mở một bên (FREE_SIDE) — link bên kia chỉ chuyển về bên này.
+  // Đủ hai link (mọi chỗ đưa link thiệp đều cho chọn nhà trai / nhà gái), trừ gói chỉ
+  // mở một bên (OPEN_SIDE: Free / Cơ bản) — link bên kia chỉ chuyển về bên này.
   const linksHtml =
-    FREE_SIDE && !IS_THEME_LOCKED
-      ? linkRow(FREE_SIDE === "groom" ? "Thiệp nhà trai" : "Thiệp nhà gái", FREE_SIDE === "groom" ? groomUrl : brideUrl)
+    OPEN_SIDE
+      ? linkRow(OPEN_SIDE === "groom" ? "Thiệp nhà trai" : "Thiệp nhà gái", OPEN_SIDE === "groom" ? groomUrl : brideUrl)
       : linkRow("Thiệp nhà gái", brideUrl) + linkRow("Thiệp nhà trai", groomUrl);
 
   // Đã thanh toán (IS_THEME_LOCKED) → không mời thanh toán nữa, nút chính là Khách mời.
@@ -3674,7 +3674,7 @@ function showPublishSuccessPopup() {
   // weddingBL.viewsLevel. Dùng thử còn xa trần thì nhường chỗ cho câu nhắc hạn dọn thiệp.
   function _freeViewsHtml() {
     const level = weddingBL.viewsLevel(VIEW_COUNT, VIEW_LIMIT);
-    if (!level || (level === "ok" && !FREE_SIDE)) return "";
+    if (!level || (level === "ok" && !OPEN_SIDE)) return "";
     if (level === "out")
       return `<p class="ps-keep ps-warn">Thiệp đã <b>hết ${VIEW_LIMIT} lượt xem</b> miễn phí: khách mời mở link
          chỉ thấy màn tạm khoá. Thanh toán để mở lại.</p>`;

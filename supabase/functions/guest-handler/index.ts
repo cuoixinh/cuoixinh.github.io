@@ -1,7 +1,7 @@
 import type { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { createDbClient } from '../_shared/db-client.ts'
 import { withAxiom } from '../_shared/axiom.ts'
-import { addonBuyableSides, addonSides, countsViews, currentPlan, FREE_PLAN, freeSide, GUEST_ADDON, isFreePlan, isPlanExpired } from '../_shared/plans.ts'
+import { addonBuyableSides, addonSides, countsViews, currentPlan, FREE_PLAN, freeSide, GUEST_ADDON, isFreePlan, isOneSide, isPlanExpired, openSide } from '../_shared/plans.ts'
 import { extraGuests, type ExtraGuests } from '../_shared/guest-addons.ts'
 
 // ── CORS ─────────────────────────────────────────────────────────────────────
@@ -44,18 +44,18 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0
 }
 
-// Trần khách mỗi bên: đã thanh toán 100; gói Miễn phí FREE_PLAN.guests ở bên đã chọn,
-// 0 ở bên kia; chưa chọn gói (nháp, dùng thử) 5. Bản sao ở CONFIG.guestImport
+// Trần khách mỗi bên: đã thanh toán 100 (gói 1 bên: 0 ở bên không mở); gói Miễn phí
+// FREE_PLAN.guests ở bên đã chọn, 0 ở bên kia; chưa chọn gói (nháp, dùng thử) 5. Bản sao ở CONFIG.guestImport
 // (maxPerSide / maxPerSideUnpaid) — đổi phải đổi cả hai. Bên mua thêm được (addonSides)
 // cộng thêm số chỗ đã mua (extraGuests).
 const MAX_PER_SIDE = 100
 const MAX_PER_SIDE_UNPAID = 5
 // Số dòng tối đa của MỘT lần import (khác trần khách: mua thêm thì trần vượt số này).
 const MAX_IMPORT_ROWS = 100
-type CapRow = { payment_status?: string | null; free_side?: string | null }
+type CapRow = { payment_status?: string | null; free_side?: string | null; plan?: string | null; plan_side?: string | null }
 function baseCap(row: CapRow, side: string): number {
-  if (row.payment_status === 'completed') return MAX_PER_SIDE
-  const open = freeSide(row)
+  const open = openSide(row)
+  if (row.payment_status === 'completed') return !open || side === open ? MAX_PER_SIDE : 0
   if (!open) return MAX_PER_SIDE_UNPAID
   return side === open ? FREE_PLAN.guests : 0
 }
@@ -64,8 +64,12 @@ function sideCap(row: CapRow, side: string, extra: ExtraGuests): number {
   return addonSides(row).includes(side as 'groom' | 'bride') ? base + extra[side as 'groom' | 'bride'] : base
 }
 function capMessage(row: CapRow, side: string, cap: number): string {
-  if (row.payment_status === 'completed') return `Đã đạt giới hạn ${cap} khách mời bên này. Mua thêm khách để mời tiếp.`
-  const open = freeSide(row)
+  const open = openSide(row)
+  if (row.payment_status === 'completed') {
+    if (open && side !== open)
+      return `Gói Cơ bản chỉ mở thiệp ${open === 'groom' ? 'nhà trai' : 'nhà gái'}. Nâng gói để mời khách bên này.`
+    return `Đã đạt giới hạn ${cap} khách mời bên này. Mua thêm khách để mời tiếp.`
+  }
   if (open && side !== open)
     return `Gói Free chỉ mở thiệp ${open === 'groom' ? 'nhà trai' : 'nhà gái'}. Nâng gói để mời khách bên này.`
   if (open) return `Gói Free đang mời được tối đa ${cap} khách. Mua thêm khách hoặc nâng gói để mời tiếp.`
@@ -275,11 +279,15 @@ Deno.serve(withAxiom('guest-handler', async (req, log) => {
   type Access = {
     role: 'admin' | 'owner' | 'member'
     side: 'groom' | 'bride' | null // thành viên chỉ quản lý bên này; null = cả hai
-    wedding: { user_id: string | null; payment_status: string | null; free_side: string | null; is_active: boolean | null } | null
+    wedding: {
+      user_id: string | null; payment_status: string | null; free_side: string | null
+      plan: string | null; plan_side: string | null; is_active: boolean | null
+    } | null
   }
 
   // Ai được quản lý khách mời của thiệp: admin, chủ thiệp (weddings.user_id), hoặc thành
-  // viên (wedding_members, khớp email đã xác minh) — thành viên không áp cho gói Miễn phí.
+  // viên (wedding_members, khớp email đã xác minh) — thành viên không áp cho gói chỉ mở một
+  // bên (Free, Cơ bản).
   // Trả Response lỗi hoặc quyền của người gọi. Đọc hỏng là DỪNG, không đoán quyền.
   async function authorize(wedding_id: string): Promise<Response | Access> {
     const user = isAdmin ? null : await getAuthUser()
@@ -287,7 +295,7 @@ Deno.serve(withAxiom('guest-handler', async (req, log) => {
 
     const { data: wedding, error } = await supabase
       .from('weddings')
-      .select('user_id, payment_status, free_side, is_active')
+      .select('user_id, payment_status, free_side, plan, plan_side, is_active')
       .eq('id', wedding_id)
       .maybeSingle()
     if (error) {
@@ -303,7 +311,7 @@ Deno.serve(withAxiom('guest-handler', async (req, log) => {
     if (wedding.user_id === user!.id) return { role: 'owner', side: null, wedding }
 
     // Chủ thiệp đã xoá thiệp (is_active = false, chờ cron xoá hẳn) thì thành viên mất quyền ngay.
-    if (user!.email && !isFreePlan(wedding) && wedding.is_active !== false) {
+    if (user!.email && !isOneSide(wedding) && wedding.is_active !== false) {
       const { data: m, error: mErr } = await supabase
         .from('wedding_members')
         .select('id, side, user_id')
@@ -473,14 +481,14 @@ Deno.serve(withAxiom('guest-handler', async (req, log) => {
 
     const { data: ws, error: wErr } = await supabase
       .from('weddings')
-      .select('id, slug, groom_name, bride_name, theme, is_published, is_active, created_at, expires_at, payment_status, plan, plan_expires_at, cover_image_url, gallery_images, free_side, user_id')
+      .select('id, slug, groom_name, bride_name, theme, is_published, is_active, created_at, expires_at, payment_status, plan, plan_expires_at, cover_image_url, gallery_images, free_side, plan_side, user_id')
       .in('id', ms.map(m => m.wedding_id))
     if (wErr) return fail(wErr.message, 500)
 
     const sideOf = new Map(ms.map(m => [m.wedding_id, m.side]))
     const rows = (ws ?? [])
-      .filter(w => w.is_active !== false && w.user_id !== user.id && !isFreePlan(w))
-      .map(({ payment_status, plan, plan_expires_at, free_side: _fs, user_id: _u, is_active: _a, ...w }) => {
+      .filter(w => w.is_active !== false && w.user_id !== user.id && !isOneSide(w))
+      .map(({ payment_status, plan, plan_expires_at, free_side: _fs, plan_side: _ps, user_id: _u, is_active: _a, ...w }) => {
         const cur = currentPlan({ payment_status, plan })
         return { ...w, plan: cur, plan_expires_at: cur ? plan_expires_at : null, free_side: null, shared: true, member_side: sideOf.get(w.id) ?? null }
       })
@@ -512,13 +520,13 @@ Deno.serve(withAxiom('guest-handler', async (req, log) => {
     if (action === 'wedding') {
       const { data, error } = await supabase
         .from('weddings')
-        .select('slug, share_message_template, payment_status, free_side, plan_expires_at, expires_at, is_active')
+        .select('slug, share_message_template, payment_status, free_side, plan, plan_side, plan_expires_at, expires_at, is_active')
         .eq('id', wedding_id)
         .single()
       if (error) return fail('Thiệp không tồn tại', 404)
       // Trả trần đã suy ra, không trả payment_status / hạn (dữ liệu thanh toán).
-      const { payment_status, free_side, plan_expires_at, expires_at, is_active, ...rest } = data
-      const row = { payment_status, free_side, plan_expires_at, expires_at, is_active }
+      const { payment_status, free_side, plan, plan_side, plan_expires_at, expires_at, is_active, ...rest } = data
+      const row = { payment_status, free_side, plan, plan_side, plan_expires_at, expires_at, is_active }
       const extra = await extraGuests(supabase, wedding_id, log)
       if (!extra) return fail('Không đọc được số khách đã mua thêm, vui lòng thử lại', 500)
       const caps = { groom: sideCap(row, 'groom', extra), bride: sideCap(row, 'bride', extra) }
@@ -536,6 +544,8 @@ Deno.serve(withAxiom('guest-handler', async (req, log) => {
           max_packs: GUEST_ADDON.maxPacks,
         },
         free_side: freeSide(row),
+        // Bên duy nhất được mở (Free hoặc gói Cơ bản), null = cả hai.
+        open_side: openSide(row),
         is_free: isFreePlan(row),
         // Trang Khách mời: owner thấy nút Thành viên; member chỉ thấy bên member_side.
         role: access.role,
@@ -864,8 +874,9 @@ Deno.serve(withAxiom('guest-handler', async (req, log) => {
       return ok({ removed: true })
     }
 
-    if (access.wedding && isFreePlan(access.wedding)) {
-      return fail('Gói Free không chia sẻ được quyền quản lý. Nâng gói để mời người cùng quản lý khách mời.', 403)
+    if (access.wedding && isOneSide(access.wedding)) {
+      const name = isFreePlan(access.wedding) ? 'Free' : 'Cơ bản'
+      return fail(`Gói ${name} không chia sẻ được quyền quản lý. Nâng gói Premium để mời người cùng quản lý khách mời.`, 403)
     }
     const email = String(body.email ?? '').trim().toLowerCase()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return fail('Email không hợp lệ')
@@ -902,7 +913,7 @@ Deno.serve(withAxiom('guest-handler', async (req, log) => {
     // dừng: đoán sai trần là mở rộng giới hạn cho thiệp chưa thanh toán.
     const { data: wedding, error: wErr } = await supabase
       .from('weddings')
-      .select('id, payment_status, free_side')
+      .select('id, payment_status, free_side, plan, plan_side')
       .eq('id', wedding_id)
       .maybeSingle()
 

@@ -6,7 +6,7 @@
 // POST kind=guest_addon: thu tiền tay gói thêm khách (bảng guest_addons, confirmed_by = nhân viên).
 
 import type { Logger } from '../_shared/axiom.ts'
-import { addonBuyableSides, currentPlan, GUEST_ADDON, isPlanId, planExpiry, quotePlans } from '../_shared/plans.ts'
+import { addonBuyableSides, currentPlan, GUEST_ADDON, isPlanId, openSide, planExpiry, PLANS, quotePlans } from '../_shared/plans.ts'
 import { extraGuests } from '../_shared/guest-addons.ts'
 import { isAccountEmail, isAdminMade } from './accounts.ts'
 
@@ -18,7 +18,7 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,99}$/
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const WEDDING_COLS =
   'id, slug, user_id, theme, groom_name, bride_name, is_published, payment_status, payment_amount, ' +
-  'plan, plan_expires_at, pending_plan, pending_amount, free_side, expires_at, transaction_id, payment_time, ' +
+  'plan, plan_side, plan_expires_at, pending_plan, pending_amount, free_side, expires_at, transaction_id, payment_time, ' +
   'showcase_consent, is_active'
 
 // Nhân viên dán cả link (cuoixinh.com/<slug>?g=…) hoặc chỉ slug.
@@ -83,7 +83,7 @@ async function confirmAddon(db: Db, body: Record<string, unknown>, log: Logger, 
   }
   if (!w) return json({ error: 'Không tìm thấy thiệp' }, 404)
   if (!addonBuyableSides(w).includes(side)) {
-    return json({ error: 'Bên này chưa mua thêm khách được (thiệp chưa có gói, hết hạn, hoặc gói Free khoá bên này)' }, 409)
+    return json({ error: 'Bên này chưa mua thêm khách được (thiệp chưa có gói, hết hạn, hoặc gói chỉ mở bên kia)' }, 409)
   }
 
   const orderId = `STAFF-ADDON-${reqId}`
@@ -186,6 +186,8 @@ export async function handleSupportPay(
       payment_status: w.payment_status ?? null,
       current_plan: from,
       plan_expires_at: from ? w.plan_expires_at : null,
+      // Bên đang mở (gói Free / gói 1 bên), null = cả hai — form chọn sẵn bên này cho gói 1 bên.
+      open_side: openSide(w),
       // Đơn PayOS đang treo: khách trả đơn đó SAU khi nhân viên xác nhận thì tiền vào mà
       // webhook không khớp payment_order_id nữa — nhân viên phải biết để hỏi lại khách.
       pending_payos: !!w.pending_plan,
@@ -196,8 +198,8 @@ export async function handleSupportPay(
     })
   }
 
-  // POST { id, plan, amount, note, showcase_consent } — chốt "đã nhận tiền". showcase_consent
-  // chỉ ghi khi mua lần đầu, cùng luật màn thanh toán (nâng gói giữ lựa chọn cũ).
+  // POST { id, plan, side, amount, note, showcase_consent } — chốt "đã nhận tiền". `side` chỉ
+  // cho gói 1 bên. showcase_consent chỉ ghi khi mua lần đầu, cùng luật màn thanh toán.
   if (req.method === 'POST') {
     const body = await req.json().catch(() => ({}))
     if (body.kind === 'guest_addon') return await confirmAddon(db, body, log, staffEmail, json)
@@ -206,7 +208,10 @@ export async function handleSupportPay(
     const amount = Number(body.amount)
     const note = String(body.note ?? '').trim().slice(0, 300)
     if (!id) return json({ error: 'Thiếu thiệp' }, 400)
-    if (!isPlanId(plan)) return json({ error: 'Chọn gói Premium hoặc Forever' }, 400)
+    if (!isPlanId(plan)) return json({ error: 'Chọn gói thiệp' }, 400)
+    const oneSide = PLANS[plan].sides === 1
+    const side = oneSide ? body.side : null
+    if (oneSide && side !== 'groom' && side !== 'bride') return json({ error: 'Gói Cơ bản: chọn nhà trai hoặc nhà gái' }, 400)
     // Số tiền THỰC NHẬN (có thể đã giảm tay) — chỉ để ghi sổ, không quyết định gói.
     if (!Number.isInteger(amount) || amount < 0 || amount > 100_000_000) {
       return json({ error: 'Số tiền đã nhận không hợp lệ' }, 400)
@@ -247,7 +252,9 @@ export async function handleSupportPay(
       payment_amount: from ? (w.payment_amount ?? 0) + amount : amount,
       plan,
       plan_expires_at: planExpiry(from, w.plan_expires_at, plan),
+      plan_side: side,
       pending_plan: null,
+      pending_side: null,
       pending_amount: null,
       pending_theme: null,
       expires_at: null,
@@ -277,6 +284,7 @@ export async function handleSupportPay(
         amount,
         quoted: quote.amount,
         plan,
+        side,
         upgrade_from: from,
         theme: w.theme,
         note,

@@ -1,7 +1,8 @@
 {
   "recommended": "6m",
   "plans": [
-    { "id": "6m", "label": "Premium", "months": 6, "price": 129000, "original_price": 129000 },
-    { "id": "lifetime", "label": "Forever", "months": null, "price": 168000, "original_price": 168000 }
+    { "id": "basic", "label": "Cơ bản", "months": 6, "sides": 1, "price": 129000, "original_price": 159000 },
+    { "id": "6m", "label": "Premium", "months": 6, "sides": 2, "price": 159000, "original_price": 199000 },
+    { "id": "lifetime", "label": "Forever", "months": null, "sides": 2, "price": 189000, "original_price": 249000 }
   ]
 }

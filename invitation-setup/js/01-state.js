@@ -49,8 +49,8 @@ let IS_PUBLISHED = false;
 let IS_TRIAL_LOCKED = false;
 // Đã thanh toán gói có thời hạn nhưng hết hạn gói: link công khai bị khoá (PLAN_EXPIRED).
 let IS_PLAN_LOCKED = false;
-// Gói Miễn phí: bên được mở ("groom" | "bride"), null = cả hai. Server tính (free_side).
-let FREE_SIDE = null;
+// Gói chỉ mở một bên (Free / Cơ bản): bên được mở ("groom" | "bride"), null = cả hai. Server tính (open_side).
+let OPEN_SIDE = null;
 // Lượt xem của thiệp chưa thanh toán / trần FREE_PLAN.views (server gửi kèm); null = không đếm.
 // Mức cảnh báo hỏi weddingBL.viewsLevel — cùng luật với my-invitations.
 let VIEW_COUNT = null;

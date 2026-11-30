@@ -1,14 +1,18 @@
-// Gói thời hạn của thiệp — nguồn sự thật DUY NHẤT về số tháng, hệ số giá và luật
-// nâng gói. Giá gốc là template_pricing.price, giá từng gói = giá gốc × hệ số; payment-handler
-// báo giá + tạo đơn, payos-webhook áp hạn, wedding-admin khoá thiệp đều hỏi qua đây.
-// Client không giữ bản sao: màn thanh toán xin báo giá qua payment-handler/quote.
+// Gói thời hạn của thiệp — nguồn sự thật DUY NHẤT về số tháng, số bên, phần cộng giá và
+// luật nâng gói. Giá mẫu là template_pricing.price (= giá gói rẻ nhất), giá từng gói = giá
+// mẫu + `add`; payment-handler báo giá + tạo đơn, payos-webhook áp hạn, wedding-admin khoá
+// thiệp đều hỏi qua đây. Client không giữ bản sao: màn thanh toán xin báo giá qua /quote.
 
-export type PlanId = '6m' | 'lifetime'
+export type PlanId = 'basic' | '6m' | 'lifetime'
 
-// Gói trả phí, khai theo thứ tự rẻ → đắt.
-export const PLANS: Record<PlanId, { months: number | null; factor: number; rank: number; label: string }> = {
-  '6m': { months: 6, factor: 1, rank: 0, label: 'Premium' },
-  lifetime: { months: null, factor: 1.3, rank: 1, label: 'Forever' },
+// Gói trả phí, khai theo thứ tự rẻ → đắt. `add`/`addOriginal` cộng vào price/original_price
+// của mẫu; `sides` = số bên mở (1 = chỉ bên khách chọn lúc mua, lưu ở weddings.plan_side).
+export const PLANS: Record<PlanId, {
+  months: number | null; add: number; addOriginal: number; sides: 1 | 2; rank: number; label: string
+}> = {
+  basic: { months: 6, add: 0, addOriginal: 0, sides: 1, rank: 0, label: 'Cơ bản' },
+  '6m': { months: 6, add: 30000, addOriginal: 40000, sides: 2, rank: 1, label: 'Premium' },
+  lifetime: { months: null, add: 60000, addOriginal: 90000, sides: 2, rank: 2, label: 'Forever' },
 }
 
 export const PLAN_IDS = Object.keys(PLANS) as PlanId[]
@@ -20,7 +24,7 @@ export const PLAN_IDS = Object.keys(PLANS) as PlanId[]
 // lưu sau ghi đè mất dữ liệu thật.
 export const FREE_PLAN = {
   days: 90, // hạn tính từ lúc chọn gói Free; bản sao ở CONFIG.freePlanDays
-  views: 200, // trần lượt xem của MỌI thiệp chưa thanh toán (xem countsViews); bản sao ở CONFIG.freePlanViews
+  views: 120, // trần lượt xem của MỌI thiệp chưa thanh toán (xem countsViews); bản sao ở CONFIG.freePlanViews
   guests: 20, // chỉ ở bên đã chọn (free_side)
 }
 
@@ -42,18 +46,32 @@ export function freeSide(row: FreeRow): 'groom' | 'bride' | null {
   return isFreePlan(row) ? (row.free_side as 'groom' | 'bride') : null
 }
 
+type SideRow = FreeRow & { plan?: string | null; plan_side?: string | null }
+
+/**
+ * Bên DUY NHẤT được mở: gói Free (free_side) hoặc gói trả phí 1 bên (plan_side); null = cả
+ * hai. Mọi luật "chỉ một bên" (cắt dữ liệu ?slug=, trần khách, mua thêm) đi qua đây.
+ */
+export function openSide(row: SideRow): 'groom' | 'bride' | null {
+  if (row.payment_status !== 'completed') return freeSide(row)
+  return isPlanId(row.plan) && PLANS[row.plan].sides === 1 && isSide(row.plan_side) ? row.plan_side : null
+}
+
+/** Gói chỉ mở một bên (Free hoặc Cơ bản): không có chia sẻ quyền quản lý. */
+export const isOneSide = (row: SideRow) => openSide(row) != null
+
 // Gói thêm khách mời (bảng guest_addons): mỗi gói +`guests` chỗ cho MỘT bên, giá cố định,
 // không áp mã giảm giá. Bán ở trang Khách mời, ở màn thanh toán (kèm đơn gói) và Thanh toán hộ.
 export const GUEST_ADDON = { guests: 50, price: 20000, maxPacks: 10 }
 
-/** Bên được cộng chỗ đã mua: đã thanh toán → cả hai; gói Free → bên đã mở; dùng thử → không. */
-export function addonSides(row: FreeRow): ('groom' | 'bride')[] {
-  if (row.payment_status === 'completed') return ['groom', 'bride']
-  const open = freeSide(row)
-  return open ? [open] : []
+/** Bên được cộng chỗ đã mua: gói 1 bên / Free → bên đã mở; đã thanh toán 2 bên → cả hai; dùng thử → không. */
+export function addonSides(row: SideRow): ('groom' | 'bride')[] {
+  const open = openSide(row)
+  if (open) return [open]
+  return row.payment_status === 'completed' ? ['groom', 'bride'] : []
 }
 
-type AddonRow = FreeRow & { plan_expires_at?: string | null; expires_at?: string | null; is_active?: boolean | null }
+type AddonRow = SideRow & { plan_expires_at?: string | null; expires_at?: string | null; is_active?: boolean | null }
 
 /**
  * Bên MUA thêm được lúc này: như addonSides nhưng thiệp đã xoá / hết hạn gói / hết hạn Free
@@ -96,9 +114,13 @@ export function isPlanId(v: unknown): v is PlanId {
   return typeof v === 'string' && v in PLANS
 }
 
-// Làm tròn tới nghìn đồng: giá lẻ nhân hệ số ra số lẻ trăm đồng.
 export function planPrice(base: number, plan: PlanId): number {
-  return Math.round((base * PLANS[plan].factor) / 1000) * 1000
+  return base + PLANS[plan].add
+}
+
+/** Giá gạch ngang của gói (từ template_pricing.original_price) — phần cộng riêng `addOriginal`. */
+export function planOriginalPrice(original: number, plan: PlanId): number {
+  return original + PLANS[plan].addOriginal
 }
 
 // Giá "từ" của một mẫu = giá gói rẻ nhất — số hiện ở danh mục mẫu (thẻ, XuXi). Hiện
@@ -147,6 +169,7 @@ export type PlanQuote = {
   id: PlanId
   label: string
   months: number | null
+  sides: 1 | 2
   price: number
   original_price: number | null
   /** Số phải trả cho lượt này: giá gói khi mua mới, phần chênh khi nâng gói. */
@@ -172,9 +195,9 @@ export function quotePlans(
   return PLAN_IDS.map((id) => {
     const p = PLANS[id]
     const price = planPrice(base, id)
-    const original_price = original && original > base ? planPrice(original, id) : null
+    const original_price = original && original > base ? planOriginalPrice(original, id) : null
     const q: PlanQuote = {
-      id, label: p.label, months: p.months, price, original_price, amount: price,
+      id, label: p.label, months: p.months, sides: p.sides, price, original_price, amount: price,
       expires_at: planExpiry(null, null, id, now), available: true,
     }
     if (!from) return q

@@ -640,14 +640,15 @@ Pill cố định; khác nhau ở `variant` (`fill` · `outline` · `soft` · `g
   (số nút) và `--i` (nút đang chọn), nút đang chọn thêm `.is-on` — JS chỉ đặt bấy nhiêu.
   Dùng cho vùng miền ở popup AI và các tab Nhà trai/Nhà gái.
 - **Giá thiệp chỉ có MỘT nguồn: bảng `template_pricing`** (`templatesDAL` trả kèm theo
-  `theme`) — `price` là giá gốc (chưa nhân hệ số, không đem ra hiện); Premium 6 tháng/Forever = giá đó × hệ số khai DUY
-  NHẤT ở `supabase/functions/_shared/plans.ts`. Màn thanh toán xin báo giá ba gói qua
-  `payment-handler/quote` (`_resolvePricing` ở `core/payment.js`) — client không giữ hệ số
+  `theme`) — `price`/`original_price` là giá của gói rẻ nhất (Cơ bản); gói khác = giá đó + phần cộng
+  (`add`/`addOriginal`) khai DUY NHẤT ở `PLANS` của `supabase/functions/_shared/plans.ts` (kèm số
+  bên mở `sides` — gói 1 bên lưu bên ở `weddings.plan_side`). Màn thanh toán xin báo giá các gói qua
+  `payment-handler/quote` (`_resolvePricing` ở `core/payment.js`) — client không giữ phần cộng
   nào; tham số `price`/`original` trên URL `/checkout/` không còn dùng làm giá. **Đừng viết giá dự phòng ở client**:
   mẫu thiếu hàng giá thì hiện "Liên hệ" và khoá nút, chứ hiện một con số là khách nhìn
   một giá còn quét QR trả một giá khác.
   Ngoại lệ DUY NHẤT: mục Bảng giá trang chủ (`#pricing`) hiện giá đồng giá từ
-  `assets/data/pricing.json` — đổi giá/hệ số ở DB thì sửa luôn file đó.
+  `assets/data/pricing.json` — đổi giá ở DB / phần cộng ở `PLANS` thì sửa luôn file đó.
 - **Thẻ mẫu thiệp:** markup ở `core/components/item-template.js`
   (`CXItemTemplate.cardHTML/bind`), style `.tt-*` ở `styles/tailwind-src.css` — dùng CHUNG
   cho dải "Mẫu thiệp" ở trang chủ và lưới `/theme-template`, sửa hình thức thẻ là sửa một
@@ -848,11 +849,11 @@ Pill cố định; khác nhau ở `variant` (`fill` · `outline` · `soft` · `g
   Xem `docs/cleanup-retention.md`.
 - **Thành viên thiệp** (tên hiện cho khách: "Chia sẻ quyền quản lý"): chủ thiệp mời 1 người (bảng `wedding_members`, theo email) cùng
   quản lý KHÁCH MỜI, giới hạn theo bên — không sửa thiệp, không thanh toán, không có ở gói
-  Miễn phí. Quyền chỉ kiểm ở `authorize` của `guest-handler`; thêm thao tác khách mời mới
+  chỉ mở một bên (Free, Cơ bản — `isOneSide`). Quyền chỉ kiểm ở `authorize` của `guest-handler`; thêm thao tác khách mời mới
   phải đi qua đó (và `denySide`). Mời/gỡ ở thẻ thiệp của `/guest-list/`
   (`core/helpers/member-sheet.js`); thiệp được mời cũng hiện ở đó (`action=shared`).
 - **Dọn dẹp tự động (XOÁ HẲN dữ liệu):** thiệp chưa thanh toán, thiệp hết hạn gói
-  Premium và nháp bỏ quên bị cron xoá vĩnh viễn; thiệp hết hạn dùng thử/hết hạn gói bị khoá
+  có thời hạn (Cơ bản, Premium) và nháp bỏ quên bị cron xoá vĩnh viễn; thiệp hết hạn dùng thử/hết hạn gói bị khoá
   với khách mời. Số ngày ở `CONFIG.retention` **và**
   biến `RETENTION_DAYS` của Edge Function — hai nơi, đổi phải đổi cả hai. Đụng tới `expires_at`,
   hạn giữ dữ liệu hay màn khoá thì đọc `docs/cleanup-retention.md` trước.

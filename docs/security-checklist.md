@@ -352,7 +352,8 @@ Luồng: nhân viên vào trang công khai `/admin-support/` bằng Google → `
       chặn lệnh chuyển hướng hay gọi thẳng API là đọc được tiệc/vu quy/lịch trình bên kia. **Đã
       vá:** `applyFreeLimits` (`_shared/plans.ts`) gỡ hẳn ngân hàng, `<bên>_party_*`, `vu_quy_*`
       (khi khoá nhà gái) và mốc lịch trình của bên bị khoá. Tên, gia đình, địa chỉ nhà giữ vì
-      link nào cũng hiện. Thêm cột chỉ một bên thấy thì khai vào đó.
+      link nào cũng hiện. Thêm cột chỉ một bên thấy thì khai vào đó. Gói trả phí 1 bên (Cơ bản,
+      `plan_side`) đi cùng đường: `wedding-admin` cắt theo `openSide()`, không theo `isFreePlan`.
 - [x] **A33. Khách tự tạo tài khoản Cưới Xinh hàng loạt.** Khách không có đường tạo:
       nút chỉ ĐĂNG NHẬP. Endpoint công khai `/auth/v1/signup` vẫn mở (OTP cần
       `shouldCreateUser`), nên ai cũng gọi được với email đuôi `@account.cuoixinh.com` — nhưng
