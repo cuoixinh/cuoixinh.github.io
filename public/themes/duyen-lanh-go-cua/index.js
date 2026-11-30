@@ -245,16 +245,28 @@
     mo.observe(screen, { attributes: true, attributeFilter: ["class"] });
   }
 
-  // Mọi khung ảnh bay vào khi cuộn tới (CSS .dl-uv ở theme.css): khung lệch trái bay từ trái, lệch phải
-  // bay từ phải, khung giữa/tràn khổ bay từ dưới lên. Ảnh mở đầu chờ cửa bìa mở được nửa chừng
-  // (_heroAt). Khung đã nằm trên màn (cuộn tới bằng liên kết) thì hiện luôn.
+  // Mọi khung ảnh và khối chữ bay vào khi cuộn tới (CSS .dl-uv ở theme.css): khối lệch trái bay từ trái,
+  // lệch phải bay từ phải, khối tràn khổ luân phiên trái/phải theo thứ tự, khối hẹp đứng giữa bay từ dưới
+  // lên. Ảnh mở đầu chờ cửa bìa mở được nửa chừng (_heroAt). Khối đã nằm trên màn thì hiện luôn.
+  // Khối chữ không được lồng nhau (cha con cùng bay là cộng dồn quãng đường) nên chọn theo từng mục.
   const DL_UV = ".dl-pic, .dl-trio-pic, .dl-wall-photo, .dl-gal, .dl-foot-photo";
+  const DL_UV_TEXT = [
+    "#section-family .dl-house, .dl-announce, .dl-person",
+    "#section-ceremony > .dl-invite-script, #section-ceremony > .dl-guest, #section-ceremony > .dl-at",
+    "#section-ceremony > .dl-event, .dl-when3-side, .dl-when3-mid, #section-ceremony > .dl-lunar-p",
+    "#section-ceremony > .dl-place, .dl-party, .dl-h2, #section-map .dl-addr, #section-map .dl-map, .dl-foot-band",
+  ].join(", ");
   let _uvIO = null;
+  let _uvN = 0;
   let _heroAt = 0;
   function _unveilPhotos() {
-    const els = [...document.querySelectorAll(DL_UV)].filter((el) => !el.classList.contains("dl-uv"));
+    const els = [...document.querySelectorAll(`${DL_UV}, ${DL_UV_TEXT}`)].filter((el) => !el.classList.contains("dl-uv"));
     const open = (el) => el.classList.add("dl-uv-in");
-    els.forEach((el) => el.classList.add("dl-uv"));
+    els.forEach((el) => {
+      el.classList.add("dl-uv");
+      if (el.matches(DL_UV_TEXT)) el.classList.add("dl-uv--t");
+      el.dataset.dlAlt = _uvN++ % 2;
+    });
     if (typeof IntersectionObserver !== "function") return els.forEach(open);
     _uvIO ||= new IntersectionObserver(
       (entries) => {
@@ -269,7 +281,8 @@
           const vw = document.documentElement.clientWidth || 1;
           const mid = (r.left + r.width / 2) / vw;
           el.style.transition = "none";
-          el.dataset.dlFrom = r.width / vw > 0.7 ? "b" : mid < 0.42 ? "l" : mid > 0.58 ? "r" : "b";
+          const wide = el.dataset.dlAlt === "1" ? "r" : "l";
+          el.dataset.dlFrom = r.width / vw > 0.7 ? wide : mid < 0.42 ? "l" : mid > 0.58 ? "r" : "b";
           void getComputedStyle(el).translate;
           el.style.transition = "";
           const wait = el.closest(".dl-hero") ? _heroAt - Date.now() : 0;

@@ -1554,7 +1554,7 @@ body {
   align-items: center;
   gap: 4px;
   font-family: "ClairePalmerScript", cursive;
-  font-size: 56px;
+  font-size: 40px;
   line-height: 1.3;
 }
 
@@ -1562,9 +1562,9 @@ body {
 .dl-foot-thanks::before,
 .dl-foot-thanks::after {
   content: "";
-  width: 56px;
+  width: 40px;
   height: 12px;
-  margin-top: 12px;
+  margin-top: 8px;
   border-bottom: 1.5px solid currentColor;
   border-radius: 0 0 50% 50% / 0 0 100% 100%;
 }
@@ -1581,9 +1581,11 @@ body {
 
 .dl-quote.cx-on-image {
   max-width: 320px;
-  font-family: "Great Vibes", cursive;
-  font-size: 28px;
-  line-height: 1.4;
+  font-family: "Playfair Display", serif;
+  font-size: 16px;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.6;
   text-align: center;
   text-wrap: balance;
 }
@@ -1612,27 +1614,36 @@ body {
   scale: none;
 }
 
-/* ── Ảnh bay vào ──
-   index.js gắn .dl-uv lên mọi khung ảnh kèm hướng bay (data-dl-from: l trái · r phải · b dưới, theo vị trí
-   khung trên màn), cuộn tới thì thêm .dl-uv-in. Dùng translate/scale riêng — không đụng transform của
-   khung; #main-card cắt tràn ngang nên ảnh bay từ ngoài mép không đẩy trang ra thanh cuộn ngang. */
+/* ── Ảnh + chữ bay vào ──
+   index.js gắn .dl-uv lên mọi khung ảnh và khối chữ (.dl-uv--t) kèm hướng bay (data-dl-from: l trái ·
+   r phải · b dưới), cuộn tới thì thêm .dl-uv-in. Bay ngang thì xuất phát từ hẳn ngoài mép màn. Dùng
+   translate/scale riêng — không đụng transform của khối; #main-card cắt tràn ngang nên khối bay từ ngoài
+   mép không đẩy trang ra thanh cuộn ngang. */
 
 .dl-uv {
   opacity: 0;
   translate: 0 56px;
   scale: 0.92;
   transition:
-    opacity 0.9s ease-out,
-    translate 1.3s cubic-bezier(0.22, 1, 0.36, 1),
-    scale 1.3s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 1.4s ease-out,
+    translate 2.2s cubic-bezier(0.25, 0.8, 0.3, 1),
+    scale 2.2s cubic-bezier(0.25, 0.8, 0.3, 1);
 }
 
 .dl-uv[data-dl-from="l"] {
-  translate: -72px 16px;
+  translate: -100vw 0;
 }
 
 .dl-uv[data-dl-from="r"] {
-  translate: 72px 16px;
+  translate: 100vw 0;
+}
+
+/* Chữ không thu phóng (nhòe nét), chỉ bay + hiện dần; nhanh hơn ảnh một nhịp. */
+.dl-uv--t {
+  scale: none;
+  transition:
+    opacity 1.2s ease-out,
+    translate 1.8s cubic-bezier(0.25, 0.8, 0.3, 1);
 }
 
 .dl-uv.dl-uv-in {
@@ -1651,10 +1662,11 @@ body {
 }
 
 /* ── Hiện dần khi cuộn ──
-   theme-boot gán .reveal kèm from-*; ở đây chỉ trượt nhẹ lên. Rule .visible phải đứng SAU. */
+   theme-boot gán .reveal kèm from-*; ở đây cả mục chỉ hiện dần tại chỗ — chuyển động là việc của từng
+   khối ảnh/chữ bên trong (.dl-uv), mục cũng trượt thì cộng dồn. Rule .visible phải đứng SAU. */
 
 .dl-body > section.reveal {
-  transform: translateY(24px);
+  transform: none;
 }
 
 .dl-body > section.reveal.visible {

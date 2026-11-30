@@ -139,11 +139,9 @@ const CONFIG = {
       quality: 0.85,
     },
 
-    // Ảnh mẫu của theme (admin → tab "Dữ liệu mẫu"). Ghi thẳng vào repo, admin
-    // tự kiểm soát nên cho nặng hơn khách để giữ chất lượng. Chỉ ghi đè phần
-    // khác `customer`; khung ảnh vẫn 1920px.
+    // Ảnh mẫu của theme (admin → tab "Dữ liệu mẫu"): nén ĐÚNG ngưỡng `customer`
+    // (bản xem thử mẫu phải nhẹ như thiệp thật), chỉ khai riêng định dạng nhận vào.
     sampleData: {
-      maxSizeMB: 1.5,
       // Khớp SI_IMAGE_EXT_RE trong admin/js/03-sample-images.js (có thêm BMP).
       allowedTypes: [
         "image/jpeg",
