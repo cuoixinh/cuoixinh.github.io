@@ -1,10 +1,11 @@
 // Preview data for wedding template
 
-// TUẦN CƯỚI CỦA MỌI DỮ LIỆU MẪU — đổi ngày cả loạt chỉ cần sửa dòng này (rồi đổi CX_VERSION và chụp
-// lại ảnh mẫu assets/images/templates/, vì ảnh chụp từ chính bản xem thử). Ngày lễ mỗi mẫu rơi
-// đúng THỨ của nó (lấy từ ngày trong data.json) trong 7 ngày tính từ đây, tiệc giữ khoảng cách với
-// lễ; ngày âm tính lại theo kiểu viết của mẫu, ngày dd/mm/yyyy viết trong lời (hạn phản hồi…) dời
-// theo. CHỈ dữ liệu mẫu: thiệp thật (?slug=) và bản nháp đang soạn (source=live) không qua đây.
+// TUẦN CƯỚI CỦA MỌI DỮ LIỆU MẪU. Ngày lễ mỗi mẫu rơi đúng THỨ của nó (lấy từ ngày trong data.json)
+// trong 7 ngày tính từ đây, tiệc giữ khoảng cách với lễ; ngày âm tính lại theo kiểu viết của mẫu,
+// ngày dd/mm/yyyy viết trong lời (hạn phản hồi…) dời theo. CHỈ dữ liệu mẫu: thiệp thật (?slug=) và
+// bản nháp đang soạn (source=live) không qua đây. Đổi bằng nút "Đổi ngày & scan" ở tab Templates của
+// admin (scan server scripts/server.js ghi ĐÚNG dòng dưới — giữ nguyên dạng dòng — rồi chụp lại ảnh
+// mẫu, vì ảnh chụp từ chính bản xem thử); deploy thì đổi CX_VERSION.
 const CX_DEMO_WEEK = "2027-02-15";
 
 // Ngày mặc định khi mẫu chưa có data.json — chỉ để biết thứ (lễ Chủ nhật, tiệc thứ Bảy).
