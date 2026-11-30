@@ -9,10 +9,9 @@ khi khách chưa nhập gì. Mỗi theme một thư mục trùng tên với thư
   Xem `admin/js/03-sample-images.js` (ảnh) và `admin/js/04-sample-data.js` (chữ).
 - **Đọc**: `public/themes/preview-data.js` fetch `<theme>/data.json` rồi đắp lên
   bộ data preview mặc định — field nào không có thì giữ nguyên giá trị mặc định.
-- **Ngày cưới mẫu đặt CỐ ĐỊNH trong tuần 15–21/02/2027** (sau Tết Đinh Mùi, giữ thứ trong tuần
-  của từng mẫu) để bản xem thử không hiện đám cưới đã qua. Ảnh chụp mẫu
-  (`assets/images/templates/`) chụp từ bản xem thử — đổi ngày ở đây thì chụp lại ảnh.
-  Dời cả loạt sang tuần khác: `npm run demo-dates -- <yyyy-mm-dd> [--dry]`.
+- **Ngày cưới trong file chỉ để biết THỨ** (lễ thứ Bảy hay Chủ nhật, tiệc trước mấy ngày): ngày
+  hiện ra do hằng `CX_DEMO_WEEK` ở `public/themes/preview-data.js` quyết định cho mọi mẫu, ngày âm
+  và ngày viết trong lời tính lại lúc chạy. Đổi tuần đó thì chụp lại ảnh mẫu (`assets/images/templates/`).
 
 Mỗi thư mục theme gồm `data.json` + các file ảnh đi kèm:
 

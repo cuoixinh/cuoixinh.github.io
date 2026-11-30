@@ -332,7 +332,7 @@ await tc("UNIT-15", "cxPaletteAtStrength: mức 50 trả NGUYÊN object, mọi m
 });
 
 // ================= UNIT-16: âm lịch =================
-const LN = "invitation-setup/js/09-lunar.js";
+const LN = "core/helpers/lunar-helper.js";
 const lunarSrc = src(LN);
 const lunar = load([lunarSrc.slice(lunarSrc.indexOf("function jdFromDate"))]);
 const L = (d, m, y) => {
