@@ -3332,6 +3332,18 @@ function _updateSlugPreview() {
     const p = document.getElementById(`slug-preview-${side}`);
     if (p) p.textContent = _slugLink(val, side);
   });
+  _syncSlugSides();
+}
+
+// Gói chỉ mở một bên (OPEN_SIDE: Free / Cơ bản) chỉ hiện link của bên đó — link bên kia chỉ
+// chuyển về bên này. Gọi lại khi OPEN_SIDE đổi (13-data.js nạp xong thiệp).
+function _syncSlugSides() {
+  ["groom", "bride"].forEach((side) => {
+    const box = document.getElementById(`slug-preview-${side}`)?.closest(".cx-cfg-link");
+    if (!box) return;
+    box.style.display = OPEN_SIDE && side !== OPEN_SIDE ? "none" : "";
+    box.style.gridColumn = OPEN_SIDE ? "1 / -1" : ""; // còn một link thì chiếm trọn hàng
+  });
 }
 
 function copyInviteLink(side) {
