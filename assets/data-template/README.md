@@ -9,9 +9,9 @@ khi khách chưa nhập gì. Mỗi theme một thư mục trùng tên với thư
   Xem `admin/js/03-sample-images.js` (ảnh) và `admin/js/04-sample-data.js` (chữ).
 - **Đọc**: `public/themes/preview-data.js` fetch `<theme>/data.json` rồi đắp lên
   bộ data preview mặc định — field nào không có thì giữ nguyên giá trị mặc định.
-- **Ngày cưới trong file chỉ là mốc**: lúc hiện, `cxShiftDemoDates` dời cả bộ ngày (lễ + hai
-  tiệc, giữ thứ trong tuần) ra ~90 ngày sau hôm nay, tính lại ngày âm và ngày dd/mm/yyyy viết
-  trong lời — nên mẫu không bao giờ hiện một đám cưới đã qua. Thiệp thật không qua đường này.
+- **Ngày cưới trong file chỉ để biết THỨ** (lễ thứ Bảy hay Chủ nhật, tiệc trước mấy ngày): ngày
+  hiện ra do hằng `CX_DEMO_WEEK` ở `public/themes/preview-data.js` quyết định cho mọi mẫu, ngày âm
+  và ngày viết trong lời tính lại lúc chạy. Đổi tuần đó thì chụp lại ảnh mẫu (`assets/images/templates/`).
 
 Mỗi thư mục theme gồm `data.json` + các file ảnh đi kèm:
 

@@ -1,28 +1,18 @@
 // Preview data for wedding template
-const today = new Date();
-const ceremonyDate = new Date(today);
-ceremonyDate.setDate(today.getDate() + 30);
 
-const groomPartyDate = new Date(today);
-groomPartyDate.setDate(today.getDate() + 29);
+// TUẦN CƯỚI CỦA MỌI DỮ LIỆU MẪU. Ngày lễ mỗi mẫu rơi đúng THỨ của nó (lấy từ ngày trong data.json)
+// trong 7 ngày tính từ đây, tiệc giữ khoảng cách với lễ; ngày âm tính lại theo kiểu viết của mẫu,
+// ngày dd/mm/yyyy viết trong lời (hạn phản hồi…) dời theo. CHỈ dữ liệu mẫu: thiệp thật (?slug=) và
+// bản nháp đang soạn (source=live) không qua đây. Đổi bằng nút "Đổi ngày & scan" ở tab Templates của
+// admin (scan server scripts/server.js ghi ĐÚNG dòng dưới — giữ nguyên dạng dòng — rồi chụp lại ảnh
+// mẫu, vì ảnh chụp từ chính bản xem thử); deploy thì đổi CX_VERSION.
+const CX_DEMO_WEEK = "2027-02-15";
 
-const bridePartyDate = new Date(today);
-bridePartyDate.setDate(today.getDate() + 29);
+// Ngày mặc định khi mẫu chưa có data.json — chỉ để biết thứ (lễ Chủ nhật, tiệc thứ Bảy).
+const ceremonyDateStr = "2027-02-21";
+const groomPartyDateStr = "2027-02-20";
+const bridePartyDateStr = "2027-02-20";
 
-const ceremonyDateStr = ceremonyDate.toISOString().split("T")[0];
-const groomPartyDateStr = groomPartyDate.toISOString().split("T")[0];
-const bridePartyDateStr = bridePartyDate.toISOString().split("T")[0];
-
-const lunarYear = "Bính Ngọ";
-function lunarStr(d) {
-  return `Ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${lunarYear}`;
-}
-
-// Dữ liệu mẫu luôn là đám cưới SẮP TỚI: dời cả bộ ngày (lễ + hai tiệc) theo bội số tuần — giữ thứ
-// trong tuần và khoảng cách giữa các ngày — để ngày sớm nhất rơi ≥ CX_DEMO_AHEAD_DAYS ngày sau hôm
-// nay; ngày âm tính lại theo kiểu viết của mẫu, ngày dd/mm/yyyy viết trong lời (hạn phản hồi…) dời
-// theo. CHỈ dữ liệu mẫu: thiệp thật (?slug=) và bản nháp đang soạn (source=live) không qua đây.
-const CX_DEMO_AHEAD_DAYS = 90;
 const CX_DEMO_DATE_KEYS = ["ceremony", "groom_party", "bride_party"];
 const _cxDay = 86400000;
 const _cxUtc = (str) => {
@@ -58,12 +48,12 @@ function _cxLunarLike(old, iso) {
 }
 
 async function cxShiftDemoDates(w) {
-  const base = CX_DEMO_DATE_KEYS.map((k) => _cxUtc(w[`${k}_date`])).filter((t) => !isNaN(t));
-  if (!base.length) return;
-  const now = new Date();
-  const target = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) + CX_DEMO_AHEAD_DAYS * _cxDay;
-  const shift = Math.ceil((target - Math.min(...base)) / (7 * _cxDay)) * 7 * _cxDay;
-  if (!shift) return;
+  const cer = _cxUtc(w.ceremony_date);
+  const anchor = isNaN(cer) ? Math.min(...CX_DEMO_DATE_KEYS.map((k) => _cxUtc(w[`${k}_date`])).filter((t) => !isNaN(t))) : cer;
+  const week = _cxUtc(CX_DEMO_WEEK);
+  if (!isFinite(anchor) || isNaN(week)) return;
+  const dow = (t) => new Date(t).getUTCDay();
+  const shift = week + ((dow(anchor) - dow(week) + 7) % 7) * _cxDay - anchor;
   const lunarOk = await _cxLunarReady();
   CX_DEMO_DATE_KEYS.forEach((k) => {
     const t = _cxUtc(w[`${k}_date`]);
@@ -214,7 +204,7 @@ async function cxPreviewWedding() {
     // --- Lễ thành hôn ---
     ceremony_date: ceremonyDateStr,
     ceremony_time: "10:00",
-    ceremony_lunar: lunarStr(ceremonyDate),
+    ceremony_lunar: "Tức ngày",
     ceremony_name: "Lễ Thành Hôn",
     ceremony_location: "Chu Trần, Yên Lãng, Hà Nội",
     ceremony_map_embed_url:
@@ -229,7 +219,7 @@ async function cxPreviewWedding() {
     // --- Tiệc nhà trai ---
     groom_party_date: groomPartyDateStr,
     groom_party_time: "18:00",
-    groom_party_lunar: lunarStr(groomPartyDate),
+    groom_party_lunar: "Tức ngày",
     groom_party_location: "Chu Trần, Yên Lãng, Hà Nội",
     groom_party_show_location: true,
     groom_party_map_embed_url:
@@ -238,7 +228,7 @@ async function cxPreviewWedding() {
     // --- Tiệc nhà gái ---
     bride_party_date: bridePartyDateStr,
     bride_party_time: "17:00",
-    bride_party_lunar: lunarStr(bridePartyDate),
+    bride_party_lunar: "Tức ngày",
     bride_party_location: "Tư gia nhà gái — Tân Trường, Mao Điền, Hải Phòng",
     bride_party_show_location: true,
     bride_party_map_embed_url:

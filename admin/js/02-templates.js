@@ -86,6 +86,7 @@ async function purgeTemplatesCache() {
 }
 
 async function loadTemplates() {
+  tplLoadDemoWeek();
   // Khối "Thư mục changelogs/" ở đầu tab — dựng lại mỗi lần vào tab, giống các
   // tab ảnh: quyền thư mục có thể đã bị thu hồi từ lần trước.
   tplInitChangelog();
@@ -732,7 +733,8 @@ function showScanServerHelp() {
 // templateNames (tuỳ chọn): mảng tên template cần scan — dùng khi gọi tự động
 // (vd sau khi lưu Ảnh mẫu cho 1 theme). Bỏ trống thì đọc từ checkbox đã tick
 // trong bảng Templates (hành vi cũ, gọi từ nút "Scan Image IFrame").
-function startScanImages(templateNames) {
+// extra (tuỳ chọn): {before: [dòng log in trước khi chụp], after: [dòng in khi xong]}.
+function startScanImages(templateNames, extra = {}) {
   const selected =
     templateNames ||
     [...document.querySelectorAll("input[name='tpl-scan']:checked")].map(
@@ -754,6 +756,7 @@ function startScanImages(templateNames) {
   document.getElementById("scan-continue-btn").classList.add("hidden");
   document.getElementById("scan-dismiss-btn").textContent = "Đóng";
 
+  (extra.before || []).forEach((l) => appendScanLog(l, "text-sky-300"));
   appendScanLog("⏳ Đang kết nối scan server...", "text-yellow-300");
 
   const es = new EventSource(
@@ -775,6 +778,7 @@ function startScanImages(templateNames) {
       appendScanLog(d.message, cls);
     } else if (d.type === "done") {
       appendScanLog(d.message, "text-green-300 font-bold");
+      (extra.after || []).forEach((l) => appendScanLog(l, "text-yellow-300"));
       // Mẫu khai CX_THEME.noScan bị loại khỏi cả tử lẫn mẫu số.
       const rs = (d.results || []).filter((r) => !r.skipped);
       const ok = rs.filter((r) => r.ok).length;
@@ -810,6 +814,67 @@ function startScanImages(templateNames) {
     document.getElementById("scan-close-btn").style.cssText = "";
     es.close();
   };
+}
+
+// ---- Ngày cưới thiệp mẫu (CX_DEMO_WEEK ở public/themes/preview-data.js) ----
+// Trang admin không ghi được file trong repo nên đọc/ghi qua scan server (GET|POST /demo-week).
+const tplFmtDay = (iso) => iso.split("-").reverse().join("/");
+
+function tplWeekStatus(msg, bad) {
+  const el = document.getElementById("tpl-week-status");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle("text-red-600", !!bad);
+  el.classList.toggle("text-gray-500", !bad);
+}
+
+async function tplLoadDemoWeek() {
+  const input = document.getElementById("tpl-week");
+  if (!input) return;
+  try {
+    const r = await fetch(`${SCAN_SERVER}/demo-week`, { signal: AbortSignal.timeout(1500) });
+    const { week } = await r.json();
+    if (week) input.value = week;
+    tplWeekStatus(
+      week
+        ? `Đang dùng tuần từ ${tplFmtDay(week)} — mỗi mẫu rơi đúng thứ của nó trong 7 ngày tính từ ngày chọn`
+        : "Không đọc được CX_DEMO_WEEK trong preview-data.js",
+      !week,
+    );
+  } catch (e) {
+    tplWeekStatus("Scan server chưa bật: cd scripts && npm run server", true);
+  }
+}
+
+// Ghi tuần mới rồi chụp lại MỌI mẫu trong danh sách (log ở modal scan).
+async function tplApplyDemoWeek() {
+  const week = document.getElementById("tpl-week")?.value;
+  if (!week) return alert("Chọn ngày bắt đầu của tuần cưới trước đã.");
+  const names = [...document.querySelectorAll("input[name='tpl-scan']")].map((cb) => cb.value);
+  if (!names.length) return alert("Danh sách mẫu chưa tải xong, thử lại sau giây lát.");
+  if (!confirm(`Đặt ngày cưới mọi thiệp mẫu vào tuần từ ${tplFmtDay(week)} rồi chụp lại ${names.length} ảnh mẫu?`)) return;
+  let res;
+  try {
+    const r = await fetch(`${SCAN_SERVER}/demo-week?week=${encodeURIComponent(week)}`, { method: "POST" });
+    res = await r.json();
+    if (!r.ok) throw new Error(res.error || `HTTP ${r.status}`);
+  } catch (e) {
+    // Nói ĐÚNG câu lệnh như showScanServerHelp() / es.onerror của startScanImages.
+    if (e instanceof TypeError) {
+      return alert(
+        `Scan server chưa chạy ở ${SCAN_SERVER}.\n\nMở terminal ở thư mục dự án và chạy:\n    cd scripts && npm run server\n\nLần đầu chạy thì cài trước: cd scripts && npm install`,
+      );
+    }
+    return alert(`Không đổi được ngày: ${e.message}`);
+  }
+  tplLoadDemoWeek();
+  startScanImages(names, {
+    before: [`📅 Ngày cưới thiệp mẫu: tuần từ ${tplFmtDay(res.old || "?")} → ${tplFmtDay(res.week)}`],
+    after: [
+      "👉 public/themes/preview-data.js và ảnh trong assets/images/templates/ đã đổi trên máy:",
+      "    đổi CX_VERSION (core/config.js) → commit → deploy.",
+    ],
+  });
 }
 
 function appendScanLog(msg, cls = "text-green-400") {
