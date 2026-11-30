@@ -1,4 +1,4 @@
-// Ô đếm cho mục "Đã chọn" ở navbar (giống ô đếm của "Yêu thích").
+// Ô đếm cho mục "Đã chọn" ở navbar.
 // Đếm theo id thiệp nên không trùng, không gọi API (xem _ids). Nạp SAU
 // core/cache-util.js và sau lời gọi CXNavbar.mount().
 (function () {
