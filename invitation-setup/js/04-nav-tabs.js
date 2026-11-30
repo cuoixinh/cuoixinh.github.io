@@ -94,9 +94,11 @@ function _mobilePreviewUrl() {
   // có nên trỏ thẳng vào theme để quét từ điện thoại trong cùng mạng LAN vẫn mở được.
   const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const slug = encodeURIComponent(WEDDING_SLUG);
+  // Gói chỉ mở một bên thì QR trỏ đúng bên đó.
+  const isGroom = OPEN_SIDE !== "bride";
   return isLocal
-    ? `${DOMAIN}/public/themes/${WEDDING_THEME}/?slug=${slug}&isGroom=true`
-    : `${DOMAIN}/${slug}?isGroom=true`;
+    ? `${DOMAIN}/public/themes/${WEDDING_THEME}/?slug=${slug}&isGroom=${isGroom}`
+    : `${DOMAIN}/${slug}?isGroom=${isGroom}`;
 }
 
 // Bên thiệp đang xem thử ("groom" | "bride") — khách chọn ở popover của nút "Xem trước".
@@ -118,7 +120,7 @@ function cxPickPreviewSide(btn) {
       _cxPreviewSide = side;
       switchTab("preview");
     },
-    { placement: "top", active: _cxPreviewSide, only: OPEN_SIDE },
+    { placement: "top", active: _cxPreviewSide },
   );
 }
 window.cxPickPreviewSide = cxPickPreviewSide;

@@ -699,6 +699,7 @@ function _fillForm(data) {
   IS_PLAN_LOCKED = !!data.plan_locked;
   IS_THEME_LOCKED = !!data.theme_locked;
   OPEN_SIDE = data.open_side || data.free_side || null;
+  _syncSlugSides();
   VIEW_COUNT = data.view_count ?? null;
   VIEW_LIMIT = data.view_limit ?? null;
   _warnFreeViews();
