@@ -46,7 +46,7 @@
     // đứng TRƯỚC nó (buildCacheKey/getCache/setCache).
     "../core/cache-util.js",
     "../core/dal/templates-dal.js",
-    "../invitation-setup/js/09-lunar.js",
+    "../core/helpers/lunar-helper.js",
     "js/01-weddings.js",
     // Ô nhập của modal "Thêm Template" (<x-input>) và các ô nhiều dòng
     // (<x-textarea>). Phải đứng TRƯỚC 02: 02-templates.js gắn
