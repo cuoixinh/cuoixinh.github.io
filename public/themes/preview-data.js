@@ -1,22 +1,12 @@
 // Preview data for wedding template
-const today = new Date();
-const ceremonyDate = new Date(today);
-ceremonyDate.setDate(today.getDate() + 30);
-
-const groomPartyDate = new Date(today);
-groomPartyDate.setDate(today.getDate() + 29);
-
-const bridePartyDate = new Date(today);
-bridePartyDate.setDate(today.getDate() + 29);
-
-const ceremonyDateStr = ceremonyDate.toISOString().split("T")[0];
-const groomPartyDateStr = groomPartyDate.toISOString().split("T")[0];
-const bridePartyDateStr = bridePartyDate.toISOString().split("T")[0];
-
-const lunarYear = "Bính Ngọ";
-function lunarStr(d) {
-  return `Ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${lunarYear}`;
-}
+// Ngày mẫu CỐ ĐỊNH (tuần sau Tết Đinh Mùi 2027), khớp ngày trong assets/data-template/*/data.json —
+// ảnh chụp mẫu (assets/images/templates/) chụp từ bản xem thử nên ngày phải đứng yên, đừng tính
+// theo hôm nay.
+const ceremonyDateStr = "2027-02-21";
+const groomPartyDateStr = "2027-02-20";
+const bridePartyDateStr = "2027-02-20";
+const _cxDemoCerLunar = "Tức ngày 16 tháng 1 năm Đinh Mùi";
+const _cxDemoPartyLunar = "Tức ngày 15 tháng 1 năm Đinh Mùi";
 
 // Nhận diện theme hiện tại từ URL (vd .../public/themes/romantic-gold/index.html)
 // để biết thư mục assets/data-template/<theme>/ nào cần đọc.
@@ -145,7 +135,7 @@ async function cxPreviewWedding() {
     // --- Lễ thành hôn ---
     ceremony_date: ceremonyDateStr,
     ceremony_time: "10:00",
-    ceremony_lunar: lunarStr(ceremonyDate),
+    ceremony_lunar: _cxDemoCerLunar,
     ceremony_name: "Lễ Thành Hôn",
     ceremony_location: "Chu Trần, Yên Lãng, Hà Nội",
     ceremony_map_embed_url:
@@ -160,7 +150,7 @@ async function cxPreviewWedding() {
     // --- Tiệc nhà trai ---
     groom_party_date: groomPartyDateStr,
     groom_party_time: "18:00",
-    groom_party_lunar: lunarStr(groomPartyDate),
+    groom_party_lunar: _cxDemoPartyLunar,
     groom_party_location: "Chu Trần, Yên Lãng, Hà Nội",
     groom_party_show_location: true,
     groom_party_map_embed_url:
@@ -169,7 +159,7 @@ async function cxPreviewWedding() {
     // --- Tiệc nhà gái ---
     bride_party_date: bridePartyDateStr,
     bride_party_time: "17:00",
-    bride_party_lunar: lunarStr(bridePartyDate),
+    bride_party_lunar: _cxDemoPartyLunar,
     bride_party_location: "Tư gia nhà gái — Tân Trường, Mao Điền, Hải Phòng",
     bride_party_show_location: true,
     bride_party_map_embed_url:
