@@ -333,6 +333,30 @@ function playMusicFromStart() {
   } catch {}
 }
 
+// Icon + nhãn nút nghe thử: vòng xoay khi đang tải file, còn lại ▶ / ❚❚ theo trình phát.
+function _musicListenPaint(playing) {
+  const btn = document.getElementById("music-listen-btn");
+  if (!btn) return;
+  btn.dataset.on = String(playing);
+  const look = btn.disabled ? "load" : playing ? "on" : "off";
+  if (btn.dataset.look === look) return;
+  btn.dataset.look = look;
+  // Nút tròn chỉ có icon (trang Thiết lập, data-icon-only) → nhãn nằm ở aria-label;
+  // nút có chữ (admin tab Dữ liệu mẫu) đổi cả chữ.
+  const label = look === "load" ? "Đang tải bài" : playing ? "Dừng" : "Nghe thử";
+  const name = look === "load" ? "loader-circle" : playing ? "pause" : "play";
+  const spin = look === "load" ? ' class="animate-spin"' : "";
+  const icon = `<i data-lucide="${name}"${spin} style="width:16px;height:16px"></i>`;
+  if (btn.hasAttribute("data-icon-only")) {
+    btn.innerHTML = icon;
+    btn.setAttribute("aria-label", look === "load" ? "Đang tải bài" : playing ? "Dừng nghe thử" : "Nghe thử từ giây bắt đầu");
+    btn.title = btn.getAttribute("aria-label");
+  } else {
+    btn.innerHTML = icon + label;
+  }
+  window.lucide?.createIcons({ root: btn });
+}
+
 let _ytListenTimer = null;
 let _musicPreviewOn = false; // trình nghe thử đang phát — danh sách thư viện hiện vạch sóng
 let _ytDragging = false;
@@ -341,22 +365,7 @@ let _ytDragging = false;
 // Dừng/hết bài: nút về "Nghe thử", thanh + video lùi về đúng giây bắt đầu.
 function _ytListenSync(state) {
   const playing = state === CX_PLAYER_STATE.PLAYING || state === CX_PLAYER_STATE.BUFFERING;
-  const btn = document.getElementById("music-listen-btn");
-  if (btn && btn.dataset.on !== String(playing)) {
-    btn.dataset.on = String(playing);
-    // Nút tròn chỉ có icon (trang Thiết lập, data-icon-only) → nhãn nằm ở aria-label;
-    // nút có chữ (admin tab Dữ liệu mẫu) đổi cả chữ.
-    const label = playing ? "Dừng" : "Nghe thử";
-    const icon = `<i data-lucide="${playing ? "pause" : "play"}" style="width:16px;height:16px"></i>`;
-    if (btn.hasAttribute("data-icon-only")) {
-      btn.innerHTML = icon;
-      btn.setAttribute("aria-label", playing ? "Dừng nghe thử" : "Nghe thử từ giây bắt đầu");
-      btn.title = btn.getAttribute("aria-label");
-    } else {
-      btn.innerHTML = icon + label;
-    }
-    window.lucide?.createIcons({ root: btn });
-  }
+  _musicListenPaint(playing);
   // Đĩa than trên thẻ bài đang chọn quay, vạch sóng của hàng đang chọn trong thư viện nhảy.
   document.getElementById("music-selected-tag")?.classList.toggle("is-playing", playing);
   _musicPreviewOn = playing;
@@ -421,6 +430,7 @@ function clearMusicSelection() {
   }
   document.getElementById("youtube-preview")?.classList.add("hidden");
   document.getElementById("youtube-error")?.classList.add("hidden");
+  _musicLoadShow(null);
   _scheduleAutoSave("config");
   _showYouTubeSuggestions();
   _musicLibRender();
@@ -473,7 +483,7 @@ function showYouTubePreview(videoId, url) {
   preview.classList.remove("hidden");
 
   _musicStartLib(true);
-  _musicListenReady(true);
+  _musicLoadShow(null);
   _setMusicStartMode("loading");
   _ensureYTApi(() => {
     _ytPreviewPlayer = new YT.Player("_yt_target", {
@@ -605,12 +615,13 @@ function showLibPreview(url) {
   const src = cxLibMusicSrc(url);
   if (!src) return;
   _setMusicStartMode("loading");
-  _musicListenReady(false);
+  _musicLoadShow(0);
   const p = cxAudioPlayer(src, {
     whole: true,
     preview: true,
     start: cxYtStart(url),
-    onFile: () => _ytPreviewPlayer === p && _musicListenReady(true),
+    onProgress: (f) => _ytPreviewPlayer === p && _musicLoadShow(f),
+    onFile: () => _ytPreviewPlayer === p && _musicLoadShow(null),
     onMeta: (dur) => {
       if (_ytPreviewPlayer !== p) return;
       if (dur > 1) return _setMusicStartMode("slider", Math.floor(dur));
@@ -623,15 +634,25 @@ function showLibPreview(url) {
   _ytPreviewPlayer = p;
 }
 
-// Nút nghe thử khoá trong lúc tải file bài thư viện: bấm lúc đó Safari không phát được (xem
-// opts.preview của cxAudioPlayer) — vài giây là file về.
-function _musicListenReady(on) {
+// Đang tải file bài thư viện (frac 0..1, null = xong): nút nghe khoá + vòng xoay (bấm lúc đó Safari
+// không phát được — xem opts.preview của cxAudioPlayer), thanh có dải đã tải, chữ "Đang tải bài… %".
+let _musicLoadPct = -1;
+function _musicLoadShow(frac) {
+  const loading = frac != null;
+  const pct = loading ? Math.floor(frac * 100) : -1;
+  if (pct === _musicLoadPct) return;
+  _musicLoadPct = pct;
   const btn = document.getElementById("music-listen-btn");
+  btn?.closest(".cx-song-start")?.classList.toggle("is-loading", loading);
+  const wrap = document.getElementById("music-start-range")?.closest(".cx-prog");
+  wrap?.classList.toggle("is-buf", loading);
+  wrap?.style.setProperty("--cx-prog-buf", Math.max(0, pct) + "%");
+  const note = document.getElementById("music-load-note");
+  if (note) note.textContent = pct > 0 ? `Đang tải bài… ${pct}%` : "Đang tải bài…";
   if (!btn) return;
-  btn.disabled = !on;
-  btn.toggleAttribute("aria-busy", !on);
-  if (!on) btn.title = "Đang tải bài…";
-  else btn.title = btn.getAttribute("aria-label") || "";
+  btn.disabled = loading;
+  btn.toggleAttribute("aria-busy", loading);
+  _musicListenPaint(btn.dataset.on === "true");
 }
 
 // Bài thư viện và YouTube dùng CHUNG bộ điều khiển giây bắt đầu (nghe thử rồi "Lấy vị trí"
