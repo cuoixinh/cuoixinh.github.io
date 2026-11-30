@@ -5955,24 +5955,16 @@ button.cx-ok-close:hover {
 }
 /* Tiêu đề nhóm (Tính năng / Nâng cao): chữ hồng đậm kéo theo một vệt nhạt dần sang phải. */
 .cx-ord-cmp tbody.cx-ord-cmp-grp th {
-  padding: 20px 0 0;
+  padding: 16px 0 4px;
 }
 .cx-ord-cmp thead + tbody.cx-ord-cmp-grp th {
   padding-top: 8px;
 }
+/* Ngăn nhóm (Tính năng / Nâng cao): chỉ một vạch hồng đều suốt bề ngang, tên nhóm nằm ở aria-label. */
 .cx-ord-cmp-g {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: rgb(var(--action-primary-deep-rgb));
-}
-.cx-ord-cmp-g::after {
-  content: "";
-  flex: 1;
+  display: block;
   height: 1px;
-  background: linear-gradient(90deg, rgb(var(--brand-accent-rgb) / 0.45), rgb(var(--brand-accent-rgb) / 0));
+  background: rgb(var(--brand-accent-rgb) / 0.35);
 }
 .cx-ord-cmp thead th {
   padding: 0;
@@ -6099,6 +6091,10 @@ button.cx-ok-close:hover {
 }
 .cx-ord-plan:hover {
   border-color: rgb(var(--brand-accent-light-rgb));
+}
+/* Thẻ chỉ để xem (bảng giá trang chủ): không đổi viền khi rê chuột. */
+.cx-ord-plan.is-static:hover {
+  border-color: rgb(var(--border-subtle-rgb));
 }
 .cx-ord-plan.is-on {
   border-color: rgb(var(--brand-accent-rgb));
