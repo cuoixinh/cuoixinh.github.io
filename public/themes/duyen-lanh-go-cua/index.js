@@ -135,13 +135,11 @@
     renderQRCodes(w);
     cxToggle("section-gift", cxEnabled(w.enable_gift));
 
-    // --- Album ---
-    // Album chỉ nhận những tấm chưa dùng ở chỗ khác; mọi tấm đã dùng hết thì giấu mục.
-    const albumLeft = _plan.album.length || !_plan.total;
-    if (cxEnabled(w.enable_photos) && albumLeft) {
+    // --- Album --- (tấm lặp lại có thể là ảnh bìa nên điểm nhìn lấy theo từng tấm của _plan)
+    if (cxEnabled(w.enable_photos)) {
       renderGallery(
         _plan.album.map((p) => p.f),
-        w.image_focal_points?.gallery_images,
+        Object.fromEntries(_plan.album.map((p) => [p.f, p.fp])),
       );
     } else {
       cxToggle("section-photos", false);
@@ -295,10 +293,11 @@
     els.forEach((el) => _uvIO.observe(el));
   }
 
-  // Phân ảnh cho cả thiệp, mỗi tấm dùng đúng MỘT lần từ đầu tới cuối — trừ ảnh bìa (ảnh đôi), dùng chung
-  // cho màn bìa và ảnh lớn mở đầu. Ảnh album lần lượt vào: ảnh chân thiệp → ảnh nhỏ mở đầu → ba ảnh mục
-  // Lễ (đủ ba mới hiện) → ảnh lịch treo tường; còn lại vào Album. Thiếu ảnh thì chỗ xếp sau để trống
-  // (ẩn) chứ không dùng lại tấm đã dùng.
+  // Phân ảnh cho cả thiệp: ảnh bìa (ảnh đôi) dùng chung cho màn bìa và ảnh lớn mở đầu; ảnh album lần lượt
+  // vào ảnh chân thiệp → ảnh nhỏ mở đầu → ba ảnh mục Lễ (đủ ba mới hiện) → ảnh lịch treo tường, mỗi tấm
+  // một chỗ — thiếu thì chỗ xếp sau để trống (ẩn). Album nhận phần còn lại TRƯỚC rồi lặp lại các tấm đã
+  // dùng cho đủ DL_ALBUM_MIN (mỗi tấm tối đa một lần trong album), để album không còn trơ vài tấm.
+  const DL_ALBUM_MIN = 9;
   let _plan = { album: [], total: 0 };
   function _planPhotos(w) {
     const fps = w.image_focal_points || {};
@@ -322,7 +321,13 @@
     const heroSub = take(1)?.[0] || null;
     const trio = take(3) || [];
     const wall = take(1)?.[0] || null;
-    return { heroMain, foot, heroSub, trio, wall, album: pool.slice(i), total: pool.length };
+    const album = pool.slice(i);
+    const target = Math.min(DL_ALBUM_MIN, pool.length);
+    for (const p of pool) {
+      if (album.length >= target) break;
+      if (!album.includes(p)) album.push(p);
+    }
+    return { heroMain, foot, heroSub, trio, wall, album, total: pool.length };
   }
 
   function _setPhoto(img, p) {
@@ -445,8 +450,14 @@
     mo.observe(slot, { childList: true });
   }
 
-  // Album: tấm đầu rộng hết khổ (.dl-gal--lead), còn lại xếp hai cột so le bằng CSS columns —
-  // tỉ lệ khung đan xen theo vị trí ở theme.css, nên chỉ đánh dấu tấm đầu.
+  // Album: tấm đầu rộng hết khổ (.dl-gal--lead, chỉ khi số ảnh lẻ), còn lại chia HAI CỘT dựng tay — mỗi tấm
+  // vào cột đang thấp hơn, tỉ lệ khung đan xen theo vị trí (3:4 · 1:1 · 4:5). Tấm cuối mỗi cột giãn lấp phần
+  // chênh (theme.css) nên đáy hai cột luôn bằng nhau; CSS columns chỉ chia gần đều nên đáy lệch.
+  const DL_GAL_RATIO = [
+    ["", 4 / 3],
+    ["dl-gal--sq", 1],
+    ["dl-gal--45", 5 / 4],
+  ];
   function renderGallery(images, focalPoints) {
     const grid = document.getElementById("gallery-grid");
     if (!grid) return;
@@ -460,14 +471,31 @@
     lightboxImages.push(...urls);
 
     grid.innerHTML = "";
+    const lead = urls.length % 2 === 1;
+    const cols = [0, 1].map(() => {
+      const el = document.createElement("div");
+      el.className = "dl-gal-col";
+      return { el, h: 0 };
+    });
     urls.forEach((url, i) => {
       const fp = focalPoints?.[images?.[i]];
       const cell = document.createElement("div");
-      // Tấm đầu tràn khổ chỉ khi số ảnh lẻ — phần còn lại luôn đủ cặp cho hai cột.
-      cell.className = "dl-gal" + (i === 0 && urls.length % 2 ? " dl-gal--lead" : "");
       cell.innerHTML = `<img src="${cxImgSrc(url)}" alt="" style="object-position:${cxFocal(fp)}">`;
       cell.addEventListener("click", () => openLightbox(i));
-      grid.appendChild(cell);
+      if (lead && i === 0) {
+        cell.className = "dl-gal dl-gal--lead";
+        grid.appendChild(cell);
+        return;
+      }
+      // Vị trí 1-based như thứ tự đọc: 3, 6, 9… vuông; 4, 7, 10… 4:5; còn lại 3:4.
+      const n = i + 1;
+      const [cls, h] = DL_GAL_RATIO[n % 3 === 0 ? 1 : n % 3 === 1 && n > 1 ? 2 : 0];
+      cell.className = "dl-gal" + (cls ? " " + cls : "");
+      const col = cols[0].h <= cols[1].h ? cols[0] : cols[1];
+      col.el.appendChild(cell);
+      col.h += h;
     });
+    cols.forEach((c) => c.el.childElementCount && grid.appendChild(c.el));
   }
+
 })();
