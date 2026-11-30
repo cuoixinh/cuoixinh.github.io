@@ -434,8 +434,11 @@ body {
 }
 
 /* Mở đầu: nền giấy sáng, chữ mực sẫm (màu tiêu đề pha đen — vẫn theo bộ màu).
-   Cao ĐÚNG một màn (qua --vh): phần chữ thu theo bậc chiều cao màn (media cuối khối), khối ảnh
-   .dl-hero-stage ăn phần còn lại và tự co giữ tỉ lệ — máy ngắn hay dài cũng thấy trọn mục. */
+   Cao ĐÚNG một màn (qua --vh): phần chữ thu theo bậc chiều cao (container query cuối khối), khối
+   ảnh .dl-hero-stage ăn phần còn lại và tự co giữ tỉ lệ — máy ngắn hay dài cũng thấy trọn mục.
+   Bậc chiều cao hỏi theo CHÍNH khối này (đã khoá px), đừng đổi về `@media (max-height)`: media tính
+   theo khung thật nên thanh URL ẩn là vượt mốc, chữ và lề nhảy khổ giữa lúc vuốt. Vì khối không tự
+   hỏi được mình, lề dọc là hai miếng đệm ::before/::after và --dl-xi khai ở .dl-hero-mid. */
 .dl-hero {
   position: relative;
   display: flex;
@@ -444,9 +447,19 @@ body {
   height: calc(var(--vh, 1vh) * 100);
   height: calc(var(--vh, 1svh) * 100);
   min-height: 560px;
-  padding: 48px 24px 32px;
+  padding: 0 24px;
   background: rgb(var(--cx-card-bg-rgb));
-  --dl-xi: 72px;
+  container: dl-hero / size;
+}
+
+.dl-hero::before,
+.dl-hero::after {
+  content: "";
+  flex: 0 0 48px;
+}
+
+.dl-hero::after {
+  flex-basis: 32px;
 }
 
 .dl-hero .cx-h,
@@ -480,6 +493,7 @@ body {
   align-items: center;
   align-self: stretch;
   margin-top: 12px;
+  --dl-xi: 72px;
 }
 
 /* Chữ Hỷ tròn: ảnh chỉ dùng làm mặt nạ (kênh alpha), màu lấy từ màu son của bộ màu. */
@@ -648,9 +662,16 @@ body {
 }
 
 /* Máy màn thấp (iPhone SE, mini…): thu phần chữ để khối ảnh còn chỗ. */
-@media (max-height: 799px) {
-  .dl-hero {
-    padding: 32px 24px 24px;
+@container dl-hero (max-height: 799px) {
+  .dl-hero::before {
+    flex-basis: 32px;
+  }
+
+  .dl-hero::after {
+    flex-basis: 24px;
+  }
+
+  .dl-hero-mid {
     --dl-xi: 60px;
   }
 
@@ -667,10 +688,13 @@ body {
   }
 }
 
-@media (max-height: 699px) {
-  .dl-hero {
-    padding: 24px 24px 16px;
-    --dl-xi: 52px;
+@container dl-hero (max-height: 699px) {
+  .dl-hero::before {
+    flex-basis: 24px;
+  }
+
+  .dl-hero::after {
+    flex-basis: 16px;
   }
 
   .dl-hero-kicker {
@@ -684,6 +708,7 @@ body {
 
   .dl-hero-mid {
     margin-top: 8px;
+    --dl-xi: 52px;
   }
 
   .dl-hero-when {
