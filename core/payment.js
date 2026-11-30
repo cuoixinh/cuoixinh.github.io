@@ -1078,7 +1078,6 @@
                   </label>
                 </div>
               </fieldset>
-              </div>
             </div>
 
             <!-- Bảng so sánh gói (_renderCompare): khối riêng dưới các thẻ gói. -->
