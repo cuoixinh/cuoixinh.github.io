@@ -1303,8 +1303,9 @@ function cxMusicLibrary() {
 }
 
 // Đọc trọn thân phản hồi thành Blob; onHead(dur) nhận độ dài mp3 ngay khi đủ byte đầu
-// (content-length + khung đầu). alive() trả false = trình phát đã huỷ → bỏ tải, trả null.
-async function _cxReadAudio(res, alive, onHead) {
+// (content-length + khung đầu), onProg(0..1) nhận tiến độ tải. alive() trả false = trình phát
+// đã huỷ → bỏ tải, trả null.
+async function _cxReadAudio(res, alive, onHead, onProg) {
   const reader = res.body?.getReader?.();
   if (!reader) return res.blob();
   const size = Number(res.headers.get("content-length")) || 0;
@@ -1320,6 +1321,7 @@ async function _cxReadAudio(res, alive, onHead) {
     if (done) break;
     parts.push(value);
     got += value.length;
+    if (onProg && size) onProg(Math.min(1, got / size));
     if (got < next) continue;
     const head = new Uint8Array(got);
     parts.reduce((o, c) => (head.set(c, o), o + c.length), 0);
@@ -1372,7 +1374,7 @@ const CX_PLAYER_STATE = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFER
 // opts.preview (trình nghe thử của trang Thiết lập): đọc độ dài ngay từ đầu file mp3 lúc đang tải
 // (Safari không nạp media trước cú bấm), và KHÔNG BAO GIỜ tráo nguồn: thẻ chỉ nhận đúng file đã tải
 // — WebKit đổi src sau khi đã phát là bỏ mọi lệnh tua, giây đứng ở 0. Bấm phát lúc file chưa về thì
-// chờ (BUFFERING), opts.onFile() báo file đã về để trang mở nút nghe.
+// chờ (BUFFERING), opts.onProgress(0..1) báo tiến độ tải, opts.onFile() báo file đã về.
 // WebKit (Safari, WebView của Messenger/Zalo trên iPhone) hay bỏ lệnh tua đặt lúc mới có metadata
 // rồi phát từ giây 0 → giữ câm và tua lại ở mỗi mốc tới khi thấy ĐANG PHÁT đúng chỗ (settle).
 function cxAudioPlayer(src, opts = {}) {
@@ -1481,7 +1483,7 @@ function cxAudioPlayer(src, opts = {}) {
     a.addEventListener("loadedmetadata", () => sendMeta(p.getDuration()), { once: true });
   } else {
     fetch(src)
-      .then((r) => (r.ok ? _cxReadAudio(r, () => whole, opts.preview && onHead) : Promise.reject(new Error("HTTP " + r.status))))
+      .then((r) => (r.ok ? _cxReadAudio(r, () => whole, opts.preview && onHead, opts.preview && opts.onProgress) : Promise.reject(new Error("HTTP " + r.status))))
       .then((b) => {
         if (!whole || !b) return; // đã destroy trong lúc tải
         objUrl = URL.createObjectURL(b);
