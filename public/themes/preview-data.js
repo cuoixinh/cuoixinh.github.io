@@ -1,7 +1,7 @@
 // Preview data for wedding template
 // Ngày mẫu CỐ ĐỊNH (tuần sau Tết Đinh Mùi 2027), khớp ngày trong assets/data-template/*/data.json —
 // ảnh chụp mẫu (assets/images/templates/) chụp từ bản xem thử nên ngày phải đứng yên, đừng tính
-// theo hôm nay.
+// theo hôm nay. `npm run demo-dates` sửa thẳng 5 hằng dưới đây theo TÊN — đổi tên là lệnh bỏ qua.
 const ceremonyDateStr = "2027-02-21";
 const groomPartyDateStr = "2027-02-20";
 const bridePartyDateStr = "2027-02-20";

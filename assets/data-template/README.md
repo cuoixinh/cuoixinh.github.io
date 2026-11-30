@@ -12,6 +12,7 @@ khi khách chưa nhập gì. Mỗi theme một thư mục trùng tên với thư
 - **Ngày cưới mẫu đặt CỐ ĐỊNH trong tuần 15–21/02/2027** (sau Tết Đinh Mùi, giữ thứ trong tuần
   của từng mẫu) để bản xem thử không hiện đám cưới đã qua. Ảnh chụp mẫu
   (`assets/images/templates/`) chụp từ bản xem thử — đổi ngày ở đây thì chụp lại ảnh.
+  Dời cả loạt sang tuần khác: `npm run demo-dates -- <yyyy-mm-dd> [--dry]`.
 
 Mỗi thư mục theme gồm `data.json` + các file ảnh đi kèm:
 
