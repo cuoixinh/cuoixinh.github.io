@@ -668,7 +668,7 @@
             id: "templates",
             label: "Mẫu thiệp",
             icon: "layers",
-            onClick: "setFavOnly(false)",
+            onClick: "window.scrollTo({ top: 0, behavior: 'smooth' })",
           },
           { id: "slideDemos", label: "Mẫu Slide", icon: "clapperboard", href: "/mau-slide/", feature: "slideDemos" },
           {
@@ -679,16 +679,7 @@
             href: "/my-invitations/",
             count: true,
           },
-          {
-            id: "fav",
-            label: "Yêu thích",
-            icon: "heart",
-            onClick: "setFavOnly(true)",
-            count: true,
-          },
-          // Chỉ thanh trên: thanh tab dưới của trang này đã có thêm "Yêu thích", mục
-          // thứ 6 làm nhãn xuống hai dòng ở máy 360px.
-          { id: "guests", label: "Khách mời", icon: "users", href: "/guest-list/", login: true, only: "top" },
+          { id: "guests", label: "Khách mời", icon: "users", href: "/guest-list/", login: true },
           { id: "led", label: "Nền sân khấu", icon: "monitor", href: "/hinh-nen-led/", feature: "led" },
           { id: "pricing", label: "Bảng giá", icon: "tag", href: "/#pricing" },
           { id: "slides", label: "Tạo Slide", icon: "film", href: "/tao-slide/", feature: "slides" },
@@ -743,7 +734,7 @@
         }
         AuthUI.openModal({
           title: "Đăng nhập",
-          subtitle: "Lưu lại mẫu thiệp yêu thích để tiếp tục bất cứ lúc nào",
+          subtitle: "Đăng nhập để lưu thiệp và làm tiếp bất cứ lúc nào",
           oauthRedirect: window.location.origin + window.location.pathname,
         });
       }
@@ -768,16 +759,9 @@
         CAT_META[key] ? CAT_META[key].label : key || "Khác";
 
       /* ── Trạng thái lọc của lưới ── */
-      const FAV_KEY = "cx_fav_templates";
       let allTemplates = [];
       let activeCat = "all";
       let searchQuery = "";
-      let favOnly = false;
-      let favSet = new Set();
-
-      try {
-        favSet = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]"));
-      } catch (_) {}
 
       // So khớp tìm kiếm bỏ dấu để gõ "co dien" vẫn ra "cổ điển".
       const _norm = (s) =>
@@ -871,46 +855,16 @@
         applyFilter();
       }
 
-      /* ── Yêu thích (lưu ở máy khách, không cần đăng nhập) ── */
-      function saveFavs() {
-        try {
-          localStorage.setItem(FAV_KEY, JSON.stringify([...favSet]));
-        } catch (_) {}
-      }
-
-      function syncFavCount() {
-        CXNavbar.setCount("fav", favSet.size);
-      }
-
-      function toggleFav(theme, card) {
-        if (favSet.has(theme)) favSet.delete(theme);
-        else favSet.add(theme);
-        saveFavs();
-        syncFavCount();
-        const btn = card.querySelector(".tt-fav");
-        btn.classList.toggle("is-on", favSet.has(theme));
-        btn.setAttribute("aria-pressed", favSet.has(theme) ? "true" : "false");
-        if (favOnly) applyFilter(); // đang xem danh sách yêu thích thì rút thẻ ra ngay
-      }
-
-      function setFavOnly(on) {
-        favOnly = on;
-        CXNavbar.setActive(on ? "fav" : "templates");
-        applyFilter();
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-
       function byId(id) {
         return allTemplates.find((t) => String(t.id) === String(id)) || {};
       }
 
       /* ── Thẻ mẫu ── Markup do core/components/item-template.js dựng, CÙNG
          một thẻ với dải "Mẫu thiệp" ở trang chủ. Riêng lưới này có thêm nhãn
-         danh mục và sao yêu thích. */
+         danh mục. */
       function cardHTML(t) {
         return CXItemTemplate.cardHTML(t, {
           tagLabel: t.category ? catLabel(t.category) : "",
-          fav: favSet.has(t.theme),
           ai: true,
         });
       }
@@ -923,7 +877,6 @@
       function applyFilter() {
         const q = _norm(searchQuery);
         const list = allTemplates.filter((t) => {
-          if (favOnly && !favSet.has(t.theme)) return false;
           if (activeCat !== "all" && t.category !== activeCat) return false;
           if (!q) return true;
           const hay = _norm(
@@ -935,9 +888,6 @@
           );
           return hay.includes(q);
         });
-        document.getElementById("tg-title").textContent = favOnly
-          ? "Mẫu thiệp yêu thích"
-          : "Mẫu thiệp cưới";
         document.getElementById("tg-count").textContent = `${list.length} mẫu`;
         renderGrid(list);
       }
@@ -946,8 +896,6 @@
       function resetFilters() {
         document.querySelectorAll("[data-tt-search]").forEach((el) => (el.value = ""));
         searchQuery = "";
-        favOnly = false;
-        CXNavbar.setActive("templates");
         setCat("all");
       }
 
@@ -957,17 +905,13 @@
         if (!templates.length) {
           gallery.innerHTML = "";
           empty.classList.remove("hidden");
-          const filtering = favOnly || searchQuery || activeCat !== "all";
-          document.getElementById("empty-title").textContent = favOnly
-            ? "Chưa có mẫu yêu thích"
-            : filtering
-              ? "Không tìm thấy mẫu nào"
-              : "Chưa có mẫu nào";
-          document.getElementById("empty-desc").textContent = favOnly
-            ? "Nhấn hình ngôi sao trên mẫu bạn ưng để lưu lại."
-            : filtering
-              ? "Thử từ khoá khác hoặc chọn danh mục Tất cả."
-              : "Bộ sưu tập sẽ sớm được cập nhật.";
+          const filtering = searchQuery || activeCat !== "all";
+          document.getElementById("empty-title").textContent = filtering
+            ? "Không tìm thấy mẫu nào"
+            : "Chưa có mẫu nào";
+          document.getElementById("empty-desc").textContent = filtering
+            ? "Thử từ khoá khác hoặc chọn danh mục Tất cả."
+            : "Bộ sưu tập sẽ sớm được cập nhật.";
           document.getElementById("empty-reset").classList.toggle("hidden", !filtering);
           return;
         }
@@ -978,7 +922,6 @@
         CXItemTemplate.bind(gallery, {
           onPreview: (id) => openPreview(byId(id)),
           onUse: (id) => startDraft(byId(id).theme, byId(id).name),
-          onFav: (id, theme, card) => toggleFav(theme, card),
           // Mở XuXi tại chỗ, chọn sẵn mẫu này (khung chat nạp ở cuối <body>).
           onAi: (id) => {
             const t = byId(id);
@@ -992,7 +935,6 @@
         try {
           allTemplates = await fetchTemplates();
           renderFilterMenu();
-          syncFavCount();
           applyFilter();
         } catch (err) {
           console.error(err);

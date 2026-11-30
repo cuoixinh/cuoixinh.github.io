@@ -2110,13 +2110,14 @@ html.cx-landing {
 }
 
 /* Hàng nhãn ĐÈ góc trên ảnh — kính mờ trắng để đọc được trên mẫu tối lẫn sáng. */
+/* Nhãn danh mục trên ảnh đang ẩn (markup + logic vẫn giữ, bỏ display:none là hiện lại). */
 .tt-tagrow {
   position: absolute;
   top: 8px;
   left: 8px;
   right: 8px;
   z-index: 3;
-  display: flex;
+  display: none;
   align-items: center;
   gap: 6px;
 }
@@ -2142,40 +2143,6 @@ html.cx-landing {
   height: 11px;
   flex: none;
   color: rgb(var(--brand-accent-rgb));
-}
-.tt-fav {
-  margin-left: auto;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  color: rgb(var(--scrim-plum-rgb) / 0.6);
-  background: rgb(var(--white-rgb) / 0.94);
-  box-shadow: 0 1px 4px rgb(var(--scrim-rgb) / 0.12);
-  transition:
-    transform 0.16s ease,
-    color 0.16s ease;
-}
-.tt-fav svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-}
-.tt-fav:hover {
-  color: rgb(var(--action-primary-rgb));
-}
-.tt-fav:active {
-  transform: scale(0.85);
-}
-.tt-fav.is-on {
-  color: rgb(var(--action-primary-rgb));
-}
-.tt-fav.is-on svg {
-  fill: currentColor;
 }
 
 /* ─── Tên + cặp nút ─── */

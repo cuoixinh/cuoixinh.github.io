@@ -652,7 +652,7 @@ Pill cố định; khác nhau ở `variant` (`fill` · `outline` · `soft` · `g
 - **Thẻ mẫu thiệp:** markup ở `core/components/item-template.js`
   (`CXItemTemplate.cardHTML/bind`), style `.tt-*` ở `styles/tailwind-src.css` — dùng CHUNG
   cho dải "Mẫu thiệp" ở trang chủ và lưới `/theme-template`, sửa hình thức thẻ là sửa một
-  chỗ. Hành vi gắn bằng `bind(khung, {onPreview,onUse,onFav})` (uỷ quyền sự kiện), đừng
+  chỗ. Hành vi gắn bằng `bind(khung, {onPreview,onUse,onAi})` (uỷ quyền sự kiện), đừng
   viết `onclick` vào markup.
 - **Danh sách thư viện nhạc:** `core/components/music-lib.js` (`CXMusicLib.render/bind/setPlaying`),
   style `.cx-mlib-*`/`.cx-disc` ở `styles/_music-lib.css` — dùng CHUNG cho tab Cấu hình của trang

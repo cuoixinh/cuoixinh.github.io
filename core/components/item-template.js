@@ -10,7 +10,6 @@
   const ICON_EYE = `<i data-lucide="eye"></i>`;
   const ICON_USE = `<i data-lucide="pen-line"></i>`;
   const ICON_TAG = `<i data-lucide="tag"></i>`;
-  const ICON_FAV = `<i data-lucide="heart"></i>`;
   const ICON_GO = `<i data-lucide="chevron-right"></i>`;
   // Logo XuXi là nhãn hình của mọi chức năng AI (core/helpers/icon.js) — trang
   // chưa nạp file đó thì lùi về lucide.
@@ -35,8 +34,6 @@
    * t: { id, theme, name }
    * opts.cardClass  class thêm cho vỏ thẻ (dải trang chủ dùng .cx-tplcard).
    * opts.tagLabel   nhãn danh mục — không truyền thì thẻ không có hàng nhãn.
-   * opts.fav        true/false = hiện sao yêu thích và trạng thái của nó;
-   *                 bỏ qua (undefined) = trang không có chức năng này.
    * opts.ai         true = hiện nút "Tạo với AI" (handler onAi).
    */
   function cardHTML(t, opts = {}) {
@@ -44,15 +41,9 @@
     const tag = opts.tagLabel
       ? `<span class="tt-chip">${ICON_TAG}${esc(opts.tagLabel)}</span>`
       : "";
-    const fav =
-      opts.fav === undefined
-        ? ""
-        : `<button type="button" class="tt-fav${opts.fav ? " is-on" : ""}" aria-pressed="${!!opts.fav}"
-                   aria-label="Lưu vào yêu thích" data-tpl-act="fav">${ICON_FAV}</button>`;
     // Hàng nhãn ĐÈ lên ảnh (ảnh tràn hết bề ngang thẻ nên không còn dải trống ở
     // trên); rỗng thì bỏ hẳn, không để một hàng trong suốt ăn cú bấm xem trước.
-    const tagrow =
-      tag || fav ? `<div class="tt-tagrow">${tag}${fav}</div>` : "";
+    const tagrow = tag ? `<div class="tt-tagrow">${tag}</div>` : "";
     const ai = opts.ai
       ? `<button type="button" class="tt-ai" data-tpl-act="ai" aria-label="Tạo thiệp với AI bằng mẫu ${name}">
            <span class="tt-ai-ico">${iconAi()}</span><span class="tt-ai-t">Tạo với AI</span>
@@ -81,7 +72,7 @@
   /**
    * Gắn hành vi cho MỌI thẻ trong `root` (kể cả thẻ chèn sau) — gọi một lần cho
    * mỗi khung chứa. Mỗi handler nhận (id, theme, article).
-   * handlers: { onPreview, onUse, onFav, onAi }
+   * handlers: { onPreview, onUse, onAi }
    */
   function bind(root, handlers = {}) {
     if (!root || root.dataset.tplBound) return;
@@ -91,9 +82,9 @@
       const card = el.closest(".tt-card");
       if (!card) return;
       const act = el.dataset.tplAct;
-      const fn = { preview: "onPreview", use: "onUse", fav: "onFav", ai: "onAi" }[act];
+      const fn = { preview: "onPreview", use: "onUse", ai: "onAi" }[act];
       if (!handlers[fn]) return;
-      // Sao yêu thích và cặp nút nằm trong .tt-media / thân thẻ → chặn để cú bấm
+      // Cặp nút nằm trong thân thẻ → chặn để cú bấm
       // không chạy tiếp thành "xem trước".
       ev.stopPropagation();
       handlers[fn](card.dataset.id, card.dataset.theme, card, ev);
@@ -105,7 +96,7 @@
     });
 
     // Ảnh là vùng bấm (role="button") nên phải nhận cả Enter/Space. Chỉ khi chính
-    // ảnh đang focus — nút con (sao, Tạo với AI) là <button> thật, tự có phím.
+    // ảnh đang focus — nút con (Tạo với AI) là <button> thật, tự có phím.
     root.addEventListener("keydown", (ev) => {
       if (ev.key !== "Enter" && ev.key !== " ") return;
       const el = ev.target;

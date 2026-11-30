@@ -48,7 +48,7 @@ const stNum = (n) => Number(n || 0).toLocaleString("vi-VN");
 const stVnd = (n) => `${stNum(n)}đ`;
 const stPct = (a, b) => (b ? `${Math.round((a / b) * 1000) / 10}%`.replace(".", ",") : "0%");
 const stDate = (t) => (t ? new Date(t).toLocaleDateString("vi-VN") : "");
-const stCap = () => stData?.view_cap || 200;
+const stCap = () => stData?.view_cap || 120;
 
 async function stLoad() {
   stEl("st-updated").textContent = "Đang tải số liệu…";

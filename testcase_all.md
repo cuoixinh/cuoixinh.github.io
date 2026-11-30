@@ -503,7 +503,7 @@ sẵn ở `/opt/pw-browsers`. Mỗi luồng chụp ảnh màn cuối để so s�
 
 | ID       | Kịch bản                                   | Bước                                                                   | Kỳ vọng                                                                                     | Ưu tiên |
 | -------- | ------------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------- |
-| M-TPL-01 | Trang `/theme-template`                    | Mở, lọc theo danh mục, bấm yêu thích                                   | Lưới thẻ giống dải ở trang chủ (cùng component), lọc đúng                                   | P1      |
+| M-TPL-01 | Trang `/theme-template`                    | Mở, lọc theo danh mục                                                  | Lưới thẻ giống dải ở trang chủ (cùng component), lọc đúng                                   | P1      |
 | M-TPL-02 | Xem thử mẫu trên desktop                   | Mở xem thử                                                             | Có khung điện thoại + chrome giả lập (quay lại · tên · menu), QR mở trên mobile góc màn     | P1      |
 | M-TPL-03 | Xem thử mẫu trên mobile                    | Mở từ điện thoại                                                       | Thiệp chiếm trọn màn, có nút "Dùng mẫu này"                                                 | P1      |
 | M-TPL-04 | Dùng mẫu khi chưa có nháp                  | Bấm "Dùng mẫu này"                                                     | Tạo nháp mới, vào thẳng Thiết lập với mẫu đó                                                | P0      |
@@ -511,8 +511,7 @@ sẵn ở `/opt/pw-browsers`. Mỗi luồng chụp ảnh màn cuối để so s�
 | M-TPL-06 | Nháp dở là thiệp đã xuất bản               | Bấm "Tạo thiệp"                                                        | Không đưa thiệp đã xuất bản vào hộp "đang viết dở"                                          | P1      |
 | M-TPL-07 | Bảng đề xuất mẫu khác                      | Cuộn tới mục Hộp mừng trong bản xem thử                                | Bảng đề xuất bung đúng tại selector `suggest` của mẫu                                       | P2      |
 | M-TPL-08 | Tìm kiếm không dấu                        | Gõ "co dien", "TOI GIAN"                                            | Ra đúng mẫu "cổ điển", "tối giản"                                                          | P2      |
-| M-TPL-09 | Lọc danh mục + chỉ mẫu yêu thích          | Mở popover lọc, chọn danh mục; bật "Yêu thích"                        | Chấm báo đang lọc hiện; kết quả đúng; tắt lọc về đủ danh sách                                   | P2      |
-| M-TPL-10 | Yêu thích                                 | Bấm tim trên 2 mẫu, tải lại, sang trang chủ                            | Giữ sau khi tải lại; ô đếm "Yêu thích" ở navbar đúng số                                        | P2      |
+| M-TPL-09 | Lọc danh mục                               | Mở popover lọc, chọn danh mục                                          | Chấm báo đang lọc hiện; kết quả đúng; tắt lọc về đủ danh sách                                   | P2      |
 | M-TPL-11 | Bản xem thử dùng dữ liệu mẫu              | Mở mẫu không `?slug=`                                                  | Hiện dữ liệu mẫu + ảnh mẫu của đúng mẫu đó (`assets/data-template/<mẫu>/`), lời chúc demo       | P1      |
 | M-TPL-12 | Thao tác bị chặn ở bản xem thử            | Bấm RSVP, gửi lời chúc, lưu QR trong bản xem thử                       | Hiện thông báo "đây là bản xem thử", không gọi API                                             | P1      |
 
