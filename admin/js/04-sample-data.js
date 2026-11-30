@@ -539,7 +539,7 @@ function siSetContentDate(name, value, lunarName) {
   if (!siData?.content) return;
   siData.content[name] = value;
 
-  // formatLunarDate() nạp từ invitation-setup/js/09-lunar.js (thuần tính toán).
+  // formatLunarDate() nạp từ core/helpers/lunar-helper.js (thuần tính toán).
   if (lunarName && typeof formatLunarDate === "function") {
     const lunar = value ? `Tức ngày ${formatLunarDate(value)}` : "";
     siData.content[lunarName] = lunar;

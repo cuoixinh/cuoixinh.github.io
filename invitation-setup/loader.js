@@ -106,7 +106,7 @@
     "js/06-draft-save.js",
     "js/07-excel-import.js",
     "js/08-bank-quote.js",
-    "js/09-lunar.js",
+    "../core/helpers/lunar-helper.js",
     "js/10-images.js",
     "js/11-youtube.js",
     "js/12-uploads.js",
