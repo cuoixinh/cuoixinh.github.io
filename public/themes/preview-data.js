@@ -1,21 +1,80 @@
 // Preview data for wedding template
-const today = new Date();
-const ceremonyDate = new Date(today);
-ceremonyDate.setDate(today.getDate() + 30);
 
-const groomPartyDate = new Date(today);
-groomPartyDate.setDate(today.getDate() + 29);
+// TUẦN CƯỚI CỦA MỌI DỮ LIỆU MẪU. Ngày lễ mỗi mẫu rơi đúng THỨ của nó (lấy từ ngày trong data.json)
+// trong 7 ngày tính từ đây, tiệc giữ khoảng cách với lễ; ngày âm tính lại theo kiểu viết của mẫu,
+// ngày dd/mm/yyyy viết trong lời (hạn phản hồi…) dời theo. CHỈ dữ liệu mẫu: thiệp thật (?slug=) và
+// bản nháp đang soạn (source=live) không qua đây. Đổi bằng nút "Đổi ngày & scan" ở tab Templates của
+// admin (scan server scripts/server.js ghi ĐÚNG dòng dưới — giữ nguyên dạng dòng — rồi chụp lại ảnh
+// mẫu, vì ảnh chụp từ chính bản xem thử); deploy thì đổi CX_VERSION.
+const CX_DEMO_WEEK = "2027-02-15";
 
-const bridePartyDate = new Date(today);
-bridePartyDate.setDate(today.getDate() + 29);
+// Ngày mặc định khi mẫu chưa có data.json — chỉ để biết thứ (lễ Chủ nhật, tiệc thứ Bảy).
+const ceremonyDateStr = "2027-02-21";
+const groomPartyDateStr = "2027-02-20";
+const bridePartyDateStr = "2027-02-20";
 
-const ceremonyDateStr = ceremonyDate.toISOString().split("T")[0];
-const groomPartyDateStr = groomPartyDate.toISOString().split("T")[0];
-const bridePartyDateStr = bridePartyDate.toISOString().split("T")[0];
+const CX_DEMO_DATE_KEYS = ["ceremony", "groom_party", "bride_party"];
+const _cxDay = 86400000;
+const _cxUtc = (str) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || ""));
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN;
+};
+const _cxIso = (t) => new Date(t).toISOString().slice(0, 10);
 
-const lunarYear = "Bính Ngọ";
-function lunarStr(d) {
-  return `Ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${lunarYear}`;
+// Bộ đổi âm lịch dùng chung (core/helpers/lunar-helper.js) — trang thiệp không nạp sẵn nên nạp
+// lúc cần; hỏng thì trả false (ngày âm bỏ trống, đừng hiện ngày âm của ngày khác).
+let _cxLunarReq = null;
+function _cxLunarReady() {
+  if (typeof convertSolar2Lunar === "function") return Promise.resolve(true);
+  _cxLunarReq ||= new Promise((ok) => {
+    const el = document.createElement("script");
+    const v = typeof CX_VERSION !== "undefined" ? `?v=${CX_VERSION}` : "";
+    el.src = `/core/helpers/lunar-helper.js${v}`;
+    el.onload = () => ok(typeof convertSolar2Lunar === "function");
+    el.onerror = () => ok(false);
+    document.head.appendChild(el);
+  });
+  return _cxLunarReq;
+}
+
+// Ngày âm của `iso` viết theo kiểu của chuỗi cũ: giữ phần chữ đứng trước số ("Tức ngày ",
+// "Ngày "), tháng 1 viết "Giêng" nếu mẫu viết vậy.
+function _cxLunarLike(old, iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const L = convertSolar2Lunar(d, m, y, 7);
+  const lead = (/^\D*/.exec(old) || [""])[0] || "Tức ngày ";
+  const month = L.month === 1 && /Giêng/.test(old) ? "Giêng" : L.month;
+  return `${lead}${L.day} tháng ${month}${L.leap ? " nhuận" : ""} năm ${getCanChi(L.year)}`;
+}
+
+async function cxShiftDemoDates(w) {
+  const cer = _cxUtc(w.ceremony_date);
+  const anchor = isNaN(cer) ? Math.min(...CX_DEMO_DATE_KEYS.map((k) => _cxUtc(w[`${k}_date`])).filter((t) => !isNaN(t))) : cer;
+  const week = _cxUtc(CX_DEMO_WEEK);
+  if (!isFinite(anchor) || isNaN(week)) return;
+  const dow = (t) => new Date(t).getUTCDay();
+  const shift = week + ((dow(anchor) - dow(week) + 7) % 7) * _cxDay - anchor;
+  const lunarOk = await _cxLunarReady();
+  CX_DEMO_DATE_KEYS.forEach((k) => {
+    const t = _cxUtc(w[`${k}_date`]);
+    if (isNaN(t)) return;
+    const iso = _cxIso(t + shift);
+    w[`${k}_date`] = iso;
+    const lk = `${k}_lunar`;
+    if (w[lk]) w[lk] = lunarOk ? _cxLunarLike(w[lk], iso) : "";
+  });
+  // Ngày viết thẳng trong lời của mẫu: 10/12/2026 · 10.12.2026 (giữ dấu ngăn + số 0 đứng đầu).
+  const re = /\b(\d{1,2})([/.])(\d{1,2})\2(20\d{2})\b/g;
+  Object.keys(w).forEach((k) => {
+    if (typeof w[k] !== "string" || /_(date|lunar|url)$/.test(k)) return;
+    w[k] = w[k].replace(re, (all, d, sep, m, y) => {
+      const t = Date.UTC(+y, +m - 1, +d);
+      if (isNaN(t) || +m > 12 || +d > 31) return all;
+      const n = new Date(t + shift);
+      const pad = (v, like) => String(v).padStart(like.length, "0");
+      return `${pad(n.getUTCDate(), d)}${sep}${pad(n.getUTCMonth() + 1, m)}${sep}${n.getUTCFullYear()}`;
+    });
+  });
 }
 
 // Nhận diện theme hiện tại từ URL (vd .../public/themes/romantic-gold/index.html)
@@ -145,7 +204,7 @@ async function cxPreviewWedding() {
     // --- Lễ thành hôn ---
     ceremony_date: ceremonyDateStr,
     ceremony_time: "10:00",
-    ceremony_lunar: lunarStr(ceremonyDate),
+    ceremony_lunar: "Tức ngày",
     ceremony_name: "Lễ Thành Hôn",
     ceremony_location: "Chu Trần, Yên Lãng, Hà Nội",
     ceremony_map_embed_url:
@@ -160,7 +219,7 @@ async function cxPreviewWedding() {
     // --- Tiệc nhà trai ---
     groom_party_date: groomPartyDateStr,
     groom_party_time: "18:00",
-    groom_party_lunar: lunarStr(groomPartyDate),
+    groom_party_lunar: "Tức ngày",
     groom_party_location: "Chu Trần, Yên Lãng, Hà Nội",
     groom_party_show_location: true,
     groom_party_map_embed_url:
@@ -169,7 +228,7 @@ async function cxPreviewWedding() {
     // --- Tiệc nhà gái ---
     bride_party_date: bridePartyDateStr,
     bride_party_time: "17:00",
-    bride_party_lunar: lunarStr(bridePartyDate),
+    bride_party_lunar: "Tức ngày",
     bride_party_location: "Tư gia nhà gái — Tân Trường, Mao Điền, Hải Phòng",
     bride_party_show_location: true,
     bride_party_map_embed_url:
@@ -272,6 +331,7 @@ async function cxPreviewWedding() {
     applyThemeSampleImages(w, sample, theme);
     applyThemeSampleContent(w, sample);
   }
+  await cxShiftDemoDates(w);
 
   return w;
 }

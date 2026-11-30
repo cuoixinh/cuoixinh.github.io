@@ -7,6 +7,7 @@
   /* Khai mặc định ở ĐÂY chứ đừng viết var(--cx-prog, 0%) tại chỗ dùng: cssnano
      rút "0%" trong fallback thành "0" trần. */
   --cx-prog: 0%;
+  --cx-prog-buf: 0%;
   --cx-prog-knob: 16px;
 
   /* Tâm núm nằm ĐÚNG vị trí giá trị nên nửa núm thò ra ngoài track ở hai mốc
@@ -88,6 +89,17 @@
   width: 1px;
   height: 16px;
   border: 0;
+}
+
+/* Dải "đã tải" (cờ .is-buf, bề rộng --cx-prog-buf do trang đặt) nằm dưới phần đã chọn — như
+   thanh đệm của trình phát video. */
+.cx-prog.is-buf .cx-prog-track::before {
+  content: "";
+
+  @apply pointer-events-none absolute inset-y-0 left-0 rounded-full bg-rose-200;
+
+  width: var(--cx-prog-buf);
+  transition: width 0.2s linear;
 }
 
 /* Tắt: giữ nguyên chỗ để hàng không nhảy, chỉ mờ đi và không bắt được chuột.

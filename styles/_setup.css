@@ -2902,6 +2902,23 @@ button.cx-ls-thumb {
   }
 }
 
+/* Đang tải file bài thư viện (cờ .is-loading do _musicLoadShow): dòng "Đang tải bài… 45%" đứng
+   vào chỗ nút "Lấy vị trí đang nghe". */
+.cx-song-load {
+  @apply text-[12px] font-semibold tabular-nums text-rose-500;
+
+  display: none;
+}
+
+.cx-song-start.is-loading .cx-song-load {
+  display: inline;
+}
+
+.cx-song-start.is-loading #music-start-grab {
+  position: absolute;
+  visibility: hidden;
+}
+
 /* Thanh kéo giây bắt đầu (CXProgress): số m:ss rộng hơn số % mặc định. */
 .cx-music-start {
   @apply flex;

@@ -1302,6 +1302,68 @@ function cxMusicLibrary() {
   return _cxLibReq;
 }
 
+// Đọc trọn thân phản hồi thành Blob; onHead(dur) nhận độ dài mp3 ngay khi đủ byte đầu
+// (content-length + khung đầu), onProg(0..1) nhận tiến độ tải. alive() trả false = trình phát
+// đã huỷ → bỏ tải, trả null.
+async function _cxReadAudio(res, alive, onHead, onProg) {
+  const reader = res.body?.getReader?.();
+  if (!reader) return res.blob();
+  const size = Number(res.headers.get("content-length")) || 0;
+  const parts = [];
+  let got = 0;
+  let next = onHead && size ? 16384 : Infinity; // ngưỡng thử đọc độ dài (nhân đôi mỗi lần trượt)
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (!alive()) {
+      reader.cancel().catch(() => {});
+      return null;
+    }
+    if (done) break;
+    parts.push(value);
+    got += value.length;
+    if (onProg && size) onProg(Math.min(1, got / size));
+    if (got < next) continue;
+    const head = new Uint8Array(got);
+    parts.reduce((o, c) => (head.set(c, o), o + c.length), 0);
+    const dur = cxMp3Duration(head, size);
+    if (dur) {
+      next = Infinity;
+      onHead(dur);
+    } else next = got > 4194304 ? Infinity : got * 2;
+  }
+  return new Blob(parts, { type: res.headers.get("content-type") || "audio/mpeg" });
+}
+
+// Độ dài (giây) của file mp3 từ các byte đầu + tổng cỡ file: khung Xing/Info/VBRI nếu có (VBR),
+// không thì tính theo bitrate khung đầu (CBR). 0 = chưa đủ byte / không phải MPEG Layer III.
+function cxMp3Duration(u8, size) {
+  let i = 0;
+  if (u8[0] === 0x49 && u8[1] === 0x44 && u8[2] === 0x33) {
+    i = 10 + ((u8[6] & 127) << 21 | (u8[7] & 127) << 14 | (u8[8] & 127) << 7 | (u8[9] & 127));
+    if (u8[5] & 0x10) i += 10;
+  }
+  const BR1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  const BR2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  const be32 = (o) => ((u8[o] << 24) | (u8[o + 1] << 16) | (u8[o + 2] << 8) | u8[o + 3]) >>> 0;
+  const tag = (o, t) => [...t].every((c, k) => u8[o + k] === c.charCodeAt(0));
+  for (const end = Math.min(u8.length - 200, i + 65536); i < end; i++) {
+    if (u8[i] !== 0xff || (u8[i + 1] & 0xe0) !== 0xe0) continue;
+    const ver = (u8[i + 1] >> 3) & 3; // 3 = MPEG1, 2 = MPEG2, 0 = MPEG2.5
+    const bri = u8[i + 2] >> 4;
+    const sri = (u8[i + 2] >> 2) & 3;
+    if (ver === 1 || ((u8[i + 1] >> 1) & 3) !== 1 || !bri || bri === 15 || sri === 3) continue;
+    const v1 = ver === 3;
+    const rate = [44100, 48000, 32000][sri] / (v1 ? 1 : ver === 2 ? 2 : 4);
+    const spf = v1 ? 1152 : 576;
+    const mono = u8[i + 3] >> 6 === 3;
+    const x = i + 4 + (v1 ? (mono ? 17 : 32) : mono ? 9 : 17);
+    if ((tag(x, "Xing") || tag(x, "Info")) && u8[x + 7] & 1) return (be32(x + 8) * spf) / rate;
+    if (tag(i + 36, "VBRI")) return (be32(i + 50) * spf) / rate;
+    return size > i ? ((size - i) * 8) / ((v1 ? BR1 : BR2)[bri] * 1000) : 0;
+  }
+  return 0;
+}
+
 // Thẻ <audio> mặc áo của YT.Player (đúng những lệnh trình phát nhạc của thiệp + trang Thiết
 // lập dùng) để nhạc thư viện đi chung một luồng với YouTube. Sự kiện báo theo mã YT.PlayerState.
 const CX_PLAYER_STATE = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
@@ -1434,6 +1496,139 @@ function cxAudioPlayer(src, opts = {}) {
       });
   }
   setTimeout(() => opts.onReady?.({ target: p }), 0);
+  return p;
+}
+
+// Trình nghe thử bài thư viện của trang Thiết lập (cùng bộ lệnh kiểu YT.Player như cxAudioPlayer):
+// tải trọn file rồi GIẢI MÃ sẵn bằng Web Audio, bấm phát là chạy ngay đúng giây `at` (start(0, at)).
+// Không dùng <audio> vì Safari iPhone không nạp media trước cú bấm, tua lúc vừa nạp hay bị bỏ và
+// mẹo câm-chờ-tua làm phải bấm vài lần. opts: start, onProgress(0..1), onMeta(dur, 0 = hỏng),
+// onFile() (đã phát được), onStateChange({data}). Mọi trình phát dùng chung MỘT AudioContext.
+let _cxActx = null;
+function cxBufferPlayer(src, opts = {}) {
+  const S = CX_PLAYER_STATE;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  // Bộ giải mã đổi về tần số của context: 22,05 kHz là đủ nghe thử, tốn nửa bộ nhớ (bài 4 phút ≈ 40 MB).
+  if (!_cxActx) {
+    try {
+      _cxActx = new AC({ sampleRate: 22050 });
+    } catch (e) {
+      _cxActx = new AC();
+    }
+  }
+  const ctx = _cxActx;
+  const gain = ctx.createGain();
+  gain.connect(ctx.destination);
+  let state = S.UNSTARTED;
+  let at = Math.max(0, opts.start || 0); // giây phát tiếp (lúc không phát)
+  let buf = null;
+  let node = null;
+  let t0 = 0; // ctx.currentTime ứng với giây 0 của bài khi đang phát
+  let want = false;
+  let alive = true;
+  let estDur = 0;
+  let metaSent = false;
+  const meta = (d) => {
+    if (metaSent) return;
+    metaSent = true;
+    opts.onMeta?.(d);
+  };
+  const fire = (s) => {
+    state = s;
+    opts.onStateChange?.({ target: p, data: s });
+  };
+  const dur = () => (buf ? buf.duration : estDur);
+  const now = () => (node ? Math.min(dur() || Infinity, Math.max(0, ctx.currentTime - t0)) : at);
+  const stop = () => {
+    if (!node) return;
+    const n = node;
+    node = null;
+    n.onended = null;
+    try {
+      n.stop();
+    } catch (e) {}
+    n.disconnect();
+  };
+  const start = () => {
+    stop();
+    if (dur() && at >= dur() - 0.25) at = 0;
+    const n = ctx.createBufferSource();
+    n.buffer = buf;
+    n.connect(gain);
+    n.onended = () => {
+      if (node !== n) return;
+      node = null;
+      at = 0;
+      want = false;
+      fire(S.ENDED);
+    };
+    n.start(0, at);
+    t0 = ctx.currentTime - at;
+    node = n;
+    fire(S.PLAYING);
+  };
+  const p = {
+    playVideo() {
+      want = true;
+      // Phải gọi NGAY trong cú chạm: Safari chỉ cho context chạy khi người dùng bấm. Chế độ "playback"
+      // để iPhone gạt im lặng vẫn nghe được (Web Audio mặc định theo công tắc đó).
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = "playback";
+      } catch (e) {}
+      if (ctx.state !== "running") ctx.resume().catch(() => {});
+      if (!buf) return fire(S.BUFFERING);
+      start();
+    },
+    pauseVideo() {
+      want = false;
+      if (node) at = now();
+      stop();
+      if (state !== S.UNSTARTED) fire(S.PAUSED);
+    },
+    seekTo(sec) {
+      at = Math.max(0, Math.min(sec || 0, dur() ? dur() - 0.25 : Infinity));
+      if (node) start();
+    },
+    cueVideoById(o) {
+      want = false;
+      stop();
+      at = Math.max(0, o?.startSeconds || 0);
+    },
+    setVolume(v) {
+      gain.gain.value = Math.max(0, Math.min(1, (Number(v) || 0) / 100));
+    },
+    getCurrentTime: now,
+    getDuration: dur,
+    getPlayerState: () => state,
+    destroy() {
+      alive = false;
+      want = false;
+      stop();
+      gain.disconnect();
+    },
+  };
+  fetch(src)
+    .then((r) => (r.ok ? _cxReadAudio(r, () => alive, (d) => (estDur = d) && meta(d), (f) => opts.onProgress?.(f * 0.95)) : Promise.reject(new Error("HTTP " + r.status))))
+    .then((b) => b && b.arrayBuffer())
+    .then((ab) => ab && new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)))
+    .then((decoded) => {
+      if (!alive || !decoded) return;
+      buf = decoded;
+      at = Math.min(at, Math.max(0, buf.duration - 1));
+      meta(buf.duration);
+      opts.onFile?.();
+      if (want) start(); // đã bấm phát lúc đang tải: context đã được mở trong cú bấm đó
+    })
+    .catch((e) => {
+      console.error("cxBufferPlayer: không tải/giải mã được file nhạc", e);
+      if (!alive) return;
+      meta(0);
+      opts.onFile?.();
+      if (want) {
+        want = false;
+        fire(S.PAUSED);
+      }
+    });
   return p;
 }
 

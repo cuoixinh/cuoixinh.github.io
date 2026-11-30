@@ -1,9 +1,5 @@
-// Chuyển đổi và hiển thị ngày âm lịch.
-//
-// Tách từ index.js (dòng 2071–2264 bản gốc). Thứ tự nạp khai báo ở loader.js.
-
-// ============= LUNAR CALENDAR FUNCTIONS =============
-// Thuật toán chuyển đổi âm lịch của Hồ Ngọc Đức
+// Đổi ngày dương → âm lịch (thuật toán Hồ Ngọc Đức), thuần tính toán, không chạm DOM. Dùng ở trang
+// Thiết lập + admin (nạp trong SCRIPTS của loader) và bản xem thử mẫu (preview-data.js nạp động).
 
 function jdFromDate(dd, mm, yy) {
   const a = Math.floor((14 - mm) / 12);

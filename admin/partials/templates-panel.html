@@ -50,6 +50,29 @@
       </div>
     </div>
 
+    <!-- Tuần cưới của dữ liệu mẫu (CX_DEMO_WEEK ở public/themes/preview-data.js): ghi qua scan server
+         rồi chụp lại ảnh mọi mẫu trong danh sách — xem tplApplyDemoWeek() ở 02-templates.js. -->
+    <div
+      class="px-3 sm:px-4 md:px-6 py-3 border-b border-gray-100 flex flex-wrap items-center gap-x-4 gap-y-2"
+    >
+      <div class="min-w-0 flex-1">
+        <p class="text-xs font-medium text-gray-700">Ngày cưới thiệp mẫu</p>
+        <p id="tpl-week-status" class="text-xs text-gray-500 mt-0.5">
+          Mỗi mẫu rơi đúng thứ của nó trong 7 ngày tính từ ngày chọn
+        </p>
+      </div>
+      <input
+        id="tpl-week"
+        type="date"
+        aria-label="Tuần cưới của thiệp mẫu (ngày bắt đầu)"
+        class="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs"
+      />
+      <x-button id="tpl-week-btn" size="sm" onclick="tplApplyDemoWeek()">
+        <i data-lucide="calendar" style="width: 16px; height: 16px"></i>
+        Đổi ngày &amp; scan
+      </x-button>
+    </div>
+
     <!-- Ghi CHANGELOG thay vì ghi thẳng DB: Thêm/Sửa/Xoá mẫu đều sinh một file
          .sql trong changelogs/RC<mới nhất>/data/ để chạy tay trên CẢ hai môi trường. Cần File
          System Access API (Chrome/Edge) — xem tplInitChangelog() ở 02-templates.js. -->

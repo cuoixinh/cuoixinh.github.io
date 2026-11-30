@@ -198,7 +198,7 @@
             </div>
             <!-- Giây bắt đầu phát: ghi vào tham số `t` của #music-url-input (cxYtWithStart),
                  nên các ô ở đây KHÔNG có name. Thanh kéo cần độ dài bài từ trình phát thử
-                 (bài thư viện: tải trọn file, cxAudioPlayer `whole`); video chặn nhúng thì
+                 (bài thư viện: tải trọn file, cxBufferPlayer); video chặn nhúng thì
                  lùi về ô nhập tay. -->
             <div class="cx-song-start">
               <div id="music-start-actions" class="shrink-0">
@@ -231,6 +231,8 @@
                   >
                     Lấy vị trí đang nghe
                   </x-button>
+                  <!-- Thay chỗ nút "Lấy vị trí" trong lúc tải file bài thư viện (_musicLoadShow). -->
+                  <span id="music-load-note" class="cx-song-load" aria-live="polite"></span>
                 </div>
                 <div id="music-start-slider" class="cx-music-start">
                   <!-- CXProgress bọc thành thanh kéo mảnh, số m:ss hiện bên phải. -->
