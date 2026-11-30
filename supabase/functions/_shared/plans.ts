@@ -12,7 +12,7 @@ export const PLANS: Record<PlanId, {
 }> = {
   basic: { months: 6, add: 0, addOriginal: 0, sides: 1, rank: 0, label: 'Cơ bản' },
   '6m': { months: 6, add: 30000, addOriginal: 40000, sides: 2, rank: 1, label: 'Premium' },
-  lifetime: { months: null, add: 60000, addOriginal: 90000, sides: 2, rank: 2, label: 'Forever' },
+  lifetime: { months: null, add: 60000, addOriginal: 90000, sides: 2, rank: 2, label: 'Vĩnh viễn' },
 }
 
 export const PLAN_IDS = Object.keys(PLANS) as PlanId[]

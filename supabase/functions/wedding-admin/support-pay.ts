@@ -236,7 +236,7 @@ export async function handleSupportPay(
     if (!quote?.available) {
       return json({
         error: quote?.reason === 'too_late'
-          ? 'Gói này đã quá hạn để nâng, chọn Forever'
+          ? 'Gói này đã quá hạn để nâng, chọn Vĩnh viễn'
           : 'Thiệp đang ở gói này hoặc gói cao hơn',
       }, 409)
     }

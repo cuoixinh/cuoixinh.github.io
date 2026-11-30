@@ -3140,13 +3140,6 @@ html.cx-landing {
 .prc-sheet .cx-ord-plan.animate-pulse {
   background: rgb(var(--surface-tint-rgb));
 }
-.prc-note {
-  margin: 12px 0 0;
-  text-align: center;
-  font-size: 12px;
-  line-height: 1.5;
-  color: rgb(var(--text-caption-rgb));
-}
 
 /* ══ HỎI ĐÁP (#faq) ═══════════════════════════════════════════════════════
    Danh sách <details> gập/mở bằng trình duyệt (không JS). Nền cùng màu #pricing

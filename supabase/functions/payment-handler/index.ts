@@ -482,7 +482,7 @@ async function handleCreatePayment(req: Request, supabaseClient: any, log: Logge
         error: !quote
           ? "Gói không hợp lệ, vui lòng chọn lại gói"
           : quote.reason === "too_late"
-            ? "Gói này đã quá hạn để nâng, vui lòng chọn gói Forever"
+            ? "Gói này đã quá hạn để nâng, vui lòng chọn gói Vĩnh viễn"
             : "Thiệp đang ở gói này hoặc gói cao hơn",
         code: "PLAN_UNAVAILABLE",
       }), { status: 409, headers: JSON_HEADERS });

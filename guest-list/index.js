@@ -68,7 +68,7 @@ function _glTag(w) {
     trial: ["trial", "clock", `Dùng thử · còn ${Math.min(_glDays(w.expires_at || 0), CONFIG.trialDays)} ngày`],
     expired: ["due", "clock-alert", w.free_side ? "Hết hạn gói Free" : "Hết hạn dùng thử"],
     free: ["trial", "gift", `Free · còn ${Math.min(_glDays(w.expires_at || 0), CONFIG.freePlanDays)} ngày`],
-    active: ["live", "badge-check", "Đã thanh toán · Forever"],
+    active: ["live", "badge-check", "Đã thanh toán · Vĩnh viễn"],
     plan: [soon ? "trial" : "live", "badge-check", `Đã thanh toán · ${planName}`],
     planExpired: ["due", "clock-alert", `Hết hạn gói ${planName}`],
   }[state];

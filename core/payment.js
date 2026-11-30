@@ -1929,16 +1929,19 @@
   }
 
   // Markup bảng so sánh, dùng chung với bảng giá trang chủ (js/section-pricing.js).
-  // `cols` = [{id, label, months, sides, available}], `pick` = tên hàm toàn cục nhận id gói.
+  // `cols` = [{id, label, months, sides, available}], `pick` = tên hàm toàn cục nhận id gói
+  // (bỏ trống thì tiêu đề cột chỉ là chữ, không bấm chọn được).
   // Mỗi quyền lợi là một <tbody>: dòng tên chạy hết bề ngang + dòng một ô cho mỗi gói.
   function _compareHTML(cols, pick) {
     const n = cols.length;
     const head = cols
       .map(
         (p) =>
-          `<th scope="col"><button type="button" class="cx-ord-cmp-pick"` +
-          (p.available ? ` onclick="${pick}('${p.id}')"` : " disabled") +
-          `>${p.label}</button></th>`,
+          !pick
+            ? `<th scope="col"><span class="cx-ord-cmp-pick">${p.label}</span></th>`
+            : `<th scope="col"><button type="button" class="cx-ord-cmp-pick"` +
+              (p.available ? ` onclick="${pick}('${p.id}')"` : " disabled") +
+              `>${p.label}</button></th>`,
       )
       .join("");
     // `lim` = ô tô đậm kiểu giới hạn — chỉ khi nó thật sự kém gói mở đủ.
@@ -1978,7 +1981,7 @@
     const body = _CMP_GROUPS.map((g) => {
       const rows = _CMP_ROWS.map((r, i) => ((r.group || _CMP_GROUPS[0].id) === g.id ? row(r, i) : "")).join("");
       return rows
-        ? `<tbody class="cx-ord-cmp-grp"><tr><th colspan="${n}"><span class="cx-ord-cmp-g">${g.label}</span></th></tr></tbody>${rows}`
+        ? `<tbody class="cx-ord-cmp-grp"><tr><th colspan="${n}" aria-label="${g.label}"><span class="cx-ord-cmp-g"></span></th></tr></tbody>${rows}`
         : "";
     }).join("");
     return (
@@ -2033,11 +2036,15 @@
 
   // Markup một thẻ gói, dùng chung với bảng giá trang chủ (js/section-pricing.js).
   // `o` = {id, on, disabled, title, badge, name, price (HTML), was (số), sub, pick}.
+  // Không có `o.pick` (bảng giá trang chủ) thì thẻ chỉ để xem: <div>, không chọn được.
   function _planCardHTML(o) {
     const was = o.was ? (o.was / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "k" : "";
+    const tag = o.pick ? "button" : "div";
     return (
-      `<button type="button" role="radio" aria-checked="${!!o.on}" class="cx-ord-plan${o.on ? " is-on" : ""}"` +
-      (o.disabled ? " disabled" : ` onclick="${o.pick}('${o.id}')"`) +
+      (o.pick
+        ? `<button type="button" role="radio" aria-checked="${!!o.on}" class="cx-ord-plan${o.on ? " is-on" : ""}"` +
+          (o.disabled ? " disabled" : ` onclick="${o.pick}('${o.id}')"`)
+        : '<div class="cx-ord-plan is-static" role="listitem"') +
       (o.title ? ` title="${o.title}"` : "") +
       ">" +
       (o.badge ? `<span class="cx-ord-plan-badge">${o.badge}</span>` : "") +
@@ -2045,12 +2052,11 @@
       `<span class="cx-ord-plan-price">${o.price}</span>` +
       (was ? `<s class="cx-ord-plan-was">${was}</s>` : "") +
       (o.sub ? `<span class="cx-ord-plan-sub">${o.sub}</span>` : "") +
-      "</button>"
+      `</${tag}>`
     );
   }
-  // Tên gói trên thẻ: gói trọn đời thêm icon ∞.
-  const _planName = (p) =>
-    p.months ? p.label : `<i data-lucide="infinity" style="width:12px;height:12px"></i>${p.label}`;
+  // Tên gói trên thẻ.
+  const _planName = (p) => p.label;
   window.cxPriceK = _priceK;
   window.cxPlanCardHTML = _planCardHTML;
   window.cxPlanName = _planName;

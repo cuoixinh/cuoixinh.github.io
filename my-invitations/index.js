@@ -762,7 +762,7 @@ function cardHTML(c, i) {
 // Câu nhắc hạn dọn dẹp tự động — số ngày lấy ở CONFIG.retention, không viết cứng.
 // Dùng cho tooltip lẫn dải ghim ở đầu trang, nên chỉ là TEXT thuần.
 const UNPAID_KEEP_TEXT = `Thiệp chưa thanh toán sẽ tự động xoá sau ${CONFIG.retention.unpaidDays} ngày kể từ khi hết hạn dùng thử hoặc hết hạn gói Free.`;
-const PLAN_KEEP_TEXT = `Hết hạn gói thì khách mời không mở được thiệp; sau ${CONFIG.retention.planExpiredDays} ngày thiệp sẽ tự động xoá. Nâng lên gói Forever để giữ thiệp mãi mãi.`;
+const PLAN_KEEP_TEXT = `Hết hạn gói thì khách mời không mở được thiệp; sau ${CONFIG.retention.planExpiredDays} ngày thiệp sẽ tự động xoá. Nâng lên gói Vĩnh viễn để giữ thiệp mãi mãi.`;
 const VIEWS_TEXT = `Thiệp chưa thanh toán (dùng thử và gói Free) mở được tổng cộng ${CONFIG.freePlanViews} lượt xem, tính từ lần xuất bản đầu. Hết lượt thì khách mời không mở được thiệp cho tới khi thanh toán.`;
 
 // Nháp trên máy (chưa có bản ghi DB) và nháp đã lưu trên hệ thống có hạn riêng.
@@ -786,7 +786,7 @@ function tagHTML(c, state) {
     freeViews: ["due", "eye-off", "Hết lượt xem gói Free", VIEWS_TEXT],
     freeExpired: ["due", "clock-alert", "Hết hạn gói Free", UNPAID_KEEP_TEXT],
     published: ["due", "credit-card", "Chưa kích hoạt", UNPAID_KEEP_TEXT],
-    active: ["live", "badge-check", "Đã thanh toán · Forever", ""],
+    active: ["live", "badge-check", "Đã thanh toán · Vĩnh viễn", ""],
     // Nói thẳng ĐÃ THANH TOÁN + gói; ngày hết hạn ở dòng gợi ý ngay dưới (hintHTML)
     // để nhãn không dài quá ở khổ điện thoại.
     plan: [soon ? "trial" : "live", "badge-check", `Đã thanh toán · ${planName}`, PLAN_KEEP_TEXT],

@@ -285,7 +285,7 @@ const payDate = (t) => (t ? new Date(t).toLocaleDateString("vi-VN") : "");
 
 function payStatusText(w) {
   if (!w.current_plan) return w.payment_status === "pending" ? "Chưa thanh toán (có đơn PayOS đang chờ)" : "Chưa thanh toán";
-  const label = { lifetime: "Forever", "6m": "Premium", basic: "Cơ bản" }[w.current_plan] || w.current_plan;
+  const label = { lifetime: "Vĩnh viễn", "6m": "Premium", basic: "Cơ bản" }[w.current_plan] || w.current_plan;
   if (!w.plan_expires_at) return `Đã thanh toán — gói ${label}`;
   const over = new Date(w.plan_expires_at).getTime() < Date.now();
   return `Đã thanh toán — gói ${label}, ${over ? "đã hết hạn" : "hạn tới"} ${payDate(w.plan_expires_at)}`;
