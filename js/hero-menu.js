@@ -28,18 +28,35 @@
   if (box) box.classList.toggle("is-solo", box.children.length === 1);
   if (box && !box.children.length) box.remove();
 
-  // Video mẫu của hai thẻ: chỉ chạy khi còn trên màn; máy bật giảm chuyển động thì đứng ở ảnh chờ.
-  const vids = [...document.querySelectorAll(".hero-ill video")];
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    vids.forEach((v) => {
-      v.removeAttribute("autoplay");
-      v.pause();
-    });
-    return;
-  }
-  if (!("IntersectionObserver" in window)) return;
+  // Video mẫu của hai thẻ (data-src): tải TRỌN file thành Blob rồi mới gán src — file tĩnh trên
+  // Cloudflare không trả Range (206) mà Safari iOS đòi Range mới chịu phát video (Chrome thì
+  // không), trỏ thẳng là iPhone đứng mãi ở ảnh chờ. Chỉ chạy khi còn trên màn; máy bật giảm
+  // chuyển động thì không tải, đứng ở ảnh chờ.
+  const vids = [...document.querySelectorAll(".hero-ill video[data-src]")];
+  if (!vids.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const onScreen = new Set();
+  const play = (v) => v.src && onScreen.has(v) && v.play().catch(() => {});
+  // ?v= theo phiên bản: file được trình duyệt giữ 7 ngày (_headers), deploy là lấy bản mới.
+  const ver = typeof CX_VERSION !== "undefined" ? `?v=${encodeURIComponent(CX_VERSION)}` : "";
+  vids.forEach((v) => {
+    const url = v.dataset.src + ver;
+    fetch(url)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+      .then((b) => (v.src = URL.createObjectURL(b)))
+      .catch(() => (v.src = url))
+      .then(() => play(v));
+  });
+  if (!("IntersectionObserver" in window)) return vids.forEach((v) => onScreen.add(v));
   const io = new IntersectionObserver((es) =>
-    es.forEach((e) => (e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause())),
+    es.forEach((e) => {
+      if (e.isIntersecting) {
+        onScreen.add(e.target);
+        play(e.target);
+      } else {
+        onScreen.delete(e.target);
+        e.target.pause();
+      }
+    }),
   );
   vids.forEach((v) => io.observe(v));
 })();

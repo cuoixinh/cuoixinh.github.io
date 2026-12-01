@@ -754,6 +754,8 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 8px;
+  /* Cột lưới không được nở theo tên bố mẹ (không xuống dòng) — tràn để index.js đo mà thu cỡ. */
+  min-width: 0;
 }
 
 .dl-label {
@@ -762,12 +764,17 @@ body {
   color: rgb(var(--dl-wine-ink-rgb));
 }
 
-/* Tên bố mẹ viết hoa toàn bộ (cả danh xưng Ông/Bà) — chữ hoa rộng hơn nên thu cỡ, giãn nhẹ. */
+/* Tên bố mẹ viết hoa toàn bộ (cả danh xưng Ông/Bà) — chữ hoa rộng hơn nên thu cỡ, giãn nhẹ.
+   Mỗi tên luôn MỘT dòng: dài quá cột thì _fitParents (index.js) thu cỡ cả bốn tên cho đều. */
 .dl-parents {
+  align-self: stretch;
+  text-align: center;
   font-size: 14px;
+  font-weight: 700;
   line-height: 1.7;
-  letter-spacing: 1px;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
+  white-space: nowrap;
   color: rgb(var(--cx-heading-rgb));
 }
 
@@ -1711,10 +1718,28 @@ body {
     translate 1.8s cubic-bezier(0.25, 0.8, 0.3, 1);
 }
 
+/* Chữ bay ngang (một vế của cặp hai bên) chỉ trượt ngắn — chữ lao từ tận ngoài mép màn trông giật;
+   ảnh vẫn bay từ ngoài vào. Phải đứng SAU .dl-uv[data-dl-from] và TRƯỚC .dl-uv.dl-uv-in. */
+.dl-uv--t[data-dl-from="l"] {
+  translate: -48px 0;
+}
+
+.dl-uv--t[data-dl-from="r"] {
+  translate: 48px 0;
+}
+
 .dl-uv.dl-uv-in {
   opacity: 1;
   translate: none;
   scale: none;
+}
+
+/* Lịch treo tường (cả tờ: ảnh + lưới ngày) không bay — chỉ hiện rõ dần tại chỗ. */
+.dl-wall.dl-uv,
+.dl-wall.dl-uv[data-dl-from] {
+  translate: none;
+  scale: none;
+  transition: opacity 1.6s ease-out;
 }
 
 .dl-pic--sub.dl-uv,
@@ -1724,6 +1749,19 @@ body {
 
 .dl-trio-pic:nth-child(2).dl-uv {
   transition-delay: 0.15s;
+}
+
+/* Hàng hai bên vào lệch nhịp: nhà gái sau nhà trai; giờ → ngày giữa → năm. */
+#section-family .dl-house + .dl-house.dl-uv {
+  transition-delay: 0.15s;
+}
+
+.dl-when3-mid.dl-uv {
+  transition-delay: 0.12s;
+}
+
+.dl-when3-mid + .dl-when3-side.dl-uv {
+  transition-delay: 0.24s;
 }
 
 /* ── Hiện dần khi cuộn ──

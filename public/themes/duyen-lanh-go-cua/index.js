@@ -78,6 +78,7 @@
 
     // --- Báo tin + hai họ ---
     renderCoupleInfo(w);
+    _fitParents();
     cxToggle("groom-address", !!w.groom_address);
     cxToggle("bride-address", !!w.bride_address);
     cxToggle("section-family", cxEnabled(w.enable_family));
@@ -247,7 +248,9 @@
   // lệch phải bay từ phải, khối tràn khổ luân phiên trái/phải theo thứ tự, khối hẹp đứng giữa bay từ dưới
   // lên. Ảnh mở đầu chờ cửa bìa mở được nửa chừng (_heroAt). Khối đã nằm trên màn thì hiện luôn.
   // Khối chữ không được lồng nhau (cha con cùng bay là cộng dồn quãng đường) nên chọn theo từng mục.
-  const DL_UV = ".dl-pic, .dl-trio-pic, .dl-wall-photo, .dl-gal, .dl-foot-photo";
+  // Lịch treo tường hiện CẢ TỜ (.dl-wall: dây, ảnh, lưới ngày) — riêng nó chỉ hiện rõ dần, không bay
+  // (theme.css .dl-wall.dl-uv).
+  const DL_UV = ".dl-pic, .dl-trio-pic, .dl-wall, .dl-gal, .dl-foot-photo";
   const DL_UV_TEXT = [
     "#section-family .dl-house, .dl-announce, .dl-person",
     "#section-ceremony > .dl-invite-script, #section-ceremony > .dl-guest, #section-ceremony > .dl-at",
@@ -260,16 +263,19 @@
   const _uvWait = new Set();
   const _uvOpen = (el) => el.classList.add("dl-uv-in");
 
-  // Cho một khối bay vào. Hướng bay đo lúc khung đã có khổ thật. Đổi điểm xuất phát với transition tắt +
-  // đọc lại style, không thì trình duyệt coi đó là một lần chuyển động và ảnh bay thẳng từ hướng mặc định.
+  // Cho một khối bay vào. Hướng bay đo lúc khung đã có khổ thật: khối đứng lệch trái/phải (một vế của
+  // cặp hai bên) bay từ phía của nó, khối canh giữa hoặc rộng cả khung trồi từ dưới lên. Riêng album
+  // giữ luật cũ (khối rộng luân phiên trái/phải). Đổi điểm xuất phát với transition tắt + đọc lại style,
+  // không thì trình duyệt coi đó là một lần chuyển động và ảnh bay thẳng từ hướng mặc định.
   function _uvGo(el, r) {
     if (!_uvWait.delete(el)) return;
     _uvIO?.unobserve(el);
     const vw = document.documentElement.clientWidth || 1;
     const mid = (r.left + r.width / 2) / vw;
     el.style.transition = "none";
-    const wide = el.dataset.dlAlt === "1" ? "r" : "l";
-    el.dataset.dlFrom = r.width / vw > 0.7 ? wide : mid < 0.42 ? "l" : mid > 0.58 ? "r" : "b";
+    const wide = r.width / vw > 0.7;
+    const alt = el.dataset.dlAlt === "1" ? "r" : "l";
+    el.dataset.dlFrom = wide ? (el.matches(".dl-gal") ? alt : "b") : mid < 0.42 ? "l" : mid > 0.58 ? "r" : "b";
     void getComputedStyle(el).translate;
     el.style.transition = "";
     const wait = el.closest(".dl-hero") ? _heroAt - Date.now() : 0;
@@ -386,6 +392,34 @@
     if (!_namesRO && typeof ResizeObserver === "function") {
       _namesRO = new ResizeObserver(fit);
       _namesRO.observe(h);
+    }
+  }
+
+  // Tên bố mẹ luôn một dòng: dòng nào tràn cột thì thu cỡ CẢ BỐN tên về cùng một cỡ (hai cột cân
+  // nhau). Đo lại khi khung đổi khổ / hiện ra (lúc dựng #main-card còn ẩn) và khi font tải xong.
+  let _parentsRO = null;
+  function _fitParents() {
+    const boxes = [...document.querySelectorAll("#section-family .dl-parents")];
+    if (!boxes.length) return;
+    const fit = () => {
+      boxes.forEach((b) => (b.style.fontSize = ""));
+      let k = 1;
+      boxes.forEach((b) =>
+        [...b.children].forEach((line) => {
+          const w = line.clientWidth;
+          if (w && line.scrollWidth > w) k = Math.min(k, w / line.scrollWidth);
+        }),
+      );
+      if (k >= 1) return;
+      const base = parseFloat(getComputedStyle(boxes[0]).fontSize);
+      const size = Math.max(7, Math.floor(base * k * 2) / 2) + "px";
+      boxes.forEach((b) => (b.style.fontSize = size));
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    if (!_parentsRO && typeof ResizeObserver === "function") {
+      _parentsRO = new ResizeObserver(fit);
+      _parentsRO.observe(document.querySelector("#section-family .dl-family") || boxes[0]);
     }
   }
 
