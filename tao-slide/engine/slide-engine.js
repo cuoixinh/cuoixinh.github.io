@@ -193,6 +193,7 @@ window.CXSlideEngine = (() => {
     const srcs = new Set();
     const walk = (el) => {
       if (el.type === "image" && el.src) srcs.add(el.src);
+      if (el.photo?.src) srcs.add(el.photo.src);
       el.kids?.forEach(walk);
     };
     scenes.forEach((s) => s.els.forEach(walk));
@@ -275,6 +276,7 @@ window.CXSlideEngine = (() => {
     const need = new Map();
     const walk = (el) => {
       el.kids?.forEach(walk);
+      if (el.photo) walk({ type: "image", ...el.photo });
       const img = el.type === "image" && images.get(el.src);
       if (!img?.naturalWidth || !el.w || !el.h) return;
       const iw = img.naturalWidth;
@@ -495,6 +497,8 @@ window.CXSlideEngine = (() => {
       ctx.clip(c.out ? "evenodd" : "nonzero");
     }
     if (el.alpha != null) ctx.globalAlpha *= el.alpha;
+    // Chữ lòng ảnh: ảnh vẽ theo phép biến đổi TRƯỚC hiệu ứng — chữ phóng/thu thì ảnh trong lòng chữ đứng yên.
+    if (el.photo) el._base = ctx.getTransform();
     // anim.out (giây): mờ dần trong quãng cuối cảnh — mẫu một cảnh chạy vòng thì chữ tan đi rồi mới
     // hiện lại từ đầu, không biến mất đột ngột ở chỗ nối vòng.
     if (a?.out && dur) ctx.globalAlpha *= _ease(_clamp((dur - lt) / a.out));
@@ -631,7 +635,8 @@ window.CXSlideEngine = (() => {
         _galaxy(ctx, P, el, lt, dur);
         break;
       case "text":
-        _text(ctx, el, (el.ls || 0) + (lsAdd || 0));
+        if (el.photo) _photoText(ctx, P, el, (el.ls || 0) + (lsAdd || 0), lt, dur);
+        else _text(ctx, el, (el.ls || 0) + (lsAdd || 0));
         break;
       case "group":
         el.kids.forEach((kid) => _el(ctx, P, kid, lt, dur));
@@ -684,6 +689,44 @@ window.CXSlideEngine = (() => {
         x += g.cw[j] + ls;
       });
     });
+  }
+
+  // Chữ lòng ảnh: el.photo = {src, focal, kb, x, y, w, h} (khung ảnh, toạ độ mẫu) — chỉ phần ảnh nằm trong nét
+  // chữ hiện ra. Vẽ chữ lên canvas phụ cùng cỡ, phủ ảnh vào lòng chữ rồi chép lại đúng vùng khung ảnh.
+  let _pt = null;
+  function _photoText(ctx, P, el, ls, lt, dur) {
+    const cv = ctx.canvas;
+    _pt ||= document.createElement("canvas");
+    if (_pt.width !== cv.width || _pt.height !== cv.height) {
+      _pt.width = cv.width;
+      _pt.height = cv.height;
+    }
+    const o = _pt.getContext("2d");
+    const ph = el.photo;
+    const b = el._base || ctx.getTransform();
+    const rx = Math.max(0, Math.floor(b.a * ph.x + b.e));
+    const ry = Math.max(0, Math.floor(b.d * ph.y + b.f));
+    const rw = Math.min(cv.width, Math.ceil(b.a * (ph.x + ph.w) + b.e)) - rx;
+    const rh = Math.min(cv.height, Math.ceil(b.d * (ph.y + ph.h) + b.f)) - ry;
+    if (rw <= 0 || rh <= 0) return;
+    o.setTransform(1, 0, 0, 1, 0, 0);
+    o.globalCompositeOperation = "source-over";
+    o.globalAlpha = 1;
+    o.clearRect(rx, ry, rw, rh);
+    // Chữ vẽ trước (mọi dòng), ảnh phủ sau bằng source-in trong MỘT lệnh: phép khoét áp cho cả canvas
+    // ở từng lệnh vẽ, khoét theo từng dòng chữ thì dòng sau xoá mất dòng trước.
+    o.setTransform(ctx.getTransform());
+    const mask = { ...el, shadow: null, color: "#000", _g: el._g };
+    _text(o, mask, ls);
+    el._g = mask._g;
+    o.globalCompositeOperation = "source-in";
+    o.setTransform(b);
+    _imageRect(o, P.images.get(ph.src), ph, lt, dur);
+    o.globalCompositeOperation = "source-over";
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(_pt, rx, ry, rw, rh, rx, ry, rw, rh);
+    ctx.restore();
   }
 
   // stars: chữ thành hình từ các ngôi sao. Hình chữ lấy mẫu thành điểm (một lần, giữ trên phần tử);

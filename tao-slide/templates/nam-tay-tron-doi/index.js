@@ -32,6 +32,8 @@
     amp: { family: NS, size: 40, weight: 200, style: "italic" },
     intro: { family: NS, size: 62, weight: 200 },
     date: { family: BV, size: 18, weight: 300 },
+    word: { family: NS, size: 320, weight: 900 },
+    names: { family: NS, size: 26, weight: 200 },
   };
   Object.values(F).forEach((f) => (f.size = Math.round(f.size * K)));
   // Nhịp trễ: 1 = 0.15 giây · at: trễ tính thẳng bằng giây (cảnh cắt nhanh canh theo giây).
@@ -45,7 +47,7 @@
     bg: C.black,
     fade: 1.2,
     demo: "moody-cinematic",
-    fonts: [`200 72px ${NS}`, `italic 200 40px ${NS}`, `300 18px ${BV}`],
+    fonts: [`200 72px ${NS}`, `italic 200 40px ${NS}`, `900 320px ${NS}`, `300 18px ${BV}`],
     fx: { bars: { h: BAR }, vignette: { alpha: 0.55, inner: 0.5 }, grain: { alpha: 0.09, fps: 12 } },
     scenes: buildScenes,
   };
@@ -80,6 +82,7 @@
     const photos = [];
     const els = [];
     const S = {
+      sid,
       t(name, def, style) {
         const key = `${sid}.${name}`;
         const own = L.texts?.[key];
@@ -145,6 +148,7 @@
           else if (align === "center") el.x = x + (w - el.w) / 2;
         });
         els.push(...out);
+        return out;
       },
       // dip (giây): cả cảnh tối dần về đen trong quãng cuối — ngắt hồi như phim.
       done(dur, tr, dip) {
@@ -303,6 +307,16 @@
     return S.done(7);
   };
 
+  // Cỡ chữ để dòng `text` vừa khít bề ngang maxW (không vượt cỡ gốc của font) — chữ khách gõ dài ngắn đều đầy khung.
+  let _mc = null;
+  function _fitSize(text, font, ls, maxW) {
+    _mc ||= document.createElement("canvas").getContext("2d");
+    _mc.font = `${font.style || "normal"} ${font.weight} ${font.size}px ${font.family}`;
+    const n = Array.from(text).length;
+    const tw = _mc.measureText(text).width + ls * Math.max(0, n - 1);
+    return tw > 0 ? Math.min(font.size, Math.floor((font.size * maxW) / tw)) : font.size;
+  }
+
   function buildScenes(w, L) {
     const G = String(w.groom_name || "").trim() || "Chú rể";
     const Br = String(w.bride_name || "").trim() || "Cô dâu";
@@ -359,6 +373,39 @@
       return S.done(11, undefined, 1.8);
     };
 
+    // ── Chữ lòng ảnh: ảnh tràn vùng hình, rồi chữ cực lớn thu dần về giữa trong khi nền ngoài chữ tối
+    // lại — cuối cùng ảnh chỉ còn trong lòng chữ, tên hai người mảnh bên dưới. Ảnh trong chữ đứng yên. ──
+    const loveWord = (S) => {
+      const photo = S.img(0, { ...B, kb: "in" }, null);
+      S.rect(B, C.black, at("fade", 1.3, { t: 1.8 }));
+      const key = "word";
+      const blk = S.t(key, "LOVE", { font: F.word, color: C.ivory, lh: 1.02, caps: true, align: "center", anim: at("zoom", 1.2, { s0: 5, t: 3, keep: true }) });
+      if (blk) {
+        // Khung dọc: một chữ liền (không dấu cách) 4–8 ký tự tách đôi thành hai dòng cho chữ to đầy khung.
+        const one = blk.text.trim();
+        const n = Array.from(one).length;
+        if (!LAND && !/\s/.test(one) && n >= 4 && n <= 8) {
+          const ch = Array.from(one);
+          blk.text = ch.slice(0, Math.ceil(n / 2)).join("") + "\n" + ch.slice(Math.ceil(n / 2)).join("");
+        }
+        const lines = blk.text.toLocaleUpperCase("vi").split("\n");
+        const f = L.font(`${S.sid}.${key}`, F.word);
+        const cap = Math.round((B.h * (LAND ? 0.78 : 0.8)) / (lines.length * 1.02));
+        const maxW = W - Math.round(W * 0.05) * 2;
+        blk.font = { ...F.word, size: Math.min(cap, ...lines.map((l) => _fitSize(l, { ...f, size: 1000 }, 0, maxW))) };
+      }
+      const out = S.col(
+        [
+          blk,
+          S.t("names", `${G} & ${Br}`, { font: F.names, color: C.ivory, lh: 1.4, ls: 8, mt: TALL ? 40 : 18, align: "center", anim: at("fade", 4.4, { t: 1.6 }) }),
+        ],
+        Math.round(W * 0.05), W - Math.round(W * 0.05) * 2, B.y, B.y + B.h, "center",
+      );
+      const word = out.find((el) => el.key === `${S.sid}.${key}`);
+      if (word) word.photo = { src: photo.src, focal: photo.focal, kb: photo.kb, x: photo.x, y: photo.y, w: photo.w, h: photo.h };
+      return S.done(8.5);
+    };
+
     // [id, nhãn, hàm dựng, kiểu chuyển vào cảnh]. Ô ảnh lấy từ kho theo đúng thứ tự chiếu.
     const PLAN = [
       ["open", "Mở đầu", open],
@@ -373,9 +420,9 @@
       ["s2", "Cảnh rộng 2", single(1), "cut"],
       ["t1", "Ba khung", trio(0), "split"],
       ["r3", "Cắt nhanh 3", rapid(false), "cut"],
-      ["p2", "Chân dung 2", portrait(1), "cut"],
+      ["love", "Chữ lòng ảnh", loveWord, "cut"],
+      ["p2", "Chân dung 2", portrait(1), "fade"],
       ["d2", "Hai khung 2", duo(1), "fade"],
-      ["s3", "Cảnh rộng 3", single(2), "cut"],
       ["r4", "Cắt nhanh 4", rapidGrid(0), "cut"],
       ["t2", "Ba khung 2", trio(1), "cut"],
       ["p3", "Chân dung 3", portrait(2), "fade"],

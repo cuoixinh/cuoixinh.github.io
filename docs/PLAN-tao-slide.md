@@ -38,6 +38,9 @@
 > (`_cuts`: một ô / hai ô so le / ba ô xoay vòng / nháy / tăng tốc) — ảnh hết lượt khai `until` nên lúc
 > tối về đen không lộ ảnh dưới, bấm sửa cũng trúng đúng ảnh đang hiện. Dải đen anamorphic, hạt phim,
 > viền tối là lớp `fx` của engine (`bars` · `grain` · `vignette`, vẽ SAU cảnh nên chuyển cảnh không kéo theo).
+> Cảnh "Chữ lòng ảnh": khối chữ khai `photo` (engine `_photoText`) thì lòng chữ là ảnh — ảnh vẽ theo phép biến
+> đổi TRƯỚC hiệu ứng nên chữ thu từ cực lớn về mà ảnh đứng yên; cỡ chữ tự tính cho vừa khung, khung dọc tách
+> đôi một chữ liền thành hai dòng.
 > **Tỉ lệ khung:** mọi mẫu có ba tỉ lệ 16:9 · 1:1 · 9:16 (`ratios` ở templates.js, trang gửi `?ratio=`);
 > mỗi tỉ lệ một bộ bố cục riêng nhưng GIỮ ĐÚNG khoá chữ + ô ảnh (cùng thứ tự) của bản ngang. Khung
 > vuông/dọc chữ to hơn một bậc; cột chữ khai `fit` (engine `column`) tự thu chữ khi lời dài quá chỗ.
