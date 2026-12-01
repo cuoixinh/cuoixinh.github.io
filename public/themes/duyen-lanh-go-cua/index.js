@@ -257,40 +257,64 @@
   let _uvIO = null;
   let _uvN = 0;
   let _heroAt = 0;
+  const _uvWait = new Set();
+  const _uvOpen = (el) => el.classList.add("dl-uv-in");
+
+  // Cho một khối bay vào. Hướng bay đo lúc khung đã có khổ thật. Đổi điểm xuất phát với transition tắt +
+  // đọc lại style, không thì trình duyệt coi đó là một lần chuyển động và ảnh bay thẳng từ hướng mặc định.
+  function _uvGo(el, r) {
+    if (!_uvWait.delete(el)) return;
+    _uvIO?.unobserve(el);
+    const vw = document.documentElement.clientWidth || 1;
+    const mid = (r.left + r.width / 2) / vw;
+    el.style.transition = "none";
+    const wide = el.dataset.dlAlt === "1" ? "r" : "l";
+    el.dataset.dlFrom = r.width / vw > 0.7 ? wide : mid < 0.42 ? "l" : mid > 0.58 ? "r" : "b";
+    void getComputedStyle(el).translate;
+    el.style.transition = "";
+    const wait = el.closest(".dl-hero") ? _heroAt - Date.now() : 0;
+    if (wait > 0) setTimeout(() => _uvOpen(el), wait);
+    else _uvOpen(el);
+  }
+
+  // Lưới đỡ theo sự kiện cuộn: WebKit (Safari, Chrome iOS) có lúc không gọi lại IntersectionObserver cho
+  // khối đã vào màn → khối kẹt ở opacity 0, cả mục trắng. Khối nào đã lên tới 90% khung nhìn thì cho bay.
+  let _uvTick = 0;
+  function _uvSweep() {
+    _uvTick = 0;
+    const lim = window.innerHeight * 0.9;
+    _uvWait.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.height && r.top < lim) _uvGo(el, r);
+    });
+    if (!_uvWait.size) window.removeEventListener("scroll", _uvOnScroll);
+  }
+  function _uvOnScroll() {
+    _uvTick ||= requestAnimationFrame(_uvSweep);
+  }
+
   function _unveilPhotos() {
     const els = [...document.querySelectorAll(`${DL_UV}, ${DL_UV_TEXT}`)].filter((el) => !el.classList.contains("dl-uv"));
-    const open = (el) => el.classList.add("dl-uv-in");
     els.forEach((el) => {
       el.classList.add("dl-uv");
       if (el.matches(DL_UV_TEXT)) el.classList.add("dl-uv--t");
       el.dataset.dlAlt = _uvN++ % 2;
     });
-    if (typeof IntersectionObserver !== "function") return els.forEach(open);
+    if (typeof IntersectionObserver !== "function") return els.forEach(_uvOpen);
+    els.forEach((el) => _uvWait.add(el));
     _uvIO ||= new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           const r = entry.boundingClientRect;
           // Cao 0 = #main-card còn ẩn sau bìa; nằm dưới màn mà chưa chạm thì chờ.
           if (!r.height || (!entry.isIntersecting && r.top > 0)) return;
-          const el = entry.target;
-          _uvIO.unobserve(el);
-          // Hướng bay đo lúc khung đã có khổ thật. Đổi điểm xuất phát với transition tắt + đọc lại style,
-          // không thì trình duyệt coi đó là một lần chuyển động và ảnh bay thẳng từ hướng mặc định.
-          const vw = document.documentElement.clientWidth || 1;
-          const mid = (r.left + r.width / 2) / vw;
-          el.style.transition = "none";
-          const wide = el.dataset.dlAlt === "1" ? "r" : "l";
-          el.dataset.dlFrom = r.width / vw > 0.7 ? wide : mid < 0.42 ? "l" : mid > 0.58 ? "r" : "b";
-          void getComputedStyle(el).translate;
-          el.style.transition = "";
-          const wait = el.closest(".dl-hero") ? _heroAt - Date.now() : 0;
-          if (wait > 0) setTimeout(() => open(el), wait);
-          else open(el);
+          _uvGo(entry.target, r);
         });
       },
       { threshold: 0, rootMargin: "0px 0px -10% 0px" },
     );
     els.forEach((el) => _uvIO.observe(el));
+    window.addEventListener("scroll", _uvOnScroll, { passive: true });
   }
 
   // Phân ảnh cho cả thiệp: ảnh bìa (ảnh đôi) dùng chung cho màn bìa và ảnh lớn mở đầu; ảnh album lần lượt
@@ -451,8 +475,8 @@
   }
 
   // Album: tấm đầu rộng hết khổ (.dl-gal--lead, chỉ khi số ảnh lẻ), còn lại chia HAI CỘT dựng tay — mỗi tấm
-  // vào cột đang thấp hơn, tỉ lệ khung đan xen theo vị trí (3:4 · 1:1 · 4:5). Tấm cuối mỗi cột giãn lấp phần
-  // chênh (theme.css) nên đáy hai cột luôn bằng nhau; CSS columns chỉ chia gần đều nên đáy lệch.
+  // vào cột đang thấp hơn, tỉ lệ khung đan xen theo vị trí (3:4 · 1:1 · 4:5). Tấm cuối cột ngắn cao thêm
+  // phần chênh (--r, theme.css) nên đáy hai cột luôn bằng nhau.
   const DL_GAL_RATIO = [
     ["", 4 / 3],
     ["dl-gal--sq", 1],
@@ -491,10 +515,20 @@
       const n = i + 1;
       const [cls, h] = DL_GAL_RATIO[n % 3 === 0 ? 1 : n % 3 === 1 && n > 1 ? 2 : 0];
       cell.className = "dl-gal" + (cls ? " " + cls : "");
+      cell.style.setProperty("--r", h);
       const col = cols[0].h <= cols[1].h ? cols[0] : cols[1];
       col.el.appendChild(cell);
       col.h += h;
+      col.r = h;
     });
+    // Tấm cuối cột ngắn cao thêm đúng phần chênh (đơn vị bề ngang cột) + số khe 8px cột kia nhiều hơn.
+    const [lo, hi] = cols[0].h <= cols[1].h ? cols : [cols[1], cols[0]];
+    const last = lo.el.lastElementChild;
+    if (last && hi.el.childElementCount) {
+      last.style.setProperty("--r", lo.r + hi.h - lo.h);
+      const gaps = hi.el.childElementCount - lo.el.childElementCount;
+      if (gaps) last.style.setProperty("--dl-gap-x", `${gaps * 8}px`);
+    }
     cols.forEach((c) => c.el.childElementCount && grid.appendChild(c.el));
   }
 
