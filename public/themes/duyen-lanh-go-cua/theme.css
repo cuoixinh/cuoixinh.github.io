@@ -50,7 +50,7 @@
   --dl-pal-coin: linear-gradient(rgb(var(--cx-on-fill-rgb)) 0 0);
   /* Ba vòng đồng tiền đan nhau giữa hai đường chỉ — hoa văn dưới tiêu đề mục (chỉ dùng làm mặt nạ). */
   --dl-rings: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14' fill='none' stroke='%23000' stroke-width='1'%3E%3Cpath d='M0 7H42M78 7H120'/%3E%3Ccircle cx='50' cy='7' r='6'/%3E%3Ccircle cx='60' cy='7' r='6'/%3E%3Ccircle cx='70' cy='7' r='6'/%3E%3C/svg%3E");
-  /* Hoa văn đồng tiền (lưới vòng tròn đan nhau) — chỉ dùng làm mặt nạ: bìa và tấm lót ảnh mở đầu. */
+  /* Hoa văn đồng tiền (lưới vòng tròn đan nhau) — chỉ dùng làm mặt nạ: tấm đỏ rượu (.dl-wine) và nắp phong bì. */
   --dl-coin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' fill='none' stroke='%23000' stroke-width='1'%3E%3Ccircle cx='0' cy='0' r='20'/%3E%3Ccircle cx='40' cy='0' r='20'/%3E%3Ccircle cx='0' cy='40' r='20'/%3E%3Ccircle cx='40' cy='40' r='20'/%3E%3Ccircle cx='20' cy='20' r='20'/%3E%3C/svg%3E");
   --dl-gold: linear-gradient(
     100deg,
@@ -198,26 +198,11 @@ body {
   color: rgb(var(--cx-fill-rgb, var(--cx-accent-rgb)));
 }
 
-/* ── Màn bìa: nền đỏ rượu, hoa văn đồng tiền mờ ở hai mép trên/dưới, chữ nhũ, một ảnh ── */
+/* ── Màn bìa: nền đỏ rượu trơn (không hoa văn), chữ nhũ, một ảnh ── */
 
 #cover-screen,
 .dl-cover {
   background: rgb(var(--dl-wine-rgb));
-}
-
-/* Hoa văn nằm trong .dl-cover-in để tách đôi cùng hai cánh khi mở thiệp. Mặt nạ: lưới vòng
-   tròn đan nhau, nhân với dải mờ dần vào giữa (chỉ dùng kênh alpha). */
-.dl-cover-in::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: rgb(var(--cx-deco-rgb) / 0.28);
-  -webkit-mask: var(--dl-coin) 0 0 / 40px 40px, linear-gradient(#000, #0000 24%, #0000 76%, #000);
-  -webkit-mask-composite: source-in;
-  mask: var(--dl-coin) 0 0 / 40px 40px, linear-gradient(#000, #0000 24%, #0000 76%, #000);
-  mask-composite: intersect;
-  pointer-events: none;
 }
 
 .dl-cover-in {
@@ -305,27 +290,9 @@ body {
   stroke: rgb(var(--cx-on-fill-rgb, var(--cx-shine-from-rgb)));
 }
 
-/* Hoa văn dưới tên: hai vạch nhũ kẹp một hình thoi, như tiêu đề trong thân thiệp. */
 .dl-cover-date {
   font-size: 20px;
   letter-spacing: 4px;
-}
-
-.dl-cover-date::before {
-  content: "";
-  display: block;
-  width: 120px;
-  height: 8px;
-  margin: 0 auto 12px;
-  --dl-cover-deco-rgb: var(--cx-on-fill-rgb, var(--cx-deco-rgb));
-  /* Hình thoi 8px giữa dải = bốn tam giác 4px ghép lại. */
-  background:
-    linear-gradient(to bottom right, transparent 50%, rgb(var(--dl-cover-deco-rgb)) 50%) 56px 0 / 4px 4px no-repeat,
-    linear-gradient(to bottom left, transparent 50%, rgb(var(--dl-cover-deco-rgb)) 50%) 60px 0 / 4px 4px no-repeat,
-    linear-gradient(to top right, transparent 50%, rgb(var(--dl-cover-deco-rgb)) 50%) 56px 4px / 4px 4px no-repeat,
-    linear-gradient(to top left, transparent 50%, rgb(var(--dl-cover-deco-rgb)) 50%) 60px 4px / 4px 4px no-repeat,
-    linear-gradient(rgb(var(--dl-cover-deco-rgb)), rgb(var(--dl-cover-deco-rgb))) left center / 48px 1px no-repeat,
-    linear-gradient(rgb(var(--dl-cover-deco-rgb)), rgb(var(--dl-cover-deco-rgb))) right center / 48px 1px no-repeat;
 }
 
 .dl-open-hint {
