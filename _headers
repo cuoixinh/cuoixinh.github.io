@@ -41,5 +41,10 @@
 /assets/images/*
   Cache-Control: public, max-age=259200, stale-while-revalidate=604800
 
+# Video mẫu ở màn mở đầu: trình duyệt giữ 7 ngày. js/hero-menu.js tải video kèm ?v=<CX_VERSION>
+# nên deploy là lấy bản mới; ảnh chờ (poster) không mang ?v= — quay lại video thì đổi tên file.
+/assets/videos/*
+  Cache-Control: public, max-age=604800
+
 # Trang admin không ra web (không nằm trong INCLUDE của deploy-public.mjs).
 # Nếu có ngày publish thì phải thêm một khối riêng chặn hẳn ở đây.
