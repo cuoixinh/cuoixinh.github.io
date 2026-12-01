@@ -146,7 +146,7 @@
     "rsvp_message": "Bạn đến chung vui với tụi mình nha! Bấm xác nhận để tụi mình chuẩn bị chỗ thật xinh cho bạn.",
     "footer_text": "Cảm ơn bạn đã ghé qua chiếc thiệp nhỏ này. Hẹn bạn ở Nha Trang, ngày tụi mình về chung một nhà!",
     "enable_music": true,
-    "music_url": "https://www.youtube.com/watch?v=rIXhXaQ8tiM&t=95",
+    "music_url": "lib:songs/ngay-dau-tien-duc-phuc.mp3?t=95",
     "enable_family": true,
     "enable_party": true,
     "enable_photos": true,

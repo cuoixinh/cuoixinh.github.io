@@ -141,7 +141,7 @@
     "rsvp_message": "Báo giúp tụi mình bạn có đến được không nhé, để nhà hàng chuẩn bị đủ chỗ.",
     "footer_text": "Hẹn gặp bạn ở ngày vui của tụi mình, cùng hát chung một bài thật lớn.",
     "enable_music": true,
-    "music_url": "https://www.youtube.com/watch?v=o_lN37OAJ9U&t=32",
+    "music_url": "lib:songs/cuoi-nhau-di-bui-anh-tuan-hien-ho.mp3?t=32",
     "enable_family": true,
     "enable_party": true,
     "enable_photos": true,

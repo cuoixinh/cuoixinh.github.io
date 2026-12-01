@@ -51,7 +51,7 @@
     "rsvp_message": "Mời bạn xác nhận giúp chúng mình, để sớm hôm ấy có thêm một người thân quen ngồi chung mâm cơm vui.",
     "footer_text": "Cảm ơn bạn đã đến chung vui, cùng chúng mình mở đầu một chặng đường dài.",
     "enable_music": true,
-    "music_url": "https://www.youtube.com/watch?v=JgTZvDbaTtg",
+    "music_url": "lib:songs/mot-doi-14-casper-bon-nghiem.mp3",
     "enable_family": true,
     "enable_party": true,
     "enable_photos": false,

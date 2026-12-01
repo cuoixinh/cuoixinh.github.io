@@ -311,7 +311,7 @@ async function cxPreviewWedding() {
       "Trân trọng cảm ơn sự hiện diện của quý khách. Sự có mặt của bạn là niềm vinh hạnh lớn nhất của chúng tôi.",
 
     // --- Nhạc ---
-    music_url: "https://www.youtube.com/watch?v=06-XXOTP3Gc",
+    music_url: "lib:songs/beautiful-in-white-shane-filan.mp3",
 
     // --- Section visibility (tất cả bật cho preview) ---
     enable_family: true,

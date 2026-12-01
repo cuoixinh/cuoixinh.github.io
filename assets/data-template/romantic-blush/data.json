@@ -141,7 +141,7 @@
     "rsvp_message": "Chúng mình sẽ vui lắm nếu bạn dành một phút bấm xác nhận, để hôm ấy không thiếu bạn.",
     "footer_text": "Cảm ơn bạn đã thương chúng mình. Mong được nắm tay bạn trong ngày hạnh phúc nhất!",
     "enable_music": true,
-    "music_url": "https://www.youtube.com/watch?v=__kGJZ-kPno&t=118",
+    "music_url": "lib:songs/hon-ca-yeu-duc-phuc.mp3?t=118",
     "enable_family": true,
     "enable_party": true,
     "enable_photos": true,
