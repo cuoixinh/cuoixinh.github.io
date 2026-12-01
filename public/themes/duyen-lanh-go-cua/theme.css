@@ -30,13 +30,24 @@
   --cx-shine-mid-rgb: 248 222 144;
   --cx-shine-to-rgb: 184 134 43;
 
-  /* Mảng son (bìa, dải mở đầu, tấm tiệc, chân thiệp) + chữ trên nó: theo khối tô của bộ màu
-     (`fill`/`on_fill`, chỉ có khi chọn bộ), không có thì màu nhấn. */
-  --dl-red-rgb: var(--cx-fill-rgb, var(--cx-accent-rgb));
-  --dl-red-deep-rgb: var(--cx-fill-rgb, var(--cx-cover-mid-rgb));
-  --dl-on-red-rgb: var(--cx-on-fill-rgb, var(--cx-on-accent-rgb));
-  /* Nền đỏ rượu của màn bìa: --cx-cover-rgb của bộ màu là tông nhạt nên có bộ thì theo khối tô. */
+  /* Mảng son/đỏ rượu có HAI vai, đừng gộp: NỀN KHỐI (bìa, nắp phong bì, nút…) theo khối tô của bộ màu
+     (`fill`/`on_fill`, chỉ có khi chọn bộ); MỰC trên nền giấy (chữ Hỷ, đèn lồng, chữ đỏ rượu, viền) thì
+     khối tô pastel (hong-pastel) sẽ trắng bệch → lấy --cx-fill-mark-ink-rgb (= màu nhấn, chỉ bộ có khối
+     tô SÁNG mới sinh), bộ khối tô đậm vẫn theo khối tô. */
   --dl-wine-rgb: var(--cx-fill-rgb, var(--cx-cover-rgb));
+  --dl-on-red-rgb: var(--cx-on-fill-rgb, var(--cx-on-accent-rgb));
+  --dl-red-rgb: var(--cx-fill-mark-ink-rgb, var(--cx-fill-rgb, var(--cx-accent-rgb)));
+  --dl-wine-ink-rgb: var(--cx-fill-mark-ink-rgb, var(--cx-fill-rgb, var(--cx-cover-rgb)));
+  /* Chữ nhũ + đồng xu nằm TRÊN nền khối (bìa, nắp phong bì): dải nhũ của bộ màu có thể trùng màu khối
+     (do-ruou, champagne) nên có bộ thì đổi sang chữ on_fill. Biến tham chiếu --cx-on-fill-rgb (không có
+     mặc định) → không chọn bộ thì biến vô hiệu và nơi dùng lùi về --dl-gold. */
+  --dl-pal-text: linear-gradient(
+    100deg,
+    rgb(var(--cx-on-fill-rgb)) 0%,
+    rgb(var(--cx-on-fill-rgb) / 0.78) 50%,
+    rgb(var(--cx-on-fill-rgb)) 100%
+  );
+  --dl-pal-coin: linear-gradient(rgb(var(--cx-on-fill-rgb)) 0 0);
   /* Ba vòng đồng tiền đan nhau giữa hai đường chỉ — hoa văn dưới tiêu đề mục (chỉ dùng làm mặt nạ). */
   --dl-rings: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14' fill='none' stroke='%23000' stroke-width='1'%3E%3Cpath d='M0 7H42M78 7H120'/%3E%3Ccircle cx='50' cy='7' r='6'/%3E%3Ccircle cx='60' cy='7' r='6'/%3E%3Ccircle cx='70' cy='7' r='6'/%3E%3C/svg%3E");
   /* Hoa văn đồng tiền (lưới vòng tròn đan nhau) — chỉ dùng làm mặt nạ: bìa và tấm lót ảnh mở đầu. */
@@ -118,7 +129,7 @@ body {
 .dl-gold {
   font-family: "Great Vibes", cursive;
   font-weight: 400;
-  background: var(--dl-gold);
+  background: var(--dl-pal-text, var(--dl-gold));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -175,16 +186,16 @@ body {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: var(--dl-gold);
+  background: var(--dl-pal-coin, var(--dl-gold));
   box-shadow:
-    0 0 0 3px rgb(var(--dl-red-rgb)),
+    0 0 0 3px rgb(var(--cx-fill-rgb, var(--cx-accent-rgb))),
     0 0 0 4px rgb(var(--cx-deco-rgb)),
     0 6px 16px rgb(var(--cx-shadow-rgb) / 0.35);
   font-family: serif;
   font-size: 28px;
   font-weight: 700;
   line-height: 1;
-  color: rgb(var(--dl-red-rgb));
+  color: rgb(var(--cx-fill-rgb, var(--cx-accent-rgb)));
 }
 
 /* ── Màn bìa: nền đỏ rượu, hoa văn đồng tiền mờ ở hai mép trên/dưới, chữ nhũ, một ảnh ── */
@@ -232,7 +243,7 @@ body {
 .dl-cover-guest .cx-t {
   font-size: 13px;
   font-weight: 400;
-  color: rgb(var(--cx-deco-soft-rgb));
+  color: rgb(var(--cx-on-fill-rgb, var(--cx-deco-soft-rgb)));
 }
 
 /* Tên khách: chữ có chân nghiêng — đọc rõ cả tên dài, tách bạch với chữ ký của tên đôi. */
@@ -290,8 +301,8 @@ body {
   width: 20px;
   height: 20px;
   margin: 2px 0;
-  fill: rgb(var(--cx-shine-mid-rgb));
-  stroke: rgb(var(--cx-shine-from-rgb));
+  fill: rgb(var(--cx-on-fill-rgb, var(--cx-shine-mid-rgb)));
+  stroke: rgb(var(--cx-on-fill-rgb, var(--cx-shine-from-rgb)));
 }
 
 /* Hoa văn dưới tên: hai vạch nhũ kẹp một hình thoi, như tiêu đề trong thân thiệp. */
@@ -306,14 +317,15 @@ body {
   width: 120px;
   height: 8px;
   margin: 0 auto 12px;
+  --dl-cover-deco-rgb: var(--cx-on-fill-rgb, var(--cx-deco-rgb));
   /* Hình thoi 8px giữa dải = bốn tam giác 4px ghép lại. */
   background:
-    linear-gradient(to bottom right, transparent 50%, rgb(var(--cx-deco-rgb)) 50%) 56px 0 / 4px 4px no-repeat,
-    linear-gradient(to bottom left, transparent 50%, rgb(var(--cx-deco-rgb)) 50%) 60px 0 / 4px 4px no-repeat,
-    linear-gradient(to top right, transparent 50%, rgb(var(--cx-deco-rgb)) 50%) 56px 4px / 4px 4px no-repeat,
-    linear-gradient(to top left, transparent 50%, rgb(var(--cx-deco-rgb)) 50%) 60px 4px / 4px 4px no-repeat,
-    linear-gradient(rgb(var(--cx-deco-rgb)), rgb(var(--cx-deco-rgb))) left center / 48px 1px no-repeat,
-    linear-gradient(rgb(var(--cx-deco-rgb)), rgb(var(--cx-deco-rgb))) right center / 48px 1px no-repeat;
+    linear-gradient(to bottom right, transparent 50%, rgb(var(--dl-cover-deco-rgb)) 50%) 56px 0 / 4px 4px no-repeat,
+    linear-gradient(to bottom left, transparent 50%, rgb(var(--dl-cover-deco-rgb)) 50%) 60px 0 / 4px 4px no-repeat,
+    linear-gradient(to top right, transparent 50%, rgb(var(--dl-cover-deco-rgb)) 50%) 56px 4px / 4px 4px no-repeat,
+    linear-gradient(to top left, transparent 50%, rgb(var(--dl-cover-deco-rgb)) 50%) 60px 4px / 4px 4px no-repeat,
+    linear-gradient(rgb(var(--dl-cover-deco-rgb)), rgb(var(--dl-cover-deco-rgb))) left center / 48px 1px no-repeat,
+    linear-gradient(rgb(var(--dl-cover-deco-rgb)), rgb(var(--dl-cover-deco-rgb))) right center / 48px 1px no-repeat;
 }
 
 .dl-open-hint {
@@ -323,7 +335,7 @@ body {
 }
 
 .dl-open-hint.cx-t {
-  color: rgb(var(--cx-deco-soft-rgb));
+  color: rgb(var(--cx-on-fill-rgb, var(--cx-deco-soft-rgb)));
 }
 
 /* Mở thiệp: index.js chép màn bìa vào hai .dl-door, mỗi cánh giữ một nửa (cả ảnh) rồi trượt ra.
@@ -740,7 +752,7 @@ body {
 
 .dl-ln-rib {
   fill: none;
-  stroke: rgb(var(--dl-red-deep-rgb));
+  stroke: color-mix(in srgb, rgb(var(--dl-red-rgb)) 72%, #000);
   stroke-width: 1.2;
 }
 
@@ -780,7 +792,7 @@ body {
 .dl-label {
   font-size: 15px;
   font-style: italic;
-  color: rgb(var(--dl-wine-rgb));
+  color: rgb(var(--dl-wine-ink-rgb));
 }
 
 /* Tên bố mẹ viết hoa toàn bộ (cả danh xưng Ông/Bà) — chữ hoa rộng hơn nên thu cỡ, giãn nhẹ. */
@@ -814,7 +826,7 @@ body {
   font-size: 64px;
   font-weight: 400;
   line-height: 1.3;
-  color: rgb(var(--dl-wine-rgb));
+  color: rgb(var(--dl-wine-ink-rgb));
 }
 
 .dl-person-amp {
@@ -895,7 +907,7 @@ body {
   font-size: 24px;
   font-style: italic;
   line-height: 1.3;
-  color: rgb(var(--dl-wine-rgb));
+  color: rgb(var(--dl-wine-ink-rgb));
 }
 
 #section-ceremony .dl-guest + .dl-at {
@@ -931,8 +943,8 @@ body {
   align-items: center;
   gap: 4px;
   padding: 4px 24px;
-  border-left: 1px solid rgb(var(--dl-wine-rgb) / 0.6);
-  border-right: 1px solid rgb(var(--dl-wine-rgb) / 0.6);
+  border-left: 1px solid rgb(var(--dl-wine-ink-rgb) / 0.6);
+  border-right: 1px solid rgb(var(--dl-wine-ink-rgb) / 0.6);
 }
 
 .dl-when3 .cx-t {
@@ -950,7 +962,7 @@ body {
   font-size: 44px;
   font-weight: 700;
   line-height: 1.1;
-  color: rgb(var(--dl-wine-rgb));
+  color: rgb(var(--dl-wine-ink-rgb));
 }
 
 /* Âm lịch trong ngoặc: dữ liệu chỉ có câu trần, ngoặc thêm bằng CSS. */
@@ -985,7 +997,7 @@ body {
   gap: 10px;
   width: 100%;
   padding: 28px 16px;
-  border: 1px solid rgb(var(--dl-wine-rgb));
+  border: 1px solid rgb(var(--dl-wine-ink-rgb));
   border-radius: 16px;
   background: rgb(var(--cx-surface-rgb));
 }
@@ -1117,7 +1129,7 @@ body {
 }
 
 .dl-cal-grid > span:nth-child(7n) {
-  color: rgb(var(--dl-wine-rgb));
+  color: rgb(var(--dl-wine-ink-rgb));
 }
 
 .dl-cal-d {
@@ -1267,7 +1279,7 @@ body {
   height: 44px;
   margin-left: -22px;
   border-radius: 50%;
-  background: var(--dl-gold);
+  background: var(--dl-pal-coin, var(--dl-gold));
   box-shadow:
     0 0 0 3px rgb(var(--cx-deco-rgb) / 0.35),
     0 4px 10px rgb(var(--cx-shadow-rgb) / 0.35);
@@ -1290,7 +1302,7 @@ body {
   font-family: "FaugllinBalseyn", cursive;
   font-size: 44px;
   line-height: 1.2;
-  color: rgb(var(--dl-wine-rgb));
+  color: rgb(var(--dl-wine-ink-rgb));
 }
 
 .dl-ask {
@@ -1331,7 +1343,7 @@ body {
   content: "";
   flex: 0 0 18px;
   height: 18px;
-  border: 1.5px solid rgb(var(--dl-wine-rgb));
+  border: 1.5px solid rgb(var(--dl-wine-ink-rgb));
   border-radius: 3px;
   transition: background-color 0.2s, box-shadow 0.2s;
 }
@@ -1438,7 +1450,7 @@ body {
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
-  color: rgb(var(--dl-wine-rgb));
+  color: rgb(var(--dl-wine-ink-rgb));
 }
 
 /* Mừng cưới */
