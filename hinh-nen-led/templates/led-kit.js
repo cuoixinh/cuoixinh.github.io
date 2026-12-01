@@ -142,17 +142,19 @@ window.CXLedKit = (() => {
   const L_wrap = (s, b, w) => CXSlideEngine.wrap(s, b.font, w, b.ls);
 
   // Hai tên trên MỘT dòng, vật ngăn ở giữa; quá khổ thì thu cả cụm (kể cả vật ngăn) cho vừa.
-  function _fitPair(b, two, maxW) {
+  // fonts = font của từng tên (khách đổi riêng được), cùng cỡ với b.font.
+  function _fitPair(b, two, maxW, fonts = [b.font, b.font]) {
     let size = b.font.size;
     const measure = () => {
-      const f = { ...b.font, size };
+      const f = { ...fonts[0], size };
+      const fB = { ...fonts[1], size };
       const k = size / b.font.size;
       const sf = typeof b.sep === "string" ? { ...(b.sepFont || b.font), size: (b.sepFont || b.font).size * k } : null;
       const sw = sf ? width(sf, b.sep) : size * (b.sepW ?? 0.56);
       const gap = size * (b.gap ?? 0.3);
       const wA = width(f, two[0]);
-      const wB = width(f, two[1]);
-      return { f, sf, sw, gap, wA, wB, total: wA + wB + sw + gap * 2 };
+      const wB = width(fB, two[1]);
+      return { f, fB, sf, sw, gap, wA, wB, total: wA + wB + sw + gap * 2 };
     };
     let m = measure();
     if (m.total > maxW) {
@@ -214,12 +216,13 @@ window.CXLedKit = (() => {
             if (!on.length) return;
             if (on.length === 1) return laid.push({ ...b, pair: undefined, text: two[on[0]], key: keys[on[0]] });
             const show = b.caps ? two.map((s) => s.toLocaleUpperCase("vi")) : two;
-            const fit = _fitPair(b, show, w);
+            const fit = _fitPair(b, show, w, keys.map((k) => (L.font ? L.font(k, b.font) : b.font)));
             return subs.set(hold(fit.f), { b, fit, two: show, keys });
           }
           if (b.orn) return subs.set(hold({ family: "serif", size: b.orn }), { b });
           if (b.text == null) return laid.push(b);
           const text = say(key, b.text);
+          if (L.font && b.font) b = { ...b, font: L.font(key, b.font) };
           if (text.trim()) laid.push({ ...b, text: _balance(b, text, w), key, font: b.fit ? _fitLine(b, text, w) : b.font });
         });
         const cen = laid.some((b) => b.line && b.center);
@@ -245,7 +248,7 @@ window.CXLedKit = (() => {
           const mid = (cap.top + cap.bottom) / 2;
           const x0 = b.align === "center" ? x + (w - fit.total) / 2 : b.align === "right" ? x + w - fit.total : x;
           const text = (n, tx, tw) => ({
-            type: "text", x: tx, y: el.y, w: tw, tw, h: el.h, lines: [two[n]], lh: el.lh, font: fit.f, color: b.color,
+            type: "text", x: tx, y: el.y, w: tw, tw, h: el.h, lines: [two[n]], lh: el.lh, font: n ? fit.fB : fit.f, color: b.color,
             anim: b.anim, ls: 0, align: "left", shadow: b.shadow, key: keys[n],
           });
           const sx = x0 + fit.wA + fit.gap;

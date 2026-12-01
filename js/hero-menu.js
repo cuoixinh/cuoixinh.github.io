@@ -18,6 +18,32 @@
   }).observe(row);
 })();
 
+// Màn Slide/LED ngoài thẻ (.hero-stages) theo cùng cờ CONFIG.features với mục menu.
+(function () {
+  if (typeof CONFIG === "undefined") return;
+  document.querySelectorAll(".hero-stage[data-feature]").forEach((el) => {
+    if (CONFIG.features?.[el.dataset.feature] === false) el.remove();
+  });
+  const box = document.querySelector(".hero-stages");
+  if (box) box.classList.toggle("is-solo", box.children.length === 1);
+  if (box && !box.children.length) box.remove();
+
+  // Video mẫu của hai thẻ: chỉ chạy khi còn trên màn; máy bật giảm chuyển động thì đứng ở ảnh chờ.
+  const vids = [...document.querySelectorAll(".hero-ill video")];
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    vids.forEach((v) => {
+      v.removeAttribute("autoplay");
+      v.pause();
+    });
+    return;
+  }
+  if (!("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver((es) =>
+    es.forEach((e) => (e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause())),
+  );
+  vids.forEach((v) => io.observe(v));
+})();
+
 // Icon lấy từ bảng của navbar để menu và thanh tab dùng cùng một hình.
 function _cxHeroMenuIcon(name) {
   const d = window.CXNavbar?.ICONS?.[name] || "";

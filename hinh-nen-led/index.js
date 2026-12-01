@@ -48,12 +48,13 @@ function _ledRestore() {
 
 // ── Dựng ──
 // Dữ liệu mẫu theo từng mẫu (mẫu khai `demo`): preview-data.js đọc tên mẫu thiệp từ URL, trang
-// này không nằm dưới /public/themes/ nên khai thẳng.
+// này không nằm dưới /public/themes/ nên khai thẳng. `demoWedding` (tuỳ chọn) đè vài trường của bộ
+// đó (tên đôi…) cho riêng mẫu LED, không đụng dữ liệu xem thử của mẫu thiệp.
 async function _ledInput(tpl) {
   const w = _ledWed();
   if (w) return w;
   window.currentThemeName = () => tpl.demo || null;
-  return cxPreviewWedding();
+  return { ...(await cxPreviewWedding()), ...(tpl.demoWedding || {}) };
 }
 
 // Dựng lại mọi mẫu theo nguồn thông tin hiện tại: mẫu đang chọn trước (màn lớn), rồi tới ảnh nhỏ.
@@ -399,9 +400,11 @@ function _ledPhFor(tplId) {
 const _ledOwn = (slot) => _ledPh.map[`${_ledS.tpl}|${slot}`];
 
 function _ledFieldHTML(x) {
+  const font = _ledTexts()[CXTextFont.keyOf(x.key)] || "";
   return `<label class="sc-tx">
     <textarea class="sc-tx-in" data-key="${_ledEsc(x.key)}" data-def="${_ledEsc(x.def)}" rows="1" spellcheck="false">${_ledEsc(x.text)}</textarea>
     <button type="button" class="sc-tx-undo${x.text === x.def ? " is-off" : ""}" data-undo="${_ledEsc(x.key)}" aria-label="Trả lại lời mẫu" title="Trả lại lời mẫu">${_ledIco("undo-2")}</button>
+    ${CXTextFont.button(x.key, font)}
   </label>`;
 }
 function _ledGrow(ta) {
@@ -663,8 +666,15 @@ function ledTextsReset() {
     _ledGrow(ta);
     ta.parentElement.querySelector(".sc-tx-undo")?.classList.add("is-off");
   });
+  _ledEl("led-cues").querySelectorAll(".sc-tx-font.is-set").forEach((b) => b.classList.remove("is-set"));
   _ledBuild(true);
 }
+
+// Font từng ô chữ (nút Aa trong ô): lưu chung bộ chữ sửa dưới khoá "<khoá>@font".
+CXTextFont.bind(_ledEl("led-cues"), {
+  get: (key) => _ledTexts()[CXTextFont.keyOf(key)] || "",
+  set: (key, fam) => _ledTextSet(CXTextFont.keyOf(key), fam, ""),
+});
 
 _ledEl("led-cues").addEventListener("input", (e) => {
   const r = e.target.closest("[data-dur]");
