@@ -494,9 +494,11 @@ _scEl("sc-cues").addEventListener("change", (e) => e.target.closest("[data-dur]"
 _scEl("sc-cues").addEventListener("focusout", (e) => e.target.closest(".sc-tx-in") && _scHistHoldEnd());
 
 function _scFieldHTML(x) {
+  const font = _scTexts()[CXTextFont.keyOf(x.key)] || "";
   return `<label class="sc-tx">
     <textarea class="sc-tx-in" data-key="${_scEsc(x.key)}" data-def="${_scEsc(x.def)}" rows="1" spellcheck="false">${_scEsc(x.text)}</textarea>
     <button type="button" class="sc-tx-undo${x.text === x.def ? " is-off" : ""}" data-undo="${_scEsc(x.key)}" aria-label="Trả lại lời mẫu" title="Trả lại lời mẫu">${_scIco("undo-2")}</button>
+    ${CXTextFont.button(x.key, font)}
   </label>`;
 }
 
@@ -695,8 +697,16 @@ function _scTextsApply(own) {
     _scGrow(ta);
     ta.parentElement.querySelector(".sc-tx-undo")?.classList.toggle("is-off", v === ta.dataset.def);
   });
+  _scEl("sc-cues").querySelectorAll(".sc-tx-font").forEach((b) => b.classList.toggle("is-set", !!own[CXTextFont.keyOf(b.dataset.font)]));
   _scTextsPush();
 }
+
+// Font từng ô chữ (nút Aa trong ô): lưu chung bộ chữ sửa dưới khoá "<khoá>@font" — hoàn tác,
+// "Về lời mẫu" và gửi sang khung mẫu đi cùng đường với chữ.
+CXTextFont.bind(_scEl("sc-cues"), {
+  get: (key) => _scTexts()[CXTextFont.keyOf(key)] || "",
+  set: (key, fam) => _scHistDo("Đổi font chữ", () => _scTextSet(CXTextFont.keyOf(key), fam, "")),
+});
 
 function scTextsReset() {
   _scHistDo("Về lời mẫu", () => _scTextsApply({}));

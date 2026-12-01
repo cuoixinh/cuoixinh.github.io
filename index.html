@@ -205,6 +205,40 @@
               <li><i data-lucide="check"></i>Thanh toán một lần</li>
             </ul>
           </div>
+          <!-- Hai thẻ "ngày tiệc" NGOÀI thẻ kính: Mẫu slide + Nền LED, mỗi thẻ một video ngắn quay sẵn từ
+               chính bộ vẽ của phân hệ, xếp thành hàng ngay dưới thẻ chính.
+               Ẩn theo CONFIG.features (js/hero-menu.js). -->
+          <div class="hero-stages">
+            <a href="/mau-slide/" class="hero-stage hero-anim hero-anim-4" data-feature="slideDemos">
+              <span class="hero-ill">
+                <!-- Video 60fps quay sẵn "Mẫu 01" (ngay-chung-doi) của Tạo Slide, dữ liệu mẫu: giây 0–7 của
+                     cảnh mở đầu tua nhanh x1,4 thành 5 giây, lặp mãi. Ảnh chờ = khung cuối. Mẫu đổi thì quay lại. -->
+                <video class="hero-ill-img" src="assets/videos/hero-slide-ngay-chung-doi.mp4" poster="assets/videos/hero-slide-ngay-chung-doi.jpg" autoplay muted loop playsinline disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
+              </span>
+              <span class="hero-stage-cap">
+                <span class="hero-stage-txt">
+                  <span class="hero-stage-name">Slide trình chiếu</span>
+                  <span class="hero-stage-desc">Ảnh cưới thành video chiếu ở tiệc</span>
+                </span>
+                <i data-lucide="arrow-up-right"></i>
+              </span>
+            </a>
+            <a href="/hinh-nen-led/" class="hero-stage hero-anim hero-anim-4" data-feature="led">
+              <span class="hero-stage-free">Free</span>
+              <span class="hero-ill">
+                <!-- Video 60fps quay sẵn "Sao Rơi V2" của /hinh-nen-led/ (tên ở demoWedding của mẫu): giây
+                     0–8,5 tua nhanh x1,5 thành ~5,7 giây, lặp mãi. Ảnh chờ = khung cuối. Mẫu đổi thì quay lại. -->
+                <video class="hero-ill-img" src="assets/videos/hero-led-sao-roi-v2.mp4" poster="assets/videos/hero-led-sao-roi-v2.jpg" autoplay muted loop playsinline disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
+              </span>
+              <span class="hero-stage-cap">
+                <span class="hero-stage-txt">
+                  <span class="hero-stage-name">Nền LED sân khấu</span>
+                  <span class="hero-stage-desc">Màn chờ chạy lặp tên hai bạn</span>
+                </span>
+                <i data-lucide="arrow-up-right"></i>
+              </span>
+            </a>
+          </div>
         </div>
       </div>
     </section>

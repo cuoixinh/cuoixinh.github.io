@@ -17,10 +17,11 @@
     glow: "rgba(200, 214, 255, 0.7)",
   };
   const ML = '"MoonLight", "Playfair Display", serif';
-  const GV = '"Great Vibes", cursive';
+  // Tên viết tay: font tự host (styles/_fonts.css, có trong build.css của trang).
+  const PS = '"PinyonScript", cursive';
   const F = {
     mono: { family: ML, size: 128 },
-    name: { family: GV, size: 84 },
+    name: { family: PS, size: 84 },
     date: { family: ML, size: 46 },
   };
   const DUR = 40;
@@ -53,7 +54,9 @@
     bg: C.abyss,
     fade: 2.2,
     demo: "romantic-blush",
-    fonts: [`400 128px ${ML}`, `400 46px ${ML}`, `400 84px ${GV}`],
+    // Tên xem thử riêng — khớp video của mẫu ở màn mở đầu trang chủ (assets/videos/hero-led-*).
+    demoWedding: { groom_name: "Quang Hùng", bride_name: "Minh Anh" },
+    fonts: [`400 128px ${ML}`, `400 46px ${ML}`, `400 84px ${PS}`],
     scenes: buildScenes,
   });
 

@@ -103,15 +103,17 @@
   }
 
   // Hai tên trên MỘT dòng, trái tim ở giữa; quá khổ thì thu cỡ chữ cho vừa.
-  function _fitPair(b, maxW) {
+  // fonts = font của từng tên (khách đổi riêng được), cùng cỡ với b.font.
+  function _fitPair(b, maxW, fonts = [b.font, b.font]) {
     let size = b.font.size;
     const measure = () => {
-      const f = { ...b.font, size };
+      const f = { ...fonts[0], size };
+      const fB = { ...fonts[1], size };
       const hs = size * 0.56;
       const gap = size * 0.3;
       const wG = _width(f, b.pair[0]);
-      const wB = _width(f, b.pair[1]);
-      return { f, hs, gap, wG, wB, total: wG + wB + hs + gap * 2 };
+      const wB = _width(fB, b.pair[1]);
+      return { f, fB, hs, gap, wG, wB, total: wG + wB + hs + gap * 2 };
     };
     let m = measure();
     if (m.total > maxW) {
@@ -166,7 +168,7 @@
             if (!on.length) return;
             if (on.length === 1) return laid.push({ ...b, pair: undefined, text: two[on[0]], key: keys[on[0]] });
             const slot = `__slot${k}`;
-            const fit = _fitPair({ ...b, pair: two }, w);
+            const fit = _fitPair({ ...b, pair: two }, w, keys.map((k) => (L.font ? L.font(k, b.font) : b.font)));
             subs.set(slot, { b, fit, two, keys });
             return laid.push({ text: "M", font: fit.f, color: "rgba(0, 0, 0, 0)", lh: b.lh ?? 1, mt: b.mt, key: slot });
           }
@@ -191,7 +193,7 @@
           if (!fit) return els.push(_heart(x + w / 2, mid, b.heart, { anim: b.anim }));
           const x0 = b.align === "center" ? x + (w - fit.total) / 2 : x;
           const text = (n, tx, tw) => ({
-            type: "text", x: tx, y: el.y, w: tw, tw, h: el.h, lines: [two[n]], lh: el.lh, font: fit.f, color: b.color,
+            type: "text", x: tx, y: el.y, w: tw, tw, h: el.h, lines: [two[n]], lh: el.lh, font: n ? fit.fB : fit.f, color: b.color,
             anim: b.anim, ls: 0, align: "left", shadow: b.shadow, key: keys[n],
           });
           els.push(

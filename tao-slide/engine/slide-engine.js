@@ -112,6 +112,17 @@ window.CXSlideEngine = (() => {
     });
   }
 
+  // Font khách đổi cho từng khối chữ: texts["<khoá>@font"] = tên họ font tự host (danh mục ở
+  // tao-slide/text-font.js). Chỉ đổi HỌ font, giữ cỡ; áp trước khi đo nên chữ vẫn canh đúng —
+  // khối nào mẫu tự đo (cặp tên của LED…) thì gọi L.font(khoá, font) trước khi đo.
+  const FONT_SUFFIX = "@font";
+  let _fov = {};
+  function fontFor(key, font) {
+    const fam = key && font && _fov[key];
+    if (!fam || font.family.startsWith(`"${fam}"`)) return font;
+    return { ...font, family: `"${fam}", ${font.family}` };
+  }
+
   function _lay(blocks, x, w) {
     const els = [];
     let y = 0;
@@ -136,6 +147,7 @@ window.CXSlideEngine = (() => {
       } else {
         // caps: viết hoa (cả chữ khách sửa) · ls: dãn chữ · align: left/center/right trong khổ w
         // · shadow: màu bóng mờ sau chữ (chữ trắng đặt trên ảnh).
+        if (b.key) b = { ...b, font: fontFor(b.key, b.font) };
         const raw = b.caps ? String(b.text ?? "").toLocaleUpperCase("vi") : b.text;
         const lines = wrap(raw, b.font, w, b.ls);
         const lh = b.font.size * (b.lh || 1.3);
@@ -165,8 +177,19 @@ window.CXSlideEngine = (() => {
   // {id cảnh: {src: blob URL, focal}} ảnh khách tải lên, đè ảnh thiệp của cảnh đó. Cảnh khai
   // photo = {key, def, w, h}: id cảnh, ảnh mặc định, khổ khung ảnh (cho bảng lấy nét).
   async function build(tpl, wedding, texts, photos, timing) {
-    await loadFonts(tpl.fonts);
-    const scenes = tpl.scenes(wedding, { column, wrap, typeTime, texts: texts || {}, photos: photos || {} }) || [];
+    const fov = {};
+    Object.entries(texts || {}).forEach(([k, v]) => {
+      if (k.endsWith(FONT_SUFFIX) && /^[A-Za-z0-9 ]+$/.test(String(v))) fov[k.slice(0, -FONT_SUFFIX.length)] = String(v);
+    });
+    await loadFonts([...(tpl.fonts || []), ...[...new Set(Object.values(fov))].map((f) => `400 48px "${f}"`)]);
+    // tpl.scenes chạy đồng bộ nên gắn bản đổi font vào phạm vi bộ vẽ đúng trong lúc dựng.
+    _fov = fov;
+    let scenes;
+    try {
+      scenes = tpl.scenes(wedding, { column, wrap, typeTime, font: fontFor, texts: texts || {}, photos: photos || {} }) || [];
+    } finally {
+      _fov = {};
+    }
     const srcs = new Set();
     const walk = (el) => {
       if (el.type === "image" && el.src) srcs.add(el.src);
