@@ -1,0 +1,321 @@
+// Slide sân khấu "Mẫu 05" (nam-tay-tron-doi): kiểu PHIM ĐIỆN ẢNH — khung anamorphic hai dải đen, hạt phim,
+// vệt sáng hắt; chữ CHỈ có tên đôi uyên ương (đề mục mở đầu, giới thiệu chú rể/cô dâu, đề mục kết + ngày).
+// Ba tỉ lệ: 16:9 (1280×720, vùng hình 2.39:1), vuông 1:1 (`?ratio=1x1`), dọc 9:16 (`?ratio=9x16`, vùng hình 2:3)
+// — bố cục tính theo vùng hình nên cảnh nào cũng giữ đúng khoá chữ + số ô ảnh ở mọi tỉ lệ.
+// Dải đen/hạt phim/viền tối là lớp `fx` của bộ vẽ (phủ trên mọi cảnh, chuyển cảnh không kéo theo).
+
+(function () {
+  const RT = new URLSearchParams(location.search).get("ratio");
+  const SQ = RT === "1x1";
+  const TALL = RT === "9x16";
+  const W = SQ || TALL ? 1080 : 1280;
+  const H = TALL ? 1920 : SQ ? 1080 : 720;
+  const BAR = TALL ? 150 : SQ ? 120 : 92;
+  // Vùng hình giữa hai dải đen; LAND = vùng hình nằm ngang (chia ảnh theo cột, khung dọc chia theo hàng).
+  const B = { x: 0, y: BAR, w: W, h: H - BAR * 2 };
+  const LAND = B.w > B.h;
+  const GAP = 6;
+  const C = {
+    black: "#000000",
+    ivory: "#F1E9DC",
+    smoke: "#B3A99C",
+    empty: "#1A1816",
+    shade: "rgba(0, 0, 0, 0.6)",
+    leak: "rgba(255, 140, 64, 0.22)",
+  };
+  const NS = '"Noto Serif Display", "Times New Roman", serif';
+  const BV = '"Be Vietnam Pro", "Helvetica Neue", sans-serif';
+  const K = TALL ? 1.25 : 1;
+  const F = {
+    title: { family: NS, size: 72, weight: 200 },
+    amp: { family: NS, size: 40, weight: 200, style: "italic" },
+    intro: { family: NS, size: 62, weight: 200 },
+    date: { family: BV, size: 18, weight: 300 },
+  };
+  Object.values(F).forEach((f) => (f.size = Math.round(f.size * K)));
+  // Nhịp trễ: 1 = 0.15 giây.
+  const A = (k, n, o) => ({ k, d: n * 0.15, ...o });
+
+  window.CX_SLIDE = {
+    id: "nam-tay-tron-doi",
+    w: W,
+    h: H,
+    bg: C.black,
+    fade: 1.2,
+    demo: "moody-cinematic",
+    fonts: [`200 72px ${NS}`, `italic 200 40px ${NS}`, `300 18px ${BV}`],
+    fx: { bars: { h: BAR }, vignette: { alpha: 0.55, inner: 0.5 }, grain: { alpha: 0.09, fps: 12 } },
+    scenes: buildScenes,
+  };
+
+  const _day = (s) => (s ? new Date(s + "T00:00:00") : null);
+  const _pad = (n) => String(n).padStart(2, "0");
+
+  // Kho ảnh: album của thiệp quay vòng (thiếu ảnh thì lặp lại); album rỗng thì lấy ảnh bìa,
+  // ảnh cô dâu/chú rể, ảnh chuyện tình.
+  function _pool(w) {
+    const fps = w.image_focal_points || {};
+    const one = (field) => (w[field] ? { file: w[field], fp: fps[field] } : null);
+    let all = (Array.isArray(w.gallery_images) ? w.gallery_images : [])
+      .filter(Boolean)
+      .map((file) => ({ file, fp: fps.gallery_images?.[file] }));
+    if (!all.length) {
+      const story = (Array.isArray(w.love_story) ? w.love_story : [])
+        .filter((ev) => ev?.image_url)
+        .map((ev) => ({ file: ev.image_url, fp: ev.focal_point }));
+      all = [one("cover_image_url"), one("bride_image_url"), one("groom_image_url"), ...story].filter(Boolean);
+    }
+    let at = 0;
+    const next = () => (all.length ? all[at++ % all.length] : { file: "", fp: null });
+    return { next, own: (field) => one(field) || next() };
+  }
+
+  // Một cảnh đang dựng. Mọi chữ qua S.t (khoá `<sid>.<tên>`, sửa thành rỗng là bỏ khối), mọi ảnh qua
+  // S.img (ô `<sid>.p<n>`) — thêm chữ hay ảnh không qua đây là chỗ đó không sửa được.
+  function _stage(sid, label, L, pool) {
+    const texts = [];
+    const seen = new Set();
+    const photos = [];
+    const els = [];
+    const S = {
+      t(name, def, style) {
+        const key = `${sid}.${name}`;
+        const own = L.texts?.[key];
+        const text = typeof own === "string" ? own : String(def ?? "");
+        if (!seen.has(key)) {
+          seen.add(key);
+          texts.push({ key, text, def: String(def ?? "") });
+        }
+        return text.trim() ? { ...style, text, key } : null;
+      },
+      img(n, rect, anim, ph) {
+        const key = `${sid}.p${n}`;
+        const src0 = ph || pool.next();
+        const def = src0.file ? getImageUrl(src0.file) : "";
+        const mine = L.photos?.[key];
+        photos.push({ key, def, w: rect.w, h: rect.h });
+        const el = {
+          type: "image", kb: "in", ...rect, src: mine?.src || def, focal: mine ? mine.focal : src0.fp,
+          empty: C.empty, edit: key, anim,
+        };
+        els.push(el);
+        return el;
+      },
+      // Bản mờ của ảnh `of` phủ cả vùng hình phía sau (cùng ô ảnh: khách đổi ảnh là đổi cả hai).
+      echo(of, alpha, anim) {
+        els.splice(els.indexOf(of), 0, { ...of, ...B, kb: true, alpha, anim });
+      },
+      rect(r, fill, anim) {
+        els.push({ type: "rect", ...r, fill, anim });
+      },
+      // Bóng tối dưới chân vùng hình cho chữ trắng đứng trên ảnh.
+      floor(f, alpha, anim) {
+        const h = Math.round(B.h * f);
+        els.push({ type: "grad", x: 0, y: B.y + B.h - h, w: W, h, stops: [[0, "rgba(0,0,0,0)"], [1, `rgba(0,0,0,${alpha})`]], anim });
+      },
+      // Bóng tối từ một mép bên (right: mép phải) phủ rộng f vùng hình.
+      side(f, alpha, right, anim) {
+        const w = Math.round(W * f);
+        const dark = `rgba(0,0,0,${alpha})`;
+        const stops = right ? [[0, "rgba(0,0,0,0)"], [1, dark]] : [[0, dark], [1, "rgba(0,0,0,0)"]];
+        els.push({ type: "grad", dir: "right", x: right ? W - w : 0, y: B.y, w, h: B.h, stops, anim });
+      },
+      // Vệt sáng hắt (light leak) trôi chậm quanh (x, y).
+      leak(x, y, r, phase = 0) {
+        els.push({ type: "orb", x, y, r, color: C.leak, dx: r * 0.3, dy: r * 0.1, phase, pulse: 0.1, anim: A("fade", 4, { t: 2.4 }) });
+      },
+      // Cột chữ; vạch (`line`) đi theo `align` của cột vì bộ dàn chữ luôn đặt vạch sát mép trái.
+      col(blocks, x, w, top, bottom, align) {
+        const out = L.column(blocks.filter(Boolean), { x, w, top, bottom, fit: true });
+        out.forEach((el) => {
+          if (el.type !== "line") return;
+          if (align === "right") el.x = x + w - el.w;
+          else if (align === "center") el.x = x + (w - el.w) / 2;
+        });
+        els.push(...out);
+      },
+      // dip (giây): cả cảnh tối dần về đen trong quãng cuối — ngắt hồi như phim.
+      done(dur, tr, dip) {
+        if (dip) els.forEach((el) => (el.anim = { ...(el.anim || { k: "fade", d: 0, t: 0.01 }), out: dip }));
+        return { id: sid, dur, label, tr, texts, photos, els };
+      },
+    };
+    return S;
+  }
+
+  // ── Ô ảnh trong vùng hình ──
+  // Chia đôi theo chiều dài của vùng hình, phần đầu chiếm f.
+  function _two(f) {
+    if (LAND) {
+      const a = Math.round((B.w - GAP) * f);
+      return [{ x: 0, y: B.y, w: a, h: B.h }, { x: a + GAP, y: B.y, w: B.w - a - GAP, h: B.h }];
+    }
+    const a = Math.round((B.h - GAP) * f);
+    return [{ x: 0, y: B.y, w: W, h: a }, { x: 0, y: B.y + a + GAP, w: W, h: B.h - a - GAP }];
+  }
+  // Ba ô: vùng hình ngang chia ba cột (mid: cột giữa to); khung dọc: một ô lớn + hai ô kề nhau, đổi trên/dưới theo k.
+  function _three(k, mid) {
+    if (LAND) {
+      const fs = mid ? [0.3, 0.4, 0.3] : [1 / 3, 1 / 3, 1 / 3];
+      const free = B.w - GAP * 2;
+      let x = 0;
+      return fs.map((f, n) => {
+        const w = n === 2 ? W - x : Math.round(free * f);
+        const r = { x, y: B.y, w, h: B.h };
+        x += w + GAP;
+        return r;
+      });
+    }
+    const bh = Math.round((B.h - GAP) * 0.56);
+    const sh = B.h - GAP - bh;
+    const sw = (W - GAP) / 2;
+    const top = k % 2 === 0;
+    const by = top ? B.y : B.y + sh + GAP;
+    const sy = top ? B.y + bh + GAP : B.y;
+    return [{ x: 0, y: by, w: W, h: bh }, { x: 0, y: sy, w: sw, h: sh }, { x: sw + GAP, y: sy, w: sw, h: sh }];
+  }
+  // Ảnh chân dung 3:4 đặt lệch về một phần ba (đổi bên theo k); khung dọc thì giữa.
+  function _inset(k) {
+    if (!LAND) {
+      const w = Math.round(W * 0.7);
+      const h = Math.round(w * 4 / 3);
+      return { x: (W - w) / 2, y: B.y + (B.h - h) / 2, w, h };
+    }
+    const h = B.h - (SQ ? 128 : 96);
+    const w = Math.round(h * 0.75);
+    const cx = W * (k % 2 ? 0.34 : 0.66);
+    return { x: Math.round(cx - w / 2), y: B.y + (B.h - h) / 2, w, h };
+  }
+
+  // Lia máy: khung ngang lia dọc (ảnh cưới đa số dọc), khung dọc lia ngang.
+  const KB = LAND ? ["in", "pan-u", true, "pan-d", "in", true] : ["in", "pan-r", true, "pan-l", "in", true];
+
+  // ── Kiểu cảnh ──
+  // Một ảnh phủ vùng hình, máy trôi chậm; cảnh chẵn lắng dần từ hơi gần (vào bằng cắt thẳng thì như cú máy mới).
+  const single = (k) => (S) => {
+    S.img(0, { ...B, kb: KB[k % KB.length] }, k % 2 ? null : A("zoom", 0, { s0: 1.07, t: 3, keep: true }));
+    if (k % 3 === 1) S.leak(k % 2 ? W * 0.85 : W * 0.15, B.y + B.h * 0.3, B.h * 0.8, k);
+    return S.done(6);
+  };
+
+  // Hai ảnh tách bằng vạch đen mảnh, mở dần ngược chiều nhau; k lẻ chia lệch 60/40.
+  const duo = (k) => (S) => {
+    const [a, b] = _two(k % 2 ? (k % 4 === 1 ? 0.6 : 0.4) : 0.5);
+    const f1 = LAND ? "top" : "left";
+    const f2 = LAND ? "bottom" : "right";
+    S.img(0, { ...a, kb: "in" }, A("reveal", 0, { from: f1, t: 1.6, drift: 60 }));
+    S.img(1, { ...b, kb: true }, A("reveal", 4, { from: f2, t: 1.6, drift: 60 }));
+    return S.done(6.5);
+  };
+
+  // Ba ảnh mở nối nhau; vùng hình ngang chia ba cột, khung dọc một ô lớn + hai ô nhỏ.
+  const trio = (k) => (S) => {
+    _three(k, k % 2 === 1).forEach((r, n) => {
+      const big = !LAND && n === 0;
+      const from = LAND ? ((n + k) % 2 ? "bottom" : "top") : n === 1 ? "left" : "right";
+      S.img(n, { ...r, kb: n % 2 ? true : "in" }, big ? A("zoom", 0, { s0: 1.12, t: 2.2, keep: true }) : A("reveal", n * 3, { from, t: 1.5, drift: 50 }));
+    });
+    return S.done(7);
+  };
+
+  // Chân dung: ảnh sắc nét đặt trên bản tối mờ của chính nó.
+  const portrait = (k) => (S) => {
+    const fg = S.img(0, { ..._inset(k), kb: "in" }, A("fade", 3, { t: 1.8 }));
+    S.echo(fg, 0.2, A("fade", 0, { t: 2.4 }));
+    return S.done(6.5);
+  };
+
+  // Cắt nhanh: sáu ảnh nối nhau mỗi 0.9 giây (ảnh sau đè ảnh trước), ảnh cuối đứng lâu rồi tối về đen.
+  const montage = (k) => (S) => {
+    for (let n = 0; n < 6; n++) {
+      const el = S.img(n, { ...B, kb: (n + k) % 2 ? true : "in" }, A("fade", n * 6, { t: 0.12 }));
+      if (n < 5) el.until = (n + 1) * 0.9 + 0.12;
+    }
+    return S.done(7.5, undefined, 1.2);
+  };
+
+  // Giới thiệu nhân vật: ảnh riêng của chú rể/cô dâu, tên mảnh hiện ở góc dưới như phim giới thiệu vai.
+  const intro = (ph, name, right) => (S) => {
+    S.img(0, { ...B, kb: LAND ? (right ? "pan-d" : "pan-u") : right ? "pan-l" : "pan-r" }, A("zoom", 0, { s0: 1.06, t: 3, keep: true }), ph);
+    S.floor(0.55, 0.6, A("fade", 4, { t: 2 }));
+    if (LAND) S.side(0.6, 0.6, right, A("fade", 4, { t: 2 }));
+    S.leak(right ? W * 0.1 : W * 0.9, B.y + B.h * 0.2, B.h * 0.7, right ? 2 : 0);
+    const m = TALL ? 72 : 80;
+    const w = Math.min(760, W - m * 2);
+    const align = right ? "right" : "left";
+    S.col(
+      [
+        { line: true, w: 48, color: C.ivory, anim: A("spread", 8, { t: 1.4 }) },
+        S.t("name", name, { font: F.intro, color: C.ivory, lh: 1.2, ls: 3, mt: 20, align, shadow: C.shade, anim: A("track", 9, { ls0: 26, t: 2.8 }) }),
+      ],
+      right ? W - m - w : m, w, B.y + B.h - (TALL ? 360 : 210), B.y + B.h - (TALL ? 90 : 52), align,
+    );
+    return S.done(7);
+  };
+
+  function buildScenes(w, L) {
+    const G = String(w.groom_name || "").trim() || "Chú rể";
+    const Br = String(w.bride_name || "").trim() || "Cô dâu";
+    const pool = _pool(w);
+    const cd = _day(w.ceremony_date);
+    const date = cd ? `${_pad(cd.getDate())}.${_pad(cd.getMonth() + 1)}.${cd.getFullYear()}` : "";
+    const names = (S, d) => [
+      S.t("groom", G, { font: F.title, color: C.ivory, lh: 1.15, ls: 4, align: "center", shadow: C.shade, anim: A("track", d, { ls0: 40, t: 3 }) }),
+      S.t("amp", "&", { font: F.amp, color: C.ivory, lh: 1.3, mt: 10, align: "center", shadow: C.shade, anim: A("fade", d + 10, { t: 1.8 }) }),
+      S.t("bride", Br, { font: F.title, color: C.ivory, lh: 1.15, ls: 4, mt: 10, align: "center", shadow: C.shade, anim: A("track", d + 14, { ls0: 40, t: 3 }) }),
+    ];
+    const pad = TALL ? 72 : 96;
+
+    // ── Đề mục mở đầu: ảnh bìa mờ trong bóng tối, tên chú rể · & · tên cô dâu lần lượt khép chữ vào ──
+    const open = (S) => {
+      S.img(0, { ...B, kb: "in", alpha: 0.34 }, A("fade", 4, { t: 3.2 }), pool.own("cover_image_url"));
+      S.leak(W * 0.18, B.y + B.h * 0.35, B.h * 0.9);
+      S.col(names(S, 12), pad, W - pad * 2, B.y, B.y + B.h, "center");
+      return S.done(10, "fade", 1.4);
+    };
+
+    // ── Đề mục kết: ảnh bìa lùi xa dần rồi chìm tối, tên hai người + ngày cưới ──
+    const close = (S) => {
+      S.img(0, { ...B, kb: true }, A("fade", 0, { t: 1.2 }), pool.own("cover_image_url"));
+      S.rect(B, "rgba(0, 0, 0, 0.62)", A("fade", 10, { t: 2.6 }));
+      S.leak(W * 0.82, B.y + B.h * 0.3, B.h * 0.9, 3);
+      S.col(
+        [
+          ...names(S, 16),
+          date && S.t("date", date, { font: F.date, color: C.smoke, lh: 1.4, ls: 8, mt: TALL ? 44 : 32, align: "center", anim: A("fade", 34, { t: 2 }) }),
+        ],
+        pad, W - pad * 2, B.y, B.y + B.h, "center",
+      );
+      return S.done(11, "fade", 1.8);
+    };
+
+    // [id, nhãn, hàm dựng, kiểu chuyển vào cảnh]. Ô ảnh lấy từ kho theo đúng thứ tự chiếu.
+    const PLAN = [
+      ["open", "Mở đầu", open],
+      ["s1", "Cảnh rộng", single(0), "fade"],
+      ["d1", "Hai khung", duo(0), "cut"],
+      ["groom", "Chú rể", intro(pool.own("groom_image_url"), G, false), "fade"],
+      ["bride", "Cô dâu", intro(pool.own("bride_image_url"), Br, true), "cut"],
+      ["p1", "Chân dung", portrait(0), "fade"],
+      ["s2", "Cảnh rộng 2", single(1), "cut"],
+      ["t1", "Ba khung", trio(0), "split"],
+      ["m1", "Cắt nhanh", montage(0), "fade"],
+      ["s3", "Cảnh rộng 3", single(2), "fade"],
+      ["p2", "Chân dung 2", portrait(1), "cut"],
+      ["d2", "Hai khung 2", duo(1), "fade"],
+      ["s4", "Cảnh rộng 4", single(3), "cut"],
+      ["t2", "Ba khung 2", trio(1), "split"],
+      ["p3", "Chân dung 3", portrait(2), "fade"],
+      ["s5", "Cảnh rộng 5", single(4), "cut"],
+      ["d3", "Hai khung 3", duo(3), "fade"],
+      ["m2", "Cắt nhanh 2", montage(1), "fade"],
+      ["s6", "Cảnh rộng 6", single(5), "fade"],
+      ["close", "Kết", close],
+    ];
+    return PLAN.map(([sid, label, fn, tr]) => {
+      const s = fn(_stage(sid, label, L, pool));
+      if (tr) s.tr = tr;
+      return s;
+    });
+  }
+})();

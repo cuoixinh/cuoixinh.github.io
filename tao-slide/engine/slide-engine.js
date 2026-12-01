@@ -331,6 +331,65 @@ window.CXSlideEngine = (() => {
     // Cảnh khai `nofx` (nhiều chữ cần đọc) thì bỏ lớp đốm sáng phủ slide.
     // Chạy vòng: đốm sáng tuần hoàn đúng theo cả vòng, chỗ nối vòng không giật.
     if (P.fx?.sparkle && !P.scenes[i].nofx) _sparkle(ctx, { x: 0, y: 0, w: P.W, h: P.H, ...P.fx.sparkle }, t, o.loop ? P.total : 0);
+    if (P.fx?.vignette || P.fx?.grain || P.fx?.bars) _film(ctx, P, t);
+  }
+
+  // Lớp phim phủ trên MỌI cảnh (CX_SLIDE.fx), vẽ sau cảnh nên chuyển cảnh trượt/phóng không kéo
+  // theo: vignette = {alpha, inner} viền tối vùng hình · grain = {alpha, fps} hạt phim nhảy theo
+  // nhịp fps · bars = {h, color} hai dải đen trên/dưới (khung anamorphic), vùng hình thu vào giữa.
+  function _film(ctx, P, t) {
+    const fx = P.fx;
+    const bh = fx.bars?.h || 0;
+    const y0 = bh;
+    const h = P.H - bh * 2;
+    if (fx.vignette) {
+      const v = fx.vignette;
+      ctx.save();
+      ctx.translate(P.W / 2, y0 + h / 2);
+      ctx.scale(P.W / 2, h / 2);
+      const g = ctx.createRadialGradient(0, 0, v.inner ?? 0.55, 0, 0, 1.45);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(1, `rgba(0,0,0,${v.alpha ?? 0.6})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+    if (fx.grain) {
+      const f = Math.floor(t * (fx.grain.fps || 12));
+      const tiles = _grainTiles();
+      const pat = ctx.createPattern(tiles[f % tiles.length], "repeat");
+      pat.setTransform(new DOMMatrix().translate(Math.floor(_rnd(f * 3.7) * 256), Math.floor(_rnd(f * 5.3) * 256)));
+      ctx.save();
+      ctx.globalCompositeOperation = "overlay";
+      ctx.globalAlpha = fx.grain.alpha ?? 0.08;
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, y0, P.W, h);
+      ctx.restore();
+    }
+    if (bh) {
+      ctx.fillStyle = fx.bars.color || "#000";
+      ctx.fillRect(0, 0, P.W, bh);
+      ctx.fillRect(0, P.H - bh, P.W, bh);
+    }
+  }
+  // Bốn ô nhiễu xám 256×256 dựng một lần; mỗi nhịp lấy một ô, dời gốc ngẫu nhiên theo nhịp.
+  let _grain = null;
+  function _grainTiles() {
+    if (_grain) return _grain;
+    _grain = [0, 1, 2, 3].map((k) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 256;
+      const x = c.getContext("2d");
+      const d = x.createImageData(256, 256);
+      for (let i = 0; i < d.data.length; i += 4) {
+        const v = 128 + (_rnd(k * 7919 + i * 0.25) + _rnd(k * 104729 + i * 0.5) - 1) * 150;
+        d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+        d.data[i + 3] = 255;
+      }
+      x.putImageData(d, 0, 0);
+      return c;
+    });
+    return _grain;
   }
 
   function _cross(ctx, P, j, i, local, p) {
@@ -423,6 +482,8 @@ window.CXSlideEngine = (() => {
     const a = el.anim;
     const at = lt - (a?.d || 0);
     if (a && at <= 0) return;
+    // el.until (giây trong cảnh): thôi vẽ từ lúc đó — ảnh đã bị ảnh sau phủ kín (cắt nhanh) không lộ ra khi cảnh mờ dần.
+    if (el.until != null && lt >= el.until) return;
     ctx.save();
     // el.clip = {x, y, w, h, out}: chỉ vẽ phần nằm TRONG khung (out: phần nằm NGOÀI) — hai bản của
     // một dòng chữ vắt qua mép ảnh, mỗi bản một màu, thành chữ đổi màu đúng chỗ chạm ảnh.
