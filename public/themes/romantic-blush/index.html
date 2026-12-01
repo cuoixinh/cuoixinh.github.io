@@ -28,12 +28,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400&family=Cormorant+Infant:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Josefin+Sans:wght@200;300;400&family=Noto+Serif:wght@400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Infant:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Josefin+Sans:wght@200;300;400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap"
       rel="stylesheet"
     />
     <!-- Bộ chữ kiểu tạp chí: Playfair Display (tiêu đề) · Cormorant Infant (nội dung) ·
-         Josefin Sans (nhãn nhỏ). Riêng tên đôi ở màn 1 dùng Noto Serif + Cinzel; chữ
-         ký tiếng Anh dùng TheHamstter (tự host, styles/_fonts.css). -->
+         Josefin Sans (nhãn nhỏ); chữ ký tiếng Anh dùng TheHamstter (tự host,
+         styles/_fonts.css). -->
     <link rel="stylesheet" href="../../../styles/themes.css" />
     <!-- Bảng màu (--cx-*) + CSS riêng của mẫu. Nạp SAU themes.css. -->
     <link rel="stylesheet" href="theme.css" />
@@ -78,13 +78,15 @@
         <div class="rb-hero-top">
           <div class="rb-hero-kicker">Invitation</div>
           <div class="rb-hero-event" id="rb-cover-event">Lễ Thành Hôn</div>
+          <!-- Thêm ở CUỐI khối để không đổi :nth-child của chữ đã sửa. -->
+          <div class="rb-cover-date" id="rb-cover-date">-- · -- · ----</div>
         </div>
 
         <div class="rb-hero-bottom">
           <div class="rb-hero-script">Forever Love</div>
           <div class="rb-hero-names">
             <span id="cover-groom-name">----------</span>
-            <span class="rb-hero-amp">&amp;</span>
+            <span class="rb-hero-amp" aria-hidden="true"></span>
             <span id="cover-bride-name">----------</span>
           </div>
           <div class="rb-hero-rule"></div>
@@ -141,7 +143,7 @@
             <div class="rb-hero-script" data-a="wipe" data-d="6">Forever Love</div>
             <div class="rb-hero-names" data-a="up" data-d="9">
               <span id="couple-names-groom">----------</span>
-              <span class="rb-hero-amp">&amp;</span>
+              <span class="rb-hero-amp" aria-hidden="true"></span>
               <span id="couple-names-bride">----------</span>
             </div>
             <div class="rb-hero-rule" data-a="spread" data-d="10"></div>

@@ -135,7 +135,7 @@
     "enable_family": true,
     "enable_party": true,
     "enable_photos": true,
-    "enable_timeline": true,
+    "enable_timeline": false,
     "enable_love_story": true,
     "enable_gift": true,
     "enable_footer": true,

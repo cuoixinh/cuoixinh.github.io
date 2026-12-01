@@ -676,3 +676,21 @@ body {
     transform: none;
   }
 }
+
+/* Lời chúc dạng chat: mọi tin đứng một phía — avatar + tên luôn bên trái, bỏ nhịp
+   dồn phải (.is-r) của helper chung. */
+.cx-wsec-chat .cx-wchat-row.is-r {
+  flex-direction: row;
+}
+
+.cx-wsec-chat .cx-wchat-row.is-r .cx-wchat-bub {
+  border-radius: 18px 18px 18px 4px;
+  background: rgb(var(--cx-wish-bubble-rgb) / var(--cx-wish-bubble-a));
+}
+
+/* …và bong bóng giãn hết phần còn lại của hàng, thẳng mép phải với ô gửi lời chúc. */
+.cx-wsec-chat .cx-wchat-bub {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+}

@@ -22,7 +22,7 @@
 
     // Hộp mừng cưới khi chủ thiệp chưa chọn (theme_setting.gift_box): id trong
     // CX_GIFT_BOXES (core/helpers/gift-box-helper.js) hoặc "none". Mẫu KHÔNG tự vẽ hộp.
-    giftBox: "phongbi_trang_vang",
+    giftBox: "phongbi_kem_sap",
 
     // Dạng trình phát nhạc — theme-boot.js dựng vào #cx-music-mount.
     music: { variant: "ring", chrome: "fixed-corner", art: "couple" },

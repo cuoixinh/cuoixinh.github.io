@@ -33,6 +33,7 @@ import {
   slugSegment,
   themeDir,
 } from "../worker/route-html.mjs";
+import { byteRange } from "../worker/byte-range.mjs";
 import { promoVideoRoutes } from "./promo-video.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -313,6 +314,19 @@ const server = createServer(async (req, res) => {
   const type = MIME[ext] || "application/octet-stream";
   if (ext === ".html" && RELOAD) {
     return send(200, type, hit.body.toString("utf8") + RELOAD_SNIPPET, assetHeaders);
+  }
+  // Video màn mở đầu trả Range như worker production (videoAsset) — mở từ iPhone qua LAN mới phát.
+  if (url.pathname.startsWith("/assets/videos/")) {
+    const size = hit.body.length;
+    const r = req.method === "GET" ? byteRange(req.headers.range, size) : null;
+    const ranged = { ...assetHeaders, "Accept-Ranges": "bytes" };
+    if (r?.bad) return send(416, type, "", { ...ranged, "Content-Range": `bytes */${size}` });
+    if (r) {
+      ranged["Content-Range"] = `bytes ${r.start}-${r.end}/${size}`;
+      ranged["Content-Length"] = r.end - r.start + 1;
+      return send(206, type, hit.body.subarray(r.start, r.end + 1), ranged);
+    }
+    return send(200, type, hit.body, { ...ranged, "Content-Length": size });
   }
   send(200, type, hit.body, assetHeaders);
 });

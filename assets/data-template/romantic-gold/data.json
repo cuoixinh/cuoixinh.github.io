@@ -156,7 +156,7 @@
     "enable_party": true,
     "enable_photos": true,
     "enable_timeline": true,
-    "enable_love_story": true,
+    "enable_love_story": false,
     "enable_gift": true,
     "enable_footer": true,
     "demo_fill_love_story": false,

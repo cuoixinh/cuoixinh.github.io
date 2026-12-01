@@ -46,7 +46,8 @@
     // cấu hình hai bên phải giống nhau.
     "not_found_handling": "none",
 
-    // Y như production (lý do ở wrangler.jsonc): trang mẫu đi qua worker để có og:*.
-    "run_worker_first": ["/public/themes/*", "!/public/themes/*.js", "!/public/themes/*.css"]
+    // Y như production (lý do ở wrangler.jsonc): trang mẫu đi qua worker để có og:*,
+    // video màn mở đầu đi qua worker để có Range (206).
+    "run_worker_first": ["/public/themes/*", "!/public/themes/*.js", "!/public/themes/*.css", "/assets/videos/*"]
   }
 }
