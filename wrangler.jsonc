@@ -47,8 +47,10 @@
     // Trang mẫu (/public/themes/<mẫu>/) LÀ file tĩnh nên bình thường không tới
     // worker — mà link xem thử mẫu gửi qua Zalo/Messenger cần thẻ og:* (crawler
     // không chạy JS). Cho worker chạy trước riêng nhóm này; css/js của mẫu loại ra
-    // để khỏi tốn một lượt worker mỗi file. Phải giống hệt wrangler.staging.jsonc.
-    "run_worker_first": ["/public/themes/*", "!/public/themes/*.js", "!/public/themes/*.css"]
+    // để khỏi tốn một lượt worker mỗi file. Video màn mở đầu cũng qua worker vì asset
+    // router không trả Range (206) — thiếu nó Safari iOS không phát <video>.
+    // Phải giống hệt wrangler.staging.jsonc.
+    "run_worker_first": ["/public/themes/*", "!/public/themes/*.js", "!/public/themes/*.css", "/assets/videos/*"]
 
     // html_handling để mặc định "auto-trailing-slash" — đúng cho /invitation-setup/,
     // /my-invitations/… vốn là thư mục có index.html.

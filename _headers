@@ -41,7 +41,8 @@
 /assets/images/*
   Cache-Control: public, max-age=259200, stale-while-revalidate=604800
 
-# Video mẫu ở màn mở đầu: trình duyệt giữ 7 ngày. js/hero-menu.js tải video kèm ?v=<CX_VERSION>
+# Video mẫu ở màn mở đầu: trình duyệt giữ 7 ngày (đi qua worker để có Range — videoAsset ở
+# worker/index.js khai lại đúng mức này, đổi thì đổi cả hai). js/hero-menu.js gán src kèm ?v=<CX_VERSION>
 # nên deploy là lấy bản mới; ảnh chờ (poster) không mang ?v= — quay lại video thì đổi tên file.
 /assets/videos/*
   Cache-Control: public, max-age=604800

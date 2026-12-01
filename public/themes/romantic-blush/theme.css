@@ -651,64 +651,74 @@ html.cx-pshell-host.rb-stack body {
   opacity: 0.9;
 }
 
-/* Tên lễ: in hoa toàn bộ, Playfair giãn rộng, hai vạch mảnh hai bên. */
-.rb-hero-event {
-  margin-top: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  font-family: var(--rb-display);
-  font-weight: 500;
-  font-size: 24px;
-  line-height: 1.3;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  text-shadow: 0 2px 16px rgb(var(--cx-scrim-rgb) / 0.35);
-}
-
-.rb-hero-event::before,
-.rb-hero-event::after {
-  content: "";
-  flex: none;
-  width: 28px;
-  height: 1px;
-  background: rgb(var(--cx-on-image-rgb) / 0.7);
-}
-
-/* Ngày: số Cormorant thẳng hàng, ngăn bằng vạch chéo mảnh. */
+/* Màn 1 không hiện tên lễ và ngày cỡ lớn (ngày đã gộp vào .rb-hero-time). Thẻ vẫn
+   giữ trong markup: text_overrides lưu selector theo :nth-child, gỡ đi là lệch dòng
+   chữ phía sau. Bìa hiện lại tên lễ ở dạng nhãn nhỏ (cuối file). */
+.rb-hero-event,
 .rb-hero-date {
-  margin-top: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  font-family: var(--rb-serif);
-  font-weight: 500;
-  font-size: 40px;
-  line-height: 1;
-  letter-spacing: 0.06em;
-  font-variant-numeric: lining-nums;
-  text-shadow: 0 2px 16px rgb(var(--cx-scrim-rgb) / 0.35);
+  display: none;
 }
 
-.rb-hero-date i {
-  width: 1px;
-  height: 28px;
-  background: rgb(var(--cx-on-image-rgb) / 0.75);
-  transform: rotate(20deg);
-}
-
-/* Giờ lễ · thứ: dòng phụ dưới ngày, in hoa giãn chữ như kicker. */
+/* Giờ | ngày | thứ một dòng: lưới ba cột để ngày đứng đúng tâm màn dù hai bên dài
+   ngắn khác nhau — giờ dồn vào vạch trái, thứ dồn vào vạch phải. */
 .rb-hero-time {
-  margin-top: 16px;
+  --rb-t-fs: min(12px, 3.1vw);
+  display: grid;
+  /* minmax(0,…): cột bên dài hơn nửa chỗ trống thì tràn ra lề chứ không đẩy lệch ngày. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  margin-top: 20px;
   font-family: var(--rb-sans);
-  font-weight: 400;
-  font-size: 12px;
-  letter-spacing: 0.32em;
-  padding-left: 0.32em;
+  font-weight: 300;
+  font-size: var(--rb-t-fs);
+  line-height: 1.6;
+  letter-spacing: 0.28em;
+  white-space: nowrap;
   text-transform: uppercase;
   text-shadow: 0 2px 12px rgb(var(--cx-scrim-rgb) / 0.4);
+}
+
+/* Hai bên ngày chừa 16px tới vạch. Chữ số Josefin thấp hơn chữ in hoa ~17% → giờ
+   phóng 1.2em cho cao bằng chữ thứ; lề phải trừ khoảng giãn chữ thừa sau chữ cuối
+   (0.28em × 1.2) để khoảng tới vạch bằng bên thứ. */
+.rb-hero-time > span:first-child {
+  justify-self: end;
+  padding-right: calc(16px - var(--rb-t-fs) * 0.34);
+  font-size: 1.2em;
+}
+
+.rb-hero-time > span:last-child {
+  justify-self: start;
+  padding-left: 16px;
+}
+
+/* Ngày nhấn to hơn; lề phải trừ khoảng giãn chữ thừa để chữ ngày cân giữa hai vạch.
+   Vạch tính theo cỡ chữ GỐC (--rb-t-fs), không theo em của ô ngày. */
+.rb-hero-ymd {
+  position: relative;
+  padding: 0 calc(16px - var(--rb-t-fs) * 0.3) 0 16px;
+  font-size: 1.5em;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+}
+
+.rb-hero-ymd.rb-sep-l::before,
+.rb-hero-ymd.rb-sep-r::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: calc(var(--rb-t-fs) * 1.2);
+  background: rgb(var(--cx-on-image-rgb) / 0.7);
+  transform: translateY(-50%);
+}
+
+.rb-hero-ymd.rb-sep-l::before {
+  left: 0;
+}
+
+.rb-hero-ymd.rb-sep-r::after {
+  right: 0;
 }
 
 .rb-hero-bottom {
@@ -721,26 +731,42 @@ html.cx-pshell-host.rb-stack body {
   align-items: center;
 }
 
+/* Chữ ký nghiêng đè nhẹ lên tên đôi — cặp chữ chính của bìa. */
 .rb-hero-script {
-  margin-bottom: 12px;
-  font-family: "TheHamstter", cursive;
-  font-size: 60px;
+  margin-bottom: 4px;
+  font-family: var(--rb-script);
+  font-size: 56px;
   line-height: 1.2;
   transform: rotate(-6deg);
   text-shadow: 0 2px 16px rgb(var(--cx-scrim-rgb) / 0.35);
 }
 
+/* Tên đôi: Playfair thường cỡ lớn, trái tim ở giữa. Mỗi tên không bẻ giữa
+   chừng; tên dài thì cả cụm xuống dòng cân hai bên. */
 .rb-hero-names {
-  font-family: "Noto Serif", serif;
-  font-size: 18px;
-  letter-spacing: 2px;
+  font-family: var(--rb-display);
+  font-weight: 400;
+  font-size: min(28px, 7.2vw);
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
   text-shadow: 0 2px 12px rgb(var(--cx-scrim-rgb) / 0.35);
 }
 
+.rb-hero-names > span {
+  display: inline-block;
+}
+
+/* Trái tim giữa hai tên: vẽ bằng mask nên ăn màu chữ (currentColor), cỡ theo tên. */
 .rb-hero-amp {
+  width: 0.72em;
+  height: 0.72em;
   margin: 0 12px;
-  font-family: "Cinzel", serif;
-  font-size: 22px;
+  vertical-align: -0.04em;
+  background: currentColor;
+  opacity: 0.9;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .rb-hero-rule {
@@ -764,7 +790,7 @@ html.cx-pshell-host.rb-stack body {
   margin-top: 12px;
   font-family: var(--rb-serif);
   font-style: italic;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   opacity: 0.9;
 }
@@ -2196,11 +2222,34 @@ html.cx-pshell-host.rb-stack body {
   animation: cx-rb-cv-zoom 1.8s ease-out both;
 }
 
+/* Đầu bìa: nhãn tên lễ nhỏ giãn rộng + ngày Playfair (thay chữ "Invitation"). */
 .rb-cover .rb-hero-kicker {
-  animation: cx-rb-cv-in 1s ease-out 0.2s both;
+  display: none;
 }
 
 .rb-cover .rb-hero-event {
+  display: block;
+  padding-left: 0.6em;
+  font-family: var(--rb-sans);
+  font-weight: 400;
+  font-size: 11px;
+  letter-spacing: 0.6em;
+  text-transform: uppercase;
+  color: rgb(var(--cx-on-image-rgb) / 0.7);
+  text-shadow: 0 2px 12px rgb(var(--cx-scrim-rgb) / 0.4);
+  animation: cx-rb-cv-in 1s ease-out 0.2s both;
+}
+
+.rb-cover-date {
+  margin-top: 12px;
+  padding-left: 0.2em;
+  font-family: var(--rb-display);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: 0.2em;
+  font-variant-numeric: lining-nums;
+  text-shadow: 0 2px 16px rgb(var(--cx-scrim-rgb) / 0.4);
   animation: cx-rb-cv-in 1s ease-out 0.4s both;
 }
 

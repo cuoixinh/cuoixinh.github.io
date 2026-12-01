@@ -28,24 +28,16 @@
   if (box) box.classList.toggle("is-solo", box.children.length === 1);
   if (box && !box.children.length) box.remove();
 
-  // Video mẫu của hai thẻ (data-src): tải TRỌN file thành Blob rồi mới gán src — file tĩnh trên
-  // Cloudflare không trả Range (206) mà Safari iOS đòi Range mới chịu phát video (Chrome thì
-  // không), trỏ thẳng là iPhone đứng mãi ở ảnh chờ. Chỉ chạy khi còn trên màn; máy bật giảm
-  // chuyển động thì không tải, đứng ở ảnh chờ.
+  // Video mẫu của hai thẻ (data-src): gán src bằng JS để kèm ?v=. Safari iOS chỉ phát khi server
+  // trả Range (206) — /assets/videos/ đi qua worker (videoAsset ở worker/index.js) vì asset router
+  // không làm việc đó. Chỉ chạy khi còn trên màn; máy bật giảm chuyển động thì đứng ở ảnh chờ.
   const vids = [...document.querySelectorAll(".hero-ill video[data-src]")];
   if (!vids.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const onScreen = new Set();
-  const play = (v) => v.src && onScreen.has(v) && v.play().catch(() => {});
+  const play = (v) => onScreen.has(v) && v.play().catch(() => {});
   // ?v= theo phiên bản: file được trình duyệt giữ 7 ngày (_headers), deploy là lấy bản mới.
   const ver = typeof CX_VERSION !== "undefined" ? `?v=${encodeURIComponent(CX_VERSION)}` : "";
-  vids.forEach((v) => {
-    const url = v.dataset.src + ver;
-    fetch(url)
-      .then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
-      .then((b) => (v.src = URL.createObjectURL(b)))
-      .catch(() => (v.src = url))
-      .then(() => play(v));
-  });
+  vids.forEach((v) => (v.src = v.dataset.src + ver));
   if (!("IntersectionObserver" in window)) return vids.forEach((v) => onScreen.add(v));
   const io = new IntersectionObserver((es) =>
     es.forEach((e) => {

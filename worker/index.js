@@ -5,7 +5,7 @@
  *
  * Path khớp file tĩnh không vào đây (asset router phục vụ trước) — trừ trang mẫu
  * /public/themes/* (run_worker_first ở wrangler*.jsonc): bản xem thử mẫu cũng cần
- * thẻ og:* khi gửi link. Không dựng được trang mẫu thì lùi về trang chuyển hướng —
+ * thẻ og:* khi gửi link; và /assets/videos/* để trả Range. Không dựng được trang mẫu thì lùi về trang chuyển hướng —
  * BẢN SAO của 404.html → router.html.
  *
  * Không truy vấn DB: dữ liệu lấy qua Edge Function wedding-admin (?slug=).
@@ -24,6 +24,7 @@ import {
   slugSegment,
   themeDir,
 } from "./route-html.mjs";
+import { byteRange } from "./byte-range.mjs";
 
 const DEFAULT_DESC =
   "Trân trọng kính mời Quý Khách đến dự và chung vui cùng gia đình chúng tôi.";
@@ -61,10 +62,14 @@ const OG_TPL_SRC =
 const THEMES_PREFIX = "/public/themes/";
 const THEME_PAGE = /^\/public\/themes\/([a-z0-9][a-z0-9-]*)\/(?:index\.html)?$/;
 
+// Video mẫu ở màn mở đầu — tới worker nhờ run_worker_first để được trả 206 (videoAsset).
+const VIDEOS_PREFIX = "/assets/videos/";
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (url.pathname.startsWith(VIDEOS_PREFIX)) return videoAsset(env, request);
     if (url.pathname.startsWith(OG_IMG_PREFIX)) return ogImage(env, url);
     if (url.pathname.startsWith(OG_TPL_PREFIX)) return ogTemplateImage(env, url);
 
@@ -130,6 +135,34 @@ export default {
     });
   },
 };
+
+/**
+ * File trong /assets/videos/ kèm hỗ trợ Range: Workers Assets luôn trả 200 trọn file, còn
+ * Safari iOS không nhận 206 là đứng mãi ở ảnh chờ. File chỉ vài trăm KB nên đọc trọn rồi cắt.
+ */
+async function videoAsset(env, request) {
+  const res = await env.ASSETS.fetch(request);
+  // 404/304, hoặc asset router đã tự trả 206 — để nguyên.
+  if (res.status !== 200) return res;
+  const headers = new Headers(res.headers);
+  headers.set("Accept-Ranges", "bytes");
+  // Phản hồi qua worker không chắc còn nhận header của _headers — khai lại đúng mức ở đó.
+  headers.set("Cache-Control", "public, max-age=604800");
+  const range = request.method === "GET" ? request.headers.get("Range") : null;
+  if (!range) return new Response(res.body, { status: 200, headers });
+
+  const buf = await res.arrayBuffer();
+  const r = byteRange(range, buf.byteLength);
+  headers.delete("Content-Length");
+  headers.delete("Content-Encoding");
+  if (!r) return new Response(buf, { status: 200, headers });
+  if (r.bad) {
+    headers.set("Content-Range", `bytes */${buf.byteLength}`);
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set("Content-Range", `bytes ${r.start}-${r.end}/${buf.byteLength}`);
+  return new Response(buf.slice(r.start, r.end + 1), { status: 206, headers });
+}
 
 /**
  * Asset trả 404 (not_found_handling "none" trả rỗng) → phục vụ 404.html như host tĩnh.

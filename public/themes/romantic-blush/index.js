@@ -120,15 +120,23 @@
     setText("rb-cover-event", ceremonyName);
     renderHero(w, false);
     setText("rb-hero-event", ceremonyName);
-    setText("rb-hero-d", cd ? _pad(cd.getDate()) : "", "--");
-    setText("rb-hero-m", cd ? _pad(cd.getMonth() + 1) : "", "--");
-    setText("rb-hero-y", cd ? String(cd.getFullYear()) : "", "----");
     // Nơi làm lễ của đúng bên (nhà gái bật Vu Quy → nơi vu quy); trống thì lùi về nơi tiệc.
     setText("rb-hero-place", ceremonyLoc || partyLocation, "");
-    // Giờ lễ · thứ dưới ngày của màn 1; chưa có cả hai thì ẩn hẳn dòng.
-    const when = [ceremonyTime, cd ? WEEKDAYS[cd.getDay()] : ""].filter(Boolean).join(" · ");
-    setText("rb-hero-time", when, "");
-    cxToggle("rb-hero-time", !!when);
+    const dmy = cd ? [_pad(cd.getDate()), _pad(cd.getMonth() + 1), cd.getFullYear()] : null;
+    setText("rb-cover-date", dmy ? dmy.join(" · ") : "", "-- · -- · ----");
+    // Màn 1: giờ | ngày | thứ chung một dòng, ngày nhấn to ở ĐÚNG giữa. Luôn đủ ba
+    // <span> (lưới ba cột cần đủ ô); vạch ngăn là cờ trên ô ngày, chỉ bật khi bên đó có chữ.
+    const parts = [ceremonyTime || "", dmy ? dmy.join(".") : "", cd ? WEEKDAYS[cd.getDay()] : ""];
+    const timeEl = document.getElementById("rb-hero-time");
+    if (timeEl) {
+      const [hEl, dEl, wEl] = parts.map((t) => Object.assign(document.createElement("span"), { textContent: t }));
+      dEl.className = "rb-hero-ymd";
+      dEl.classList.toggle("rb-sep-l", !!(parts[0] && parts[1]));
+      dEl.classList.toggle("rb-sep-r", !!(parts[1] && parts[2]));
+      timeEl.replaceChildren(hEl, dEl, wEl);
+      timeEl.setAttribute("data-cx-bound", "1");
+    }
+    cxToggle("rb-hero-time", parts.some(Boolean));
 
     // Ảnh trang trí của mọi màn lấy từ album
     _fillPhotos(w);
