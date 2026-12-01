@@ -32,11 +32,12 @@
 > phủ kín ô của nó (Ken Burns / lia máy `kb: "pan-*"` của engine): khung ngang ghép 2–3 ảnh mỗi màn,
 > thỉnh thoảng một ảnh tràn khung; khung vuông/dọc đa số một ảnh một khung, xen màn 2–3 ảnh. 60 ô khoá
 > theo SỐ THỨ TỰ ảnh (`p1`…`p60`, không theo cảnh) nên đổi tỉ lệ — chia cảnh khác nhau — không lạc ảnh.
-> Mẫu thứ năm: `templates/nam-tay-tron-doi/` ("Nắm Tay Trọn Đời") — kiểu PHIM ĐIỆN ẢNH, chữ CHỈ có tên đôi
-> uyên ương (đề mục mở đầu, giới thiệu chú rể/cô dâu, đề mục kết + ngày). Dải đen anamorphic, hạt phim,
-> viền tối là lớp `fx` của engine (`bars` · `grain` · `vignette`, vẽ SAU cảnh nên chuyển cảnh không kéo
-> theo); mọi bố cục tính theo vùng hình giữa hai dải. Cảnh "cắt nhanh" chồng 6 ảnh nối nhau, ảnh đã bị
-> phủ khai `until` để lúc tối về đen không lộ ảnh dưới.
+> Mẫu thứ năm: `templates/nam-tay-tron-doi/` ("Nắm Tay Trọn Đời") — kiểu PHIM ĐIỆN ẢNH / trailer, 100 ô ảnh,
+> chữ CHỈ có tên đôi uyên ương. Mở đầu ba nhịp: vạch sáng → ảnh bìa mở từ vạch (`reveal` `mid-y`) → ảnh nháy
+> như nhịp tim, rồi cắt nhanh 10 ảnh/3 giây, rồi loé trắng + tên dập vào. Cảnh chậm xen chuỗi cắt nhanh
+> (`_cuts`: một ô / hai ô so le / ba ô xoay vòng / nháy / tăng tốc) — ảnh hết lượt khai `until` nên lúc
+> tối về đen không lộ ảnh dưới, bấm sửa cũng trúng đúng ảnh đang hiện. Dải đen anamorphic, hạt phim,
+> viền tối là lớp `fx` của engine (`bars` · `grain` · `vignette`, vẽ SAU cảnh nên chuyển cảnh không kéo theo).
 > **Tỉ lệ khung:** mọi mẫu có ba tỉ lệ 16:9 · 1:1 · 9:16 (`ratios` ở templates.js, trang gửi `?ratio=`);
 > mỗi tỉ lệ một bộ bố cục riêng nhưng GIỮ ĐÚNG khoá chữ + ô ảnh (cùng thứ tự) của bản ngang. Khung
 > vuông/dọc chữ to hơn một bậc; cột chữ khai `fit` (engine `column`) tự thu chữ khi lời dài quá chỗ.

@@ -555,10 +555,12 @@ window.CXSlideEngine = (() => {
           ctx.scale(Math.max(Math.abs(p), 0.001), 1);
           ctx.translate(-cx, 0);
         } else if (k === "reveal") {
-          // Mở dần từ mép `from`; nội dung trôi theo một đoạn `drift` cho có đà.
+          // Mở dần từ mép `from` ("mid-x"/"mid-y": từ đường giữa ra hai bên); nội dung trôi theo một đoạn `drift` cho có đà.
           const f = a.from || "left";
           ctx.beginPath();
-          if (f === "right") ctx.rect(b.x + b.w * (1 - p), b.y, b.w * p, b.h);
+          if (f === "mid-x") ctx.rect(b.x + (b.w * (1 - p)) / 2, b.y, b.w * p, b.h);
+          else if (f === "mid-y") ctx.rect(b.x, b.y + (b.h * (1 - p)) / 2, b.w, b.h * p);
+          else if (f === "right") ctx.rect(b.x + b.w * (1 - p), b.y, b.w * p, b.h);
           else if (f === "top") ctx.rect(b.x, b.y, b.w, b.h * p);
           else if (f === "bottom") ctx.rect(b.x, b.y + b.h * (1 - p), b.w, b.h * p);
           else ctx.rect(b.x, b.y, b.w * p, b.h);

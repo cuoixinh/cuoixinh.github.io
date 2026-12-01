@@ -321,12 +321,13 @@
     return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
   }
 
-  // Vùng sửa được của cảnh đang chiếu — bỏ phần tử chưa tới lượt hiện.
+  // Vùng sửa được của cảnh đang chiếu — bỏ phần tử chưa tới lượt hiện hoặc đã hết lượt (`until`).
   function editables() {
     const { i, lt } = local();
     const out = [];
     const walk = (el) => {
       if (el.anim && lt < (el.anim.d || 0)) return;
+      if (el.until != null && lt >= el.until) return;
       if (el.kids) return el.kids.forEach(walk);
       if (el.type === "text" && el.key) out.push({ kind: "text", key: el.key, ...E.bounds(el) });
       else if (el.type === "image" && el.edit) out.push({ kind: "photo", key: el.edit, x: el.x, y: el.y, w: el.w, h: el.h });
