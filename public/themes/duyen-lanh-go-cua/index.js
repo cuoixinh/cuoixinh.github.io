@@ -532,33 +532,4 @@
     cols.forEach((c) => c.el.childElementCount && grid.appendChild(c.el));
   }
 
-  // TẠM — bảng chẩn đoán album trên máy thật, chỉ bật khi URL có ?cxdebug=1. Gỡ khi xong lỗi album trắng.
-  if (new URLSearchParams(location.search).get("cxdebug") === "1") {
-    const box = document.createElement("pre");
-    box.style.cssText =
-      "position:fixed;left:4px;right:4px;bottom:90px;z-index:99999;max-height:45vh;overflow:auto;margin:0;padding:6px;" +
-      "font:10px/1.35 monospace;background:rgba(0,0,0,.82);color:#0f0;white-space:pre-wrap;pointer-events:none";
-    const dump = () => {
-      if (!box.isConnected) document.body.appendChild(box);
-      const g = document.getElementById("gallery-grid");
-      const gr = g?.getBoundingClientRect();
-      const lines = [
-        `v=${typeof CX_VERSION !== "undefined" ? CX_VERSION : "?"} y=${Math.round(scrollY)} pageH=${document.scrollingElement.scrollHeight} ih=${innerHeight}`,
-        `--vh=${getComputedStyle(document.documentElement).getPropertyValue("--vh")} uvWait=${_uvWait.size} IO=${typeof IntersectionObserver}`,
-        `grid top=${Math.round(gr?.top)} h=${Math.round(gr?.height)} w=${Math.round(gr?.width)} cq=${CSS.supports?.("container-type: inline-size")}`,
-      ];
-      [...document.querySelectorAll(".dl-gal")].slice(0, 5).forEach((c, i) => {
-        const r = c.getBoundingClientRect();
-        const cs = getComputedStyle(c);
-        const im = c.querySelector("img");
-        lines.push(
-          `${i} ${c.className.replace(/dl-gal ?/g, "").trim() || "-"} from=${c.dataset.dlFrom || "-"} op=${cs.opacity} tr=${cs.translate} sc=${cs.scale}` +
-            ` top=${Math.round(r.top)} h=${Math.round(r.height)} w=${Math.round(r.width)} img=${im?.complete}/${im?.naturalWidth}x${im?.naturalHeight}` +
-            ` ih=${Math.round(im?.getBoundingClientRect().height)} ${(im?.currentSrc || "").slice(-28)}`,
-        );
-      });
-      box.textContent = lines.join("\n");
-    };
-    setInterval(dump, 500);
-  }
 })();
