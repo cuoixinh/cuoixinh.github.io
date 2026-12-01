@@ -109,7 +109,7 @@
     "rsvp_message": "Nhà mình đang rộn ràng sửa soạn đón dâu. Bạn báo trước giúp chúng mình nhé, để mâm cỗ hôm ấy có sẵn một chỗ dành riêng cho bạn.",
     "footer_text": "Hẹn gặp bạn, để ngày vui của chúng mình thêm trọn vẹn.",
     "enable_music": true,
-    "music_url": "https://www.youtube.com/watch?v=rIXhXaQ8tiM&t=95",
+    "music_url": "lib:songs/ngay-dau-tien-duc-phuc.mp3?t=95",
     "enable_family": true,
     "enable_party": true,
     "enable_photos": true,

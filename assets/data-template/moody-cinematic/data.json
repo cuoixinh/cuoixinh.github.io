@@ -131,7 +131,7 @@
     "rsvp_message": "Xác nhận giúp tụi mình nhé — tối đó, trên tầng thượng, sẽ có một ly rượu mang tên bạn.",
     "footer_text": "Hẹn gặp bạn khi thành phố lên đèn.",
     "enable_music": true,
-    "music_url": "https://www.youtube.com/watch?v=o_lN37OAJ9U&t=32",
+    "music_url": "lib:songs/cuoi-nhau-di-bui-anh-tuan-hien-ho.mp3?t=32",
     "enable_family": true,
     "enable_party": true,
     "enable_photos": true,

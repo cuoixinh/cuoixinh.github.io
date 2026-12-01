@@ -141,7 +141,7 @@
     "rsvp_message": "Bạn báo trước giúp tụi mình nhé, để nhà hàng giữ chỗ cho bạn.",
     "footer_text": "Cảm ơn bạn đã dành một ngày cuối tuần cho tụi mình.",
     "enable_music": true,
-    "music_url": "https://www.youtube.com/watch?v=o_lN37OAJ9U&t=32",
+    "music_url": "lib:songs/cuoi-nhau-di-bui-anh-tuan-hien-ho.mp3?t=32",
     "enable_family": false,
     "enable_party": true,
     "enable_photos": true,

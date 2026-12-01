@@ -151,7 +151,7 @@
     "rsvp_message": "Kính mong quý vị phản hồi trước ngày 11/02/2027 để chúng tôi sắp xếp chỗ ngồi chu đáo nhất.",
     "footer_text": "Trân trọng cảm ơn quý vị đã dành thời gian đọc từng trang của câu chuyện này.",
     "enable_music": true,
-    "music_url": "https://www.youtube.com/watch?v=XqgyD0yadH0&t=107",
+    "music_url": "lib:songs/le-duong-kai-dinh.mp3?t=107",
     "enable_family": false,
     "enable_party": true,
     "enable_photos": true,

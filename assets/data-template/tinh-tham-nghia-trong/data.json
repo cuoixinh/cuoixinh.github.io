@@ -99,7 +99,7 @@
     "rsvp_message": "Xin bạn xác nhận giúp gia đình, để ngày vui hôm ấy được đón bạn thật chu đáo.",
     "footer_text": "Tình thâm nhờ có người thương, nghĩa trọng nhờ có người thân. Cảm ơn bạn đã đến chung vui.",
     "enable_music": true,
-    "music_url": "https://www.youtube.com/watch?v=6Kuc3aDN1H8&t=16",
+    "music_url": "lib:songs/ban-tinh-ca-khong-ten-tho.mp3?t=16",
     "enable_family": false,
     "enable_party": true,
     "enable_photos": true,

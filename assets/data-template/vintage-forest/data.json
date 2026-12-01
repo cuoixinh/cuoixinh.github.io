@@ -126,7 +126,7 @@
     "rsvp_message": "Mong có bạn trong ngày vui, bạn xác nhận giúp tụi mình nhé!",
     "footer_text": "Cảm ơn bạn đã đi một quãng đường dài đến với ngày vui của chúng mình.",
     "enable_music": true,
-    "music_url": "https://www.youtube.com/watch?v=IOe0tNoUGv8&t=26",
+    "music_url": "lib:songs/em-dong-y-duc-phuc.mp3?t=26",
     "enable_family": true,
     "enable_party": true,
     "enable_photos": true,

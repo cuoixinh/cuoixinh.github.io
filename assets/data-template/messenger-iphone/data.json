@@ -141,7 +141,7 @@
     "rsvp_message": "Bạn sắp xếp tới chung vui với tụi mình được không? Bạn báo tụi mình một tiếng để nhà hàng chừa chỗ nha.",
     "footer_text": "Tụi mình thương bạn nhiều, hẹn gặp bạn ở đám cưới nhé ❤️",
     "enable_music": true,
-    "music_url": "https://www.youtube.com/watch?v=o_lN37OAJ9U&t=32",
+    "music_url": "lib:songs/cuoi-nhau-di-bui-anh-tuan-hien-ho.mp3?t=32",
     "enable_family": false,
     "enable_party": true,
     "enable_photos": true,
