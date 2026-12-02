@@ -1,0 +1,315 @@
+// Duyên Ta Vẹn Tròn — nền ngà, chữ in Noto Serif + chữ viết tay PinyonScript; phong bì sáp đen, ảnh polaroid,
+// Save the date tràn khổ, lịch tháng, thẻ lễ/tiệc kiểu thiệp giấy. Không có Lịch trình và Chuyện tình.
+// Hoa cẩm tú cầu trang trí vẽ bằng SVG ngay trong file này (màu qua token --cx-deco*).
+
+(function () {
+  window.CX_THEME = {
+    id: "duyen-ta-ven-tron",
+    wishesMode: "card",
+    giftBox: "none",
+    music: { variant: "mini", chrome: "fixed-corner", art: "couple" },
+
+    // Bản khai máy đọc được của :root trong theme.css. Sinh lại: npm run check:palette -- --write
+    palette: {
+      heading: "#2e2d2b",
+      body: "#54514d",
+      accent: "#262523",
+      accent_soft: "#ccc7be",
+      on_accent: "#ffffff",
+      on_image: "#ffffff",
+      on_lightbox: "#ffffff",
+      card_bg: "#f7f5f2",
+      page_bg: "#e8e5e0",
+      surface: "#ece8e1",
+      band: "#f2efea",
+      panel: "#fcfbf9",
+      panel_warm: "#ede9e1",
+      cover: "#f7f5f2",
+      cover_mid: "#efece7",
+      cover_veil: "#efece7",
+      lightbox_bg: "#000000",
+      line: "#96918a",
+      shadow: "#403a32",
+      scrim: "#000000",
+      deco: "#7e9654",
+      deco_soft: "#d8dbc4",
+      deco_2: "#f2f0e4",
+      deco_2_soft: "#e2e2ce",
+      shine_from: "#262523",
+      shine_mid: "#96918a",
+      shine_to: "#ece8e1",
+    },
+
+    swatches: ["#262523", "#2e2d2b", "#54514d", "#96918a", "#ccc7be", "#ece8e1", "#f7f5f2", "#7e9654", "#ffffff"],
+
+    wishes: { bubble: "panel", text: "body", accent: "heading", btn: "accent" },
+
+    reveal: [".dv-body > section", ".dv-events > section"],
+    revealItems: ["#gallery-grid > div"],
+
+    skipSteps: ["timeline", "love_story"],
+    loveStory: "short",
+    onOpen: null,
+  };
+
+  const _isGroom = isGroomSide();
+
+  function renderWedding(w) {
+    if (!w || !w.is_active) return;
+    const side = _isGroom ? "groom" : "bride";
+    const gallery = (w.gallery_images || []).filter(Boolean);
+    const gfp = w.image_focal_points?.gallery_images || {};
+
+    // Ảnh màn đầu nhận src TRƯỚC setupMusic (YouTube API đi sau).
+    renderCover(w);
+    renderHero(w, false);
+    _setPhoto("dv-hero-photo-2", gallery[1] || gallery[0], gfp, w);
+    setText("dv-hero-date", _dmy(w.ceremony_date), "--.--.----");
+
+    setupMusic(w.music_url, w.enable_music);
+
+    // --- Save the date + lịch ---
+    _setPhoto("dv-save-photo", gallery[2] || gallery[0], gfp, w);
+    _renderCalendar(w, side);
+
+    // --- Lời mời + gia đình ---
+    setText("invite-groom", w.groom_name, "----------");
+    setText("invite-bride", w.bride_name, "----------");
+    renderCoupleInfo(w);
+    cxToggle("section-family", cxEnabled(w.enable_family));
+
+    // --- Lễ: nhà gái bật Vu Quy thì thay tên lễ + giờ + nơi ---
+    const isVuQuy = !_isGroom && cxEnabled(w.vu_quy_enabled);
+    const ceremonyName = isVuQuy ? "Lễ Vu Quy" : w.ceremony_name || "Lễ Thành Hôn";
+    const ceremonyTime = isVuQuy ? w.vu_quy_time : w.ceremony_time;
+    const ceremonyLoc = isVuQuy ? w.vu_quy_location : w.ceremony_location || "";
+    setText("ceremony-event-name", ceremonyName);
+    renderCeremonyDate(w.ceremony_date, ceremonyTime, "");
+    setText("dv-cer-date", _dmy(w.ceremony_date), "--.--.----");
+    setText("invite-lunar", w.ceremony_lunar ? `(${w.ceremony_lunar})` : "");
+    cxToggle("invite-lunar", !!w.ceremony_lunar);
+    _renderPlace(ceremonyLoc, "dv-cer-venue", "ceremony-location-text", "ceremony-location-wrap");
+    _mapButton("dv-cer-map", isVuQuy ? w.vu_quy_map_embed_url : w.ceremony_map_embed_url);
+
+    renderMusicSummary(w, { ceremonyName, ceremonyTime, ceremonyLocation: ceremonyLoc });
+
+    // --- Tiệc ---
+    const partyDate = w[`${side}_party_date`];
+    const partyLunar = w[`${side}_party_lunar`];
+    const pd = partyDate ? new Date(partyDate) : null;
+    setText("party-section-label", "Tiệc Mừng " + ceremonyName);
+    setText("party-time", w[`${side}_party_time`], "--:--");
+    setText("party-weekday", pd && !isNaN(pd) ? WEEKDAYS[pd.getDay()] : "", "------");
+    setText("dv-party-date", _dmy(partyDate), "--.--.----");
+    setText("party-lunar", partyLunar ? `(${partyLunar})` : "");
+    cxToggle("party-lunar", !!partyLunar);
+    _renderPlace(w[`${side}_party_location`], "dv-party-venue", "party-location", "dv-party-loc-wrap");
+    _mapButton("dv-party-map", w[`${side}_party_map_embed_url`]);
+    cxToggle("section-party", cxEnabled(w.enable_party));
+
+    // --- Album ---
+    if (cxEnabled(w.enable_photos)) renderGallery(w.gallery_images, gfp);
+    else cxToggle("section-photos", false);
+
+    // --- Xác nhận tham dự ---
+    const rsvp = document.getElementById("rsvp-section");
+    if (rsvp) rsvp.style.display = cxEnabled(w.rsvp_enabled) ? "flex" : "none";
+    if (w.rsvp_message) setText("rsvp-custom-message", w.rsvp_message);
+    // theme-boot giấu #rsvp-section với khách vãn lai SAU renderWedding → xét lại ở nhịp sau.
+    setTimeout(() => {
+      const on = rsvp && rsvp.style.display !== "none";
+      cxToggle("section-rsvp", !!on);
+    });
+
+    // --- Quà mừng cưới ---
+    renderQRCodes(w);
+    cxToggle("section-gift", cxEnabled(w.enable_gift));
+
+    // --- Lời cảm ơn: ảnh cuối album ---
+    _setPhoto("dv-thanks-photo", gallery[gallery.length - 1], gfp, w);
+    if (w.footer_text) setText("footer-text", w.footer_text);
+    cxToggle("section-footer", cxEnabled(w.enable_footer));
+  }
+
+  window.renderWedding = renderWedding;
+
+  // Ảnh lấy từ album; album trống thì dùng ảnh bìa.
+  function _setPhoto(id, file, gfp, w) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const src = file || w.cover_image_url;
+    if (!src) return;
+    el.src = getImageUrl(src);
+    el.style.objectPosition = cxFocal(file ? gfp[file] : w.image_focal_points?.cover_image_url);
+  }
+
+  function _dmy(d) {
+    if (!d) return "";
+    const t = new Date(d);
+    if (isNaN(t)) return "";
+    const p = (n) => String(n).padStart(2, "0");
+    return `${p(t.getDate())}.${p(t.getMonth() + 1)}.${t.getFullYear()}`;
+  }
+
+  // Địa điểm "Tư gia nhà trai — Số 124 …": phần trước dấu gạch thành dòng chữ viết tay
+  // "Tại Tư Gia Nhà Trai", phần sau là địa chỉ chữ hoa. Không có dấu gạch thì chỉ có dòng địa chỉ.
+  function _renderPlace(loc, venueId, addrId, wrapId) {
+    const s = String(loc || "").trim();
+    const m = s.match(/^(.{2,60}?)\s+[—–-]\s+(.+)$/);
+    const venue = m ? m[1] : "";
+    const addr = m ? m[2] : s;
+    const title = venue
+      .toLowerCase()
+      .replace(/(^|\s)(\p{L})/gu, (_, sp, c) => sp + c.toUpperCase());
+    setText(venueId, title ? (/^tại\s/i.test(title) ? title : "Tại " + title) : "");
+    cxToggle(venueId, !!title);
+    setText(addrId, addr);
+    cxToggle(wrapId, !!s);
+  }
+
+  function _mapButton(id, raw) {
+    const a = document.getElementById(id);
+    if (!a) return;
+    const url = extractMapEmbedUrl(raw);
+    a.href = url ? cxMapOpenUrl(url) : "#";
+    cxToggle(id, !!url);
+  }
+
+  // Lịch tháng cưới, tuần bắt đầu Thứ Hai; ngày lễ khoanh tròn, ngày tiệc (cùng tháng) chấm nhỏ.
+  function _renderCalendar(w, side) {
+    const box = document.getElementById("mini-calendar");
+    const t = w.ceremony_date ? new Date(w.ceremony_date) : null;
+    if (!box || !t || isNaN(t)) {
+      cxToggle("section-calendar", false);
+      return;
+    }
+    const y = t.getFullYear();
+    const m = t.getMonth();
+    const party = cxEnabled(w.enable_party) && w[`${side}_party_date`];
+    const pd = party ? new Date(party) : null;
+    const partyDay =
+      pd && !isNaN(pd) && pd.getFullYear() === y && pd.getMonth() === m && pd.getDate() !== t.getDate()
+        ? pd.getDate()
+        : 0;
+    const lead = (new Date(y, m, 1).getDay() + 6) % 7;
+    const days = new Date(y, m + 1, 0).getDate();
+    let cells = "";
+    for (let i = 0; i < lead; i++) cells += "<span></span>";
+    for (let d = 1; d <= days; d++) {
+      const cls = d === t.getDate() ? " is-wed" : d === partyDay ? " is-party" : "";
+      cells += `<span class="dv-cal-d${cls}">${d}</span>`;
+    }
+    const head = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    box.innerHTML =
+      `<div class="dv-cal-title dv-s cx-h">Tháng ${String(m + 1).padStart(2, "0")} - ${y}</div>` +
+      `<div class="dv-cal-grid dv-cal-head cx-t dv-caps">${head.map((n) => `<span>${n}</span>`).join("")}</div>` +
+      `<div class="dv-cal-grid cx-h">${cells}</div>`;
+  }
+
+  // Album: lưới hai cột ảnh đứng 3:4.
+  function renderGallery(images, focalPoints) {
+    const grid = document.getElementById("gallery-grid");
+    if (!grid) return;
+    const urls = images?.length
+      ? images.map(getImageUrl)
+      : Array(4)
+          .fill(null)
+          .map(() => createPlaceholderSVG("Chưa có ảnh"));
+    lightboxImages.length = 0;
+    lightboxImages.push(...urls);
+    grid.innerHTML = "";
+    urls.forEach((url, i) => {
+      const fp = focalPoints?.[images?.[i]];
+      const cell = document.createElement("div");
+      cell.className = "dv-gal";
+      cell.innerHTML = `<img src="${cxImgSrc(url)}" alt="" loading="lazy" style="object-position:${cxFocal(fp)}">`;
+      cell.addEventListener("click", () => openLightbox(i));
+      grid.appendChild(cell);
+    });
+  }
+
+  // ── Hoa cẩm tú cầu + loa kèn + dây rủ, vẽ SVG theo hạt giống cố định (mỗi biến thể một dáng) ──
+  function _rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const _FLOWERS = [
+    { seed: 11, callas: [[-28, 70], [-8, 92]], strands: [[-14, 18], [10, 13]], cluster: 36 },
+    { seed: 23, callas: [[22, 84]], strands: [[-18, 22], [4, 16], [20, 11]], cluster: 40 },
+    { seed: 37, callas: [[-20, 64], [14, 76]], strands: [[-6, 12]], cluster: 30 },
+  ];
+
+  function _flowerSVG(v) {
+    const r = _rng(v.seed);
+    const cx = 80;
+    const cy = 120;
+    const f = (n) => n.toFixed(1);
+    let out = "";
+
+    // Loa kèn: cuống cong lên, hoa hình phễu trắng có nhuỵ xanh.
+    v.callas.forEach(([ang, len]) => {
+      const a = ((ang - 90) * Math.PI) / 180;
+      const ex = cx + Math.cos(a) * len;
+      const ey = cy + Math.sin(a) * len;
+      const mx = cx + Math.cos(a) * len * 0.5 + (ang < 0 ? -8 : 8);
+      const my = cy + Math.sin(a) * len * 0.5;
+      out += `<path class="dv-fstem" d="M${cx} ${cy} Q${f(mx)} ${f(my)} ${f(ex)} ${f(ey)}"/>`;
+      out +=
+        `<g transform="translate(${f(ex)} ${f(ey)}) rotate(${ang + (ang < 0 ? -18 : 18)})">` +
+        '<path class="dv-fp" d="M0 0 C-7 -6 -9 -20 -4 -32 C-1 -38 4 -40 8 -35 C11 -28 8 -11 0 0 Z"/>' +
+        '<path class="dv-fsp" d="M0 -3 L1 -22"/></g>';
+    });
+
+    // Dây rủ: chuỗi hạt xanh nhỏ dần.
+    v.strands.forEach(([dx, n]) => {
+      for (let i = 0; i < n; i++) {
+        const x = cx + dx + Math.sin(i * 0.45 + dx) * 3;
+        const y = cy + 26 + i * 5.2;
+        out += `<circle class="${i % 3 ? "dv-fd" : "dv-fl"}" cx="${f(x)}" cy="${f(y)}" r="${f(Math.max(0.9, 2.6 - i * 0.09))}"/>`;
+      }
+    });
+
+    // Lá dưới chùm hoa.
+    out += `<path class="dv-fd" d="M${cx - 6} ${cy + 22} C${cx - 22} ${cy + 18} ${cx - 40} ${cy + 26} ${cx - 50} ${cy + 40} C${cx - 32} ${cy + 40} ${cx - 16} ${cy + 34} ${cx - 6} ${cy + 22} Z"/>`;
+    out += `<path class="dv-fl" d="M${cx + 8} ${cy + 20} C${cx + 22} ${cy + 22} ${cx + 36} ${cy + 34} ${cx + 42} ${cy + 48} C${cx + 26} ${cy + 44} ${cx + 14} ${cy + 34} ${cx + 8} ${cy + 20} Z"/>`;
+
+    // Chùm cẩm tú cầu: nền bóng + các bông 4 cánh rải đều trong hình tròn, bông dưới vẽ sau.
+    const R = v.cluster;
+    out += `<ellipse class="dv-fs" cx="${cx}" cy="${cy}" rx="${R}" ry="${f(R * 0.86)}"/>`;
+    const florets = [];
+    for (let i = 0; i < 64; i++) {
+      const rad = R * Math.sqrt(r()) * 0.98;
+      const th = r() * Math.PI * 2;
+      florets.push({
+        x: cx + Math.cos(th) * rad,
+        y: cy + Math.sin(th) * rad * 0.86,
+        rot: r() * 90,
+        s: 0.85 + r() * 0.4,
+        cream: r() < 0.35,
+      });
+    }
+    florets.sort((p, q) => p.y - q.y);
+    const petal = '<ellipse cx="0" cy="-4.4" rx="3.6" ry="4.6"/>';
+    florets.forEach((p) => {
+      out +=
+        `<g class="${p.cream ? "dv-fc" : "dv-fp"}" transform="translate(${f(p.x)} ${f(p.y)}) rotate(${f(p.rot)}) scale(${f(p.s)})">` +
+        petal +
+        `<g transform="rotate(90)">${petal}</g><g transform="rotate(180)">${petal}</g><g transform="rotate(270)">${petal}</g>` +
+        '<circle class="dv-fd" r="0.9"/></g>';
+    });
+
+    return `<svg viewBox="0 0 160 220" aria-hidden="true">${out}</svg>`;
+  }
+
+  const _svgCache = {};
+  document.querySelectorAll("[data-dv-flower]").forEach((el) => {
+    const i = Number(el.getAttribute("data-dv-flower")) % _FLOWERS.length;
+    el.innerHTML = _svgCache[i] || (_svgCache[i] = _flowerSVG(_FLOWERS[i]));
+  });
+})();
