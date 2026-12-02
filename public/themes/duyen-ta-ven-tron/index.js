@@ -1,5 +1,5 @@
 // Duyên Ta Vẹn Tròn — nền ngà, chữ in Noto Serif + chữ viết tay PinyonScript; phong bì sáp đen, ảnh polaroid,
-// Save the date tràn khổ, lịch tháng, thẻ lễ/tiệc kiểu thiệp giấy. Không có Lịch trình và Chuyện tình.
+// ảnh tràn khổ, lịch tháng, thẻ lễ/tiệc kiểu thiệp giấy. Không có Lịch trình và Chuyện tình.
 // Hoa cẩm tú cầu trang trí vẽ bằng SVG ngay trong file này (màu qua token --cx-deco*).
 
 (function () {
@@ -68,9 +68,8 @@
 
     setupMusic(w.music_url, w.enable_music);
 
-    // --- Save the date + lịch ---
+    // --- Ảnh tràn khổ + lịch ---
     _setPhoto("dv-save-photo", gallery[2] || gallery[0], gfp, w);
-    setText("dv-save-date", _dmy(w.ceremony_date).replace(/\./g, " · "), "-- · -- · ----");
     _renderCalendar(w, side);
 
     // --- Lời mời + gia đình ---
@@ -91,10 +90,6 @@
     cxToggle("invite-lunar", !!w.ceremony_lunar);
     _renderPlace(ceremonyLoc, "dv-cer-venue", "ceremony-location-text", "ceremony-location-wrap");
     _mapButton("dv-cer-map", isVuQuy ? w.vu_quy_map_embed_url : w.ceremony_map_embed_url);
-
-    const cd = w.ceremony_date ? new Date(w.ceremony_date) : null;
-    const wd = cd && !isNaN(cd) ? WEEKDAYS[cd.getDay()] : "";
-    setText("dv-save-sub", [wd, ceremonyTime].filter(Boolean).join(" · "), "------");
 
     renderMusicSummary(w, { ceremonyName, ceremonyTime, ceremonyLocation: ceremonyLoc });
 

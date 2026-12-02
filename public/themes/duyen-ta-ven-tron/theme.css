@@ -369,7 +369,7 @@ body {
   text-wrap: balance;
 }
 
-/* ── Save the date ──────────────────────────────────────────────────────── */
+/* ── Ảnh tràn khổ ──────────────────────────────────────────────────────── */
 .dv-save {
   position: relative;
   height: 520px;
@@ -380,48 +380,6 @@ body {
   height: 100%;
   object-fit: cover;
 }
-/* Lớp trên ảnh: nền tối dần ở đáy, khung viền mảnh lồng trong ảnh, khối ngày ở giữa đáy. */
-.dv-save-veil {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgb(var(--cx-scrim-rgb) / 0) 40%, rgb(var(--cx-scrim-rgb) / 0.6) 100%);
-}
-.dv-save-frame {
-  position: absolute;
-  inset: 16px;
-  border: 1px solid rgb(var(--cx-on-image-rgb) / 0.7);
-  pointer-events: none;
-}
-.dv-save-info {
-  position: absolute;
-  left: 32px;
-  right: 32px;
-  bottom: 44px;
-  color: rgb(var(--cx-on-image-rgb));
-  font-family: "Noto Serif", "Times New Roman", serif;
-  text-align: center;
-  text-shadow: 0 1px 8px rgb(var(--cx-scrim-rgb) / 0.35);
-}
-.dv-save-kick {
-  font-size: 12px;
-  letter-spacing: 6px;
-  text-transform: uppercase;
-}
-.dv-save-date {
-  margin: 12px auto 12px;
-  padding: 8px 0;
-  max-width: 260px;
-  font-size: 32px;
-  letter-spacing: 4px;
-  border-top: 1px solid rgb(var(--cx-on-image-rgb) / 0.6);
-  border-bottom: 1px solid rgb(var(--cx-on-image-rgb) / 0.6);
-}
-.dv-save-sub {
-  font-size: 12px;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-}
-
 /* ── Lịch ───────────────────────────────────────────────────────────────── */
 .dv-cal {
   padding: 0 24px;
