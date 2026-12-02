@@ -44,7 +44,13 @@
 
     <!-- ═══ Màn bìa: phong bì còn niêm sáp ═══ -->
     <div id="cover-screen" class="fixed inset-0 z-50 flex justify-center items-center md:py-5">
-      <div class="dv-cover relative w-full max-w-[430px] cx-screen-h md:min-h-[932px] overflow-hidden md:rounded-[40px]">
+      <!-- Bấm vào đâu trên bìa cũng mở thiệp: nắp phong bì lật lên rồi openInvitation(). -->
+      <div
+        class="dv-cover relative w-full max-w-[430px] cx-screen-h md:min-h-[932px] overflow-hidden md:rounded-[40px]"
+        role="button"
+        aria-label="Mở thiệp"
+        onclick="this.classList.add('is-opening'); openInvitation()"
+      >
         <div class="dv-kicker cx-h">We're getting married!</div>
         <div class="dv-names dv-s cx-h">
           <span id="cover-groom-name">----------</span>
@@ -64,7 +70,7 @@
         <div class="dv-cover-guest dv-s cx-h" id="cover-guest-name">Quý Khách</div>
         <div data-cx-invite-to class="cx-t dv-caps text-[11px]">đến dự lễ cưới của chúng tôi</div>
 
-        <x-button variant="bare" onclick="openInvitation()" class="dv-open cx-t">Mở thiệp</x-button>
+        <div class="dv-open-hint cx-t">Chạm vào thiệp để mở</div>
       </div>
     </div>
 
