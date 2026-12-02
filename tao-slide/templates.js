@@ -43,4 +43,13 @@ window.CX_SLIDE_TEMPLATES = [
     thumb: "/tao-slide/templates/tram-nam-hanh-phuc/thumb.jpg",
     youtube: "",
   },
+  {
+    id: "nam-tay-tron-doi",
+    name: "Mẫu 05",
+    desc: "Kiểu phim điện ảnh: khung màn ảnh rộng, hạt phim, chỉ có tên cô dâu chú rể",
+    ratio: "16 / 9",
+    ratios: ["16 / 9", "1 / 1", "9 / 16"],
+    thumb: "/tao-slide/templates/nam-tay-tron-doi/thumb.jpg",
+    youtube: "",
+  },
 ];

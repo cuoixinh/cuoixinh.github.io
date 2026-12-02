@@ -193,6 +193,7 @@ window.CXSlideEngine = (() => {
     const srcs = new Set();
     const walk = (el) => {
       if (el.type === "image" && el.src) srcs.add(el.src);
+      if (el.photo?.src) srcs.add(el.photo.src);
       el.kids?.forEach(walk);
     };
     scenes.forEach((s) => s.els.forEach(walk));
@@ -275,6 +276,7 @@ window.CXSlideEngine = (() => {
     const need = new Map();
     const walk = (el) => {
       el.kids?.forEach(walk);
+      if (el.photo) walk({ type: "image", ...el.photo });
       const img = el.type === "image" && images.get(el.src);
       if (!img?.naturalWidth || !el.w || !el.h) return;
       const iw = img.naturalWidth;
@@ -331,6 +333,65 @@ window.CXSlideEngine = (() => {
     // Cảnh khai `nofx` (nhiều chữ cần đọc) thì bỏ lớp đốm sáng phủ slide.
     // Chạy vòng: đốm sáng tuần hoàn đúng theo cả vòng, chỗ nối vòng không giật.
     if (P.fx?.sparkle && !P.scenes[i].nofx) _sparkle(ctx, { x: 0, y: 0, w: P.W, h: P.H, ...P.fx.sparkle }, t, o.loop ? P.total : 0);
+    if (P.fx?.vignette || P.fx?.grain || P.fx?.bars) _film(ctx, P, t);
+  }
+
+  // Lớp phim phủ trên MỌI cảnh (CX_SLIDE.fx), vẽ sau cảnh nên chuyển cảnh trượt/phóng không kéo
+  // theo: vignette = {alpha, inner} viền tối vùng hình · grain = {alpha, fps} hạt phim nhảy theo
+  // nhịp fps · bars = {h, color} hai dải đen trên/dưới (khung anamorphic), vùng hình thu vào giữa.
+  function _film(ctx, P, t) {
+    const fx = P.fx;
+    const bh = fx.bars?.h || 0;
+    const y0 = bh;
+    const h = P.H - bh * 2;
+    if (fx.vignette) {
+      const v = fx.vignette;
+      ctx.save();
+      ctx.translate(P.W / 2, y0 + h / 2);
+      ctx.scale(P.W / 2, h / 2);
+      const g = ctx.createRadialGradient(0, 0, v.inner ?? 0.55, 0, 0, 1.45);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(1, `rgba(0,0,0,${v.alpha ?? 0.6})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+    if (fx.grain) {
+      const f = Math.floor(t * (fx.grain.fps || 12));
+      const tiles = _grainTiles();
+      const pat = ctx.createPattern(tiles[f % tiles.length], "repeat");
+      pat.setTransform(new DOMMatrix().translate(Math.floor(_rnd(f * 3.7) * 256), Math.floor(_rnd(f * 5.3) * 256)));
+      ctx.save();
+      ctx.globalCompositeOperation = "overlay";
+      ctx.globalAlpha = fx.grain.alpha ?? 0.08;
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, y0, P.W, h);
+      ctx.restore();
+    }
+    if (bh) {
+      ctx.fillStyle = fx.bars.color || "#000";
+      ctx.fillRect(0, 0, P.W, bh);
+      ctx.fillRect(0, P.H - bh, P.W, bh);
+    }
+  }
+  // Bốn ô nhiễu xám 256×256 dựng một lần; mỗi nhịp lấy một ô, dời gốc ngẫu nhiên theo nhịp.
+  let _grain = null;
+  function _grainTiles() {
+    if (_grain) return _grain;
+    _grain = [0, 1, 2, 3].map((k) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 256;
+      const x = c.getContext("2d");
+      const d = x.createImageData(256, 256);
+      for (let i = 0; i < d.data.length; i += 4) {
+        const v = 128 + (_rnd(k * 7919 + i * 0.25) + _rnd(k * 104729 + i * 0.5) - 1) * 150;
+        d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+        d.data[i + 3] = 255;
+      }
+      x.putImageData(d, 0, 0);
+      return c;
+    });
+    return _grain;
   }
 
   function _cross(ctx, P, j, i, local, p) {
@@ -423,6 +484,8 @@ window.CXSlideEngine = (() => {
     const a = el.anim;
     const at = lt - (a?.d || 0);
     if (a && at <= 0) return;
+    // el.until (giây trong cảnh): thôi vẽ từ lúc đó — ảnh đã bị ảnh sau phủ kín (cắt nhanh) không lộ ra khi cảnh mờ dần.
+    if (el.until != null && lt >= el.until) return;
     ctx.save();
     // el.clip = {x, y, w, h, out}: chỉ vẽ phần nằm TRONG khung (out: phần nằm NGOÀI) — hai bản của
     // một dòng chữ vắt qua mép ảnh, mỗi bản một màu, thành chữ đổi màu đúng chỗ chạm ảnh.
@@ -434,6 +497,8 @@ window.CXSlideEngine = (() => {
       ctx.clip(c.out ? "evenodd" : "nonzero");
     }
     if (el.alpha != null) ctx.globalAlpha *= el.alpha;
+    // Chữ lòng ảnh: ảnh vẽ theo phép biến đổi TRƯỚC hiệu ứng — chữ phóng/thu thì ảnh trong lòng chữ đứng yên.
+    if (el.photo) el._base = ctx.getTransform();
     // anim.out (giây): mờ dần trong quãng cuối cảnh — mẫu một cảnh chạy vòng thì chữ tan đi rồi mới
     // hiện lại từ đầu, không biến mất đột ngột ở chỗ nối vòng.
     if (a?.out && dur) ctx.globalAlpha *= _ease(_clamp((dur - lt) / a.out));
@@ -453,7 +518,10 @@ window.CXSlideEngine = (() => {
         const T = a.t ?? _ANIM_T[a.k] ?? 1.4;
         const raw = _clamp(at / T);
         const k = a.k;
-        if (k === "wipe" || k === "reveal" || k === "draw") p = _easeIO(raw);
+        // a.ease: "linear" (trôi đều suốt quãng — ảnh trôi chậm cả cảnh) · "io" (êm hai đầu) — đè nhịp mặc định của kiểu.
+        if (a.ease === "linear") p = raw;
+        else if (a.ease === "io") p = _easeIO(raw);
+        else if (k === "wipe" || k === "reveal" || k === "draw") p = _easeIO(raw);
         else if (a.back) p = raw >= 1 ? 1 : _back(raw, a.back);
         else if (k === "fly" || k === "flip") p = _glide(raw);
         else p = _ease(raw);
@@ -494,10 +562,12 @@ window.CXSlideEngine = (() => {
           ctx.scale(Math.max(Math.abs(p), 0.001), 1);
           ctx.translate(-cx, 0);
         } else if (k === "reveal") {
-          // Mở dần từ mép `from`; nội dung trôi theo một đoạn `drift` cho có đà.
+          // Mở dần từ mép `from` ("mid-x"/"mid-y": từ đường giữa ra hai bên); nội dung trôi theo một đoạn `drift` cho có đà.
           const f = a.from || "left";
           ctx.beginPath();
-          if (f === "right") ctx.rect(b.x + b.w * (1 - p), b.y, b.w * p, b.h);
+          if (f === "mid-x") ctx.rect(b.x + (b.w * (1 - p)) / 2, b.y, b.w * p, b.h);
+          else if (f === "mid-y") ctx.rect(b.x, b.y + (b.h * (1 - p)) / 2, b.w, b.h * p);
+          else if (f === "right") ctx.rect(b.x + b.w * (1 - p), b.y, b.w * p, b.h);
           else if (f === "top") ctx.rect(b.x, b.y, b.w, b.h * p);
           else if (f === "bottom") ctx.rect(b.x, b.y + b.h * (1 - p), b.w, b.h * p);
           else ctx.rect(b.x, b.y, b.w * p, b.h);
@@ -568,7 +638,8 @@ window.CXSlideEngine = (() => {
         _galaxy(ctx, P, el, lt, dur);
         break;
       case "text":
-        _text(ctx, el, (el.ls || 0) + (lsAdd || 0));
+        if (el.photo) _photoText(ctx, P, el, (el.ls || 0) + (lsAdd || 0), lt, dur);
+        else _text(ctx, el, (el.ls || 0) + (lsAdd || 0));
         break;
       case "group":
         el.kids.forEach((kid) => _el(ctx, P, kid, lt, dur));
@@ -621,6 +692,44 @@ window.CXSlideEngine = (() => {
         x += g.cw[j] + ls;
       });
     });
+  }
+
+  // Chữ lòng ảnh: el.photo = {src, focal, kb, x, y, w, h} (khung ảnh, toạ độ mẫu) — chỉ phần ảnh nằm trong nét
+  // chữ hiện ra. Vẽ chữ lên canvas phụ cùng cỡ, phủ ảnh vào lòng chữ rồi chép lại đúng vùng khung ảnh.
+  let _pt = null;
+  function _photoText(ctx, P, el, ls, lt, dur) {
+    const cv = ctx.canvas;
+    _pt ||= document.createElement("canvas");
+    if (_pt.width !== cv.width || _pt.height !== cv.height) {
+      _pt.width = cv.width;
+      _pt.height = cv.height;
+    }
+    const o = _pt.getContext("2d");
+    const ph = el.photo;
+    const b = el._base || ctx.getTransform();
+    const rx = Math.max(0, Math.floor(b.a * ph.x + b.e));
+    const ry = Math.max(0, Math.floor(b.d * ph.y + b.f));
+    const rw = Math.min(cv.width, Math.ceil(b.a * (ph.x + ph.w) + b.e)) - rx;
+    const rh = Math.min(cv.height, Math.ceil(b.d * (ph.y + ph.h) + b.f)) - ry;
+    if (rw <= 0 || rh <= 0) return;
+    o.setTransform(1, 0, 0, 1, 0, 0);
+    o.globalCompositeOperation = "source-over";
+    o.globalAlpha = 1;
+    o.clearRect(rx, ry, rw, rh);
+    // Chữ vẽ trước (mọi dòng), ảnh phủ sau bằng source-in trong MỘT lệnh: phép khoét áp cho cả canvas
+    // ở từng lệnh vẽ, khoét theo từng dòng chữ thì dòng sau xoá mất dòng trước.
+    o.setTransform(ctx.getTransform());
+    const mask = { ...el, shadow: null, color: "#000", _g: el._g };
+    _text(o, mask, ls);
+    el._g = mask._g;
+    o.globalCompositeOperation = "source-in";
+    o.setTransform(b);
+    _imageRect(o, P.images.get(ph.src), ph, lt, dur);
+    o.globalCompositeOperation = "source-over";
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(_pt, rx, ry, rw, rh, rx, ry, rw, rh);
+    ctx.restore();
   }
 
   // stars: chữ thành hình từ các ngôi sao. Hình chữ lấy mẫu thành điểm (một lần, giữ trên phần tử);
