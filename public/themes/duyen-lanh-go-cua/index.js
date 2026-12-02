@@ -244,10 +244,10 @@
     mo.observe(screen, { attributes: true, attributeFilter: ["class"] });
   }
 
-  // Mọi khung ảnh và khối chữ hiện khi cuộn tới (CSS .dl-uv ở theme.css): khối lệch trái bay từ trái,
-  // lệch phải bay từ phải, khối tràn khổ luân phiên trái/phải theo thứ tự, khối hẹp đứng giữa bay từ dưới
-  // lên. Ảnh mở đầu chờ cửa bìa mở được nửa chừng (_heroAt). Khối đã nằm trên màn thì hiện luôn.
-  // Khối chữ không được lồng nhau (cha con cùng bay là cộng dồn quãng đường) nên chọn theo từng mục.
+  // Mọi khung ảnh và khối chữ hiện khi cuộn tới (CSS .dl-uv ở theme.css). Ảnh: lệch trái bay từ trái,
+  // lệch phải bay từ phải, tràn khổ luân phiên trái/phải, hẹp đứng giữa bay từ dưới lên. Khối chữ không
+  // bay ngang — giãn chữ hoặc hiện dần từ dưới lên (DL_TRACK). Ảnh mở đầu chờ cửa bìa mở được nửa chừng
+  // (_heroAt). Khối chữ không được lồng nhau (cha con cùng chạy là cộng dồn) nên chọn theo từng mục.
   // Lịch treo tường hiện CẢ TỜ (.dl-wall: dây, ảnh, lưới ngày) — riêng nó chỉ hiện rõ dần, không bay
   // (theme.css .dl-wall.dl-uv).
   const DL_UV = ".dl-pic, .dl-trio-pic, .dl-wall, .dl-gal, .dl-foot-photo";
@@ -257,16 +257,25 @@
     "#section-ceremony > .dl-event, .dl-when3-side, .dl-when3-mid, #section-ceremony > .dl-lunar-p",
     "#section-ceremony > .dl-place, .dl-party, .dl-h2, #section-map .dl-addr, #section-map .dl-map, .dl-foot-band",
   ].join(", ");
-  // Khối chữ có hiệu ứng theo vai trò thay cho bay: chữ viết tay hiện dần trái → phải như đang viết,
-  // dòng chữ in/ngày tháng giãn khoảng cách chữ về đúng nhịp gốc. Khối còn lại (cặp hai bên, thẻ, bản
-  // đồ, chân thiệp) giữ bay/trồi như trên. CSS ở theme.css (.dl-uv[data-dl-fx]).
-  const DL_FX = {
-    write: ".dl-person, #section-ceremony > .dl-invite-script, #section-ceremony > .dl-guest",
-    track: [
-      ".dl-announce, #section-ceremony > .dl-at, #section-ceremony > .dl-event, .dl-when3-mid",
-      "#section-ceremony > .dl-lunar-p, #section-ceremony > .dl-place, .dl-h2, #section-map .dl-addr",
-    ].join(", "),
-  };
+  // Khối chữ chỉ hai kiểu đan xen, không bay ngang: dòng chữ in ngắn giãn khoảng cách chữ ("track"),
+  // còn lại (chữ viết tay, địa chỉ, đoạn văn, thẻ) hiện dần từ dưới lên ("rise"). Khối "track" có dòng
+  // nào đang xuống hai dòng thì đổi sang "rise" (_dlOneLine) — giãn chữ làm nó nhảy dòng giữa chừng.
+  // CSS ở theme.css (.dl-uv--t[data-dl-fx]).
+  const DL_TRACK = [
+    ".dl-announce, #section-ceremony > .dl-at, #section-ceremony > .dl-event, .dl-when3-side, .dl-when3-mid",
+    "#section-ceremony > .dl-lunar-p, .dl-h2",
+  ].join(", ");
+  // Khối có thẻ con thì xét từng dòng lá bên trong (khối ngày ba tầng: thứ · ngày · tháng).
+  function _dlOneLine(el) {
+    const leaves = el.children.length
+      ? [...el.querySelectorAll("*")].filter((c) => !c.children.length && c.textContent.trim())
+      : [el];
+    return leaves.every((c) => {
+      const cs = getComputedStyle(c);
+      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+      return c.offsetHeight <= lh * 1.5;
+    });
+  }
   let _uvIO = null;
   let _uvN = 0;
   let _heroAt = 0;
@@ -280,6 +289,7 @@
   function _uvGo(el, r) {
     if (!_uvWait.delete(el)) return;
     _uvIO?.unobserve(el);
+    if (el.dataset.dlFx === "track" && !_dlOneLine(el)) el.dataset.dlFx = "rise";
     const vw = document.documentElement.clientWidth || 1;
     const mid = (r.left + r.width / 2) / vw;
     el.style.transition = "none";
@@ -314,8 +324,7 @@
     els.forEach((el) => {
       el.classList.add("dl-uv");
       if (el.matches(DL_UV_TEXT)) el.classList.add("dl-uv--t");
-      const fx = Object.keys(DL_FX).find((k) => el.matches(DL_FX[k]));
-      if (fx) el.dataset.dlFx = fx;
+      if (el.matches(DL_UV_TEXT)) el.dataset.dlFx = el.matches(DL_TRACK) ? "track" : "rise";
       el.dataset.dlAlt = _uvN++ % 2;
     });
     if (typeof IntersectionObserver !== "function") return els.forEach(_uvOpen);

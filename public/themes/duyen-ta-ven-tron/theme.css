@@ -761,56 +761,26 @@ body {
   font-family: "Noto Serif", "Times New Roman", serif;
 }
 
-/* ── Hiệu ứng khi cuộn tới (index.js _motion gắn lớp is-*) ──────────────────
-   Phần tử chờ thì ẩn; lớp is-* hiện nó và chạy hiệu ứng với fill `backwards` — chạy xong là trả
-   về đúng style gốc (clip-path không cắt mất nét móc của chữ viết tay). Dịch chuyển dùng
-   `translate`/`scale` riêng nên không đè transform sẵn có của phần tử. */
+/* ── Hiệu ứng khi cuộn tới (index.js _motion gắn lớp is-track / is-rise) ─────
+   Phần tử chờ thì ẩn; lớp is-* hiện nó và chạy hiệu ứng với fill `backwards` — chạy xong là trả về
+   đúng style gốc. Dịch chuyển dùng `translate` riêng nên không đè transform sẵn có của phần tử. */
 .dv-mo {
   opacity: 0;
 }
-.dv-mo[class*="is-"] {
+.dv-mo.is-track,
+.dv-mo.is-rise {
   opacity: 1;
   animation-fill-mode: backwards;
-}
-.dv-mo.is-write {
-  animation-name: cx-dv-write;
-  animation-duration: 1.6s;
-  animation-timing-function: cubic-bezier(0.45, 0.1, 0.25, 1);
 }
 .dv-mo.is-track {
   animation-name: cx-dv-track;
   animation-duration: 1.3s;
   animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.dv-mo.is-fly-l,
-.dv-mo.is-fly-r {
-  animation-duration: 1s;
-  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.dv-mo.is-fly-l {
-  animation-name: cx-dv-fly-l;
-}
-.dv-mo.is-fly-r {
-  animation-name: cx-dv-fly-r;
-}
-.dv-mo.is-pop {
-  animation-name: cx-dv-pop;
-  animation-duration: 0.9s;
-  animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1);
-}
 .dv-mo.is-rise {
   animation-name: cx-dv-rise-in;
   animation-duration: 1s;
   animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-@keyframes cx-dv-write {
-  from {
-    clip-path: inset(-40% 100% -40% -10%);
-  }
-  to {
-    clip-path: inset(-40% -10% -40% -10%);
-  }
 }
 
 /* Không khai letter-spacing ở `to` → giãn về đúng khoảng cách chữ gốc của từng dòng. */
@@ -829,43 +799,10 @@ body {
   }
 }
 
-@keyframes cx-dv-fly-l {
-  from {
-    opacity: 0;
-    translate: -120px 0;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
-
-@keyframes cx-dv-fly-r {
-  from {
-    opacity: 0;
-    translate: 120px 0;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
-
-@keyframes cx-dv-pop {
-  from {
-    opacity: 0;
-    scale: 0.4;
-  }
-  to {
-    opacity: 1;
-    scale: 1;
-  }
-}
-
 @keyframes cx-dv-rise-in {
   from {
     opacity: 0;
-    translate: 0 32px;
+    translate: 0 28px;
   }
   to {
     opacity: 1;

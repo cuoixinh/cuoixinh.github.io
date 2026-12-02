@@ -136,16 +136,23 @@
 
   window.renderWedding = renderWedding;
 
-  // Hiệu ứng khi cuộn tới, chọn theo VAI TRÒ của phần tử: chữ viết tay hiện dần như đang viết,
-  // chữ hoa/ngày giãn khoảng cách chữ, chữ thuộc một bên (tên, bố mẹ) bay vào từ phía đó,
-  // thẻ/ảnh nổi lên. Các phần tử vào khung nhìn cùng lượt chạy nối tiếp theo thứ tự trên thiệp.
+  // Hiệu ứng khi cuộn tới — chỉ hai kiểu đan xen: dòng chữ in ngắn giãn khoảng cách chữ ("track"),
+  // còn lại (chữ viết tay, địa chỉ, đoạn văn, thẻ, ảnh) hiện dần từ dưới lên ("rise"). Dòng "track"
+  // mà đang xuống hai dòng thì đổi sang "rise" — giãn chữ làm nó nhảy dòng giữa chừng.
+  // Phần tử vào khung nhìn cùng lượt chạy nối tiếp theo thứ tự trên thiệp.
   const _MOTION = [
-    ["write", ".dv-hero .dv-names, .dv-quote, .dv-title, .dv-cal-title, .dv-ev-venue, .dv-thanks-title, #footer-text"],
-    ["track", ".dv-hero .dv-kicker, .dv-invite-lead, .dv-ev-name, .dv-ev-time, .dv-ev-date, .dv-ev-lunar, .dv-ev-addr, .dv-side-label, .dv-rsvp-lead"],
-    ["side", ".dv-pair-g, .dv-pair-b, .dv-parent"],
-    ["pop", ".dv-pair-amp"],
-    ["rise", "#section-save, .dv-cal-grid, .dv-duo, .dv-card, .dv-gift-card, .dv-rsvp-btns"],
+    ["track", ".dv-hero .dv-kicker, .dv-pair-g, .dv-pair-b, .dv-side-label, .dv-parent, .dv-ev-name, .dv-ev-time, .dv-ev-date, .dv-ev-lunar"],
+    [
+      "rise",
+      ".dv-hero .dv-names, .dv-quote, .dv-title, .dv-cal-title, .dv-invite-lead, .dv-pair-amp, .dv-ev-venue, .dv-ev-addr, " +
+        ".dv-rsvp-lead, .dv-thanks-title, #footer-text, #section-save, .dv-cal-grid, .dv-duo, .dv-card, .dv-gift-card, .dv-rsvp-btns",
+    ],
   ];
+  const _oneLine = (el) => {
+    const cs = getComputedStyle(el);
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+    return el.offsetHeight <= lh * 1.5;
+  };
   let _motionOn = false;
   function _motion() {
     if (_motionOn || typeof IntersectionObserver !== "function") return;
@@ -159,14 +166,11 @@
     // Chạy một lượt phần tử (đã sắp theo thứ tự trên thiệp: thẻ trước, chữ bên trong sau), nối tiếp nhau.
     const run = (list) => {
       list.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
-      list.forEach(({ el, r }, n) => {
+      list.forEach(({ el }, n) => {
         if (!wait.delete(el)) return;
         io.unobserve(el);
         let k = kindOf.get(el);
-        if (k === "side") {
-          const card = el.closest("#main-card").getBoundingClientRect();
-          k = r.left + r.width / 2 < card.left + card.width / 2 ? "fly-l" : "fly-r";
-        }
+        if (k === "track" && !_oneLine(el)) k = "rise";
         el.style.animationDelay = Math.min(n, 8) * 110 + "ms";
         el.classList.add("is-" + k);
       });
