@@ -760,3 +760,56 @@ body {
 .cx-wsec * {
   font-family: "Noto Serif", "Times New Roman", serif;
 }
+
+/* ── Chữ hiện khi cuộn tới (index.js _textMotion gắn lớp) ───────────────────
+   Dùng `translate` riêng (không phải transform) để không đè transform sẵn có của chữ. */
+.dv-tx {
+  opacity: 0;
+}
+.dv-tx.is-fly-l {
+  animation: cx-dv-fly-l 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.dv-tx.is-fly-r {
+  animation: cx-dv-fly-r 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.dv-tx.is-stretch {
+  animation: cx-dv-stretch 1.2s cubic-bezier(0.25, 0.7, 0.25, 1) both;
+}
+
+@keyframes cx-dv-fly-l {
+  from {
+    opacity: 0;
+    translate: -140px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes cx-dv-fly-r {
+  from {
+    opacity: 0;
+    translate: 140px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* Không khai letter-spacing ở `to` → giãn về đúng khoảng cách chữ gốc của từng dòng. */
+@keyframes cx-dv-stretch {
+  from {
+    opacity: 0;
+    letter-spacing: -0.2em;
+    filter: blur(2px);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}

@@ -44,7 +44,8 @@
 
     wishes: { bubble: "panel", text: "body", accent: "heading", btn: "accent" },
 
-    reveal: [".dv-body > section", ".dv-events > section"],
+    // Hiện dần theo khối chỉ dành cho ảnh/thẻ; chữ có hiệu ứng riêng (_textMotion).
+    reveal: ["#section-save", ".dv-duo", ".dv-events > section", "#section-gift .dv-gift-card"],
     revealItems: ["#gallery-grid > div"],
 
     skipSteps: ["timeline", "love_story"],
@@ -129,9 +130,54 @@
     _setPhoto("dv-thanks-photo", gallery[gallery.length - 1], gfp, w);
     if (w.footer_text) setText("footer-text", w.footer_text);
     cxToggle("section-footer", cxEnabled(w.enable_footer));
+
+    _textMotion();
   }
 
   window.renderWedding = renderWedding;
+
+  // Chữ hiện khi cuộn tới: chữ ngắn bay từ mép ngoài vào,
+  // chữ dài giãn khoảng cách chữ từ sát ra đều. Xếp loại lúc chữ vào khung nhìn nên chữ đã sửa vẫn đúng loại.
+  const _TEXT_SEL = [
+    ".dv-hero .dv-kicker", ".dv-hero .dv-names", ".dv-quote", ".dv-title", ".dv-cal-title",
+    ".dv-invite-lead", ".dv-pair-g", ".dv-pair-amp", ".dv-pair-b", ".dv-side-label", ".dv-parent",
+    ".dv-ev-name", ".dv-ev-time", ".dv-ev-date", ".dv-ev-lunar", ".dv-ev-venue", ".dv-ev-addr",
+    ".dv-rsvp-lead", ".dv-thanks-title", "#footer-text",
+  ];
+  const _SHORT = 24;
+  let _motionOn = false;
+  let _flip = false;
+  function _textMotion() {
+    if (_motionOn || typeof IntersectionObserver !== "function") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    _motionOn = true;
+    const els = [...document.querySelectorAll("#main-card " + _TEXT_SEL.join(", #main-card "))];
+    const io = new IntersectionObserver(
+      (entries) => {
+        let n = 0;
+        entries.forEach((e) => {
+          const r = e.boundingClientRect;
+          // Cao 0 = #main-card còn display:none (chưa mở bìa) → chờ lượt sau.
+          if (!e.isIntersecting || !r.height) return;
+          const el = e.target;
+          io.unobserve(el);
+          const len = el.textContent.replace(/\s+/g, " ").trim().length;
+          // Lệch hẳn về một nửa thì bay từ phía đó; chữ canh giữa thì luân phiên trái/phải.
+          const card = el.closest("#main-card").getBoundingClientRect();
+          const off = r.left + r.width / 2 - (card.left + card.width / 2);
+          const left = Math.abs(off) > 24 ? off < 0 : (_flip = !_flip);
+          const kind = len > _SHORT ? "is-stretch" : left ? "is-fly-l" : "is-fly-r";
+          el.style.animationDelay = n++ * 90 + "ms";
+          el.classList.add(kind);
+        });
+      },
+      { threshold: 0, rootMargin: "0px 0px -8% 0px" },
+    );
+    els.forEach((el) => {
+      el.classList.add("dv-tx");
+      io.observe(el);
+    });
+  }
 
   // Ảnh lấy từ album; album trống thì dùng ảnh bìa.
   function _setPhoto(id, file, gfp, w) {
