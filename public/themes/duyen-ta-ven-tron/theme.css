@@ -380,32 +380,46 @@ body {
   height: 100%;
   object-fit: cover;
 }
-/* Chữ Save the Date: font viết tay ImperialScript, màu trắng trên ảnh, bóng tối mờ để đọc được cả trên ảnh sáng. */
-.dv-save-words {
+/* Lớp trên ảnh: nền tối dần ở đáy, khung viền mảnh lồng trong ảnh, khối ngày ở giữa đáy. */
+.dv-save-veil {
   position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 36px;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(var(--cx-scrim-rgb) / 0) 40%, rgb(var(--cx-scrim-rgb) / 0.6) 100%);
+}
+.dv-save-frame {
+  position: absolute;
+  inset: 16px;
+  border: 1px solid rgb(var(--cx-on-image-rgb) / 0.7);
+  pointer-events: none;
+}
+.dv-save-info {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 44px;
   color: rgb(var(--cx-on-image-rgb));
-  text-shadow: 0 2px 16px rgb(var(--cx-scrim-rgb) / 0.45), 0 0 3px rgb(var(--cx-scrim-rgb) / 0.25);
-  text-align: left;
-  line-height: 1;
+  font-family: "Noto Serif", "Times New Roman", serif;
+  text-align: center;
+  text-shadow: 0 1px 8px rgb(var(--cx-scrim-rgb) / 0.35);
 }
-.dv-save-words span {
-  display: block;
-  font-family: "ImperialScript", cursive;
-  font-weight: 400;
+.dv-save-kick {
+  font-size: 12px;
+  letter-spacing: 6px;
+  text-transform: uppercase;
 }
-.dv-save-w1,
-.dv-save-w3 {
-  font-size: 80px;
+.dv-save-date {
+  margin: 12px auto 12px;
+  padding: 8px 0;
+  max-width: 260px;
+  font-size: 32px;
+  letter-spacing: 4px;
+  border-top: 1px solid rgb(var(--cx-on-image-rgb) / 0.6);
+  border-bottom: 1px solid rgb(var(--cx-on-image-rgb) / 0.6);
 }
-.dv-save-w2 {
-  font-size: 40px;
-  margin: -16px 0 -8px 128px;
-}
-.dv-save-w3 {
-  margin-left: 96px;
+.dv-save-sub {
+  font-size: 12px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
 }
 
 /* ── Lịch ───────────────────────────────────────────────────────────────── */

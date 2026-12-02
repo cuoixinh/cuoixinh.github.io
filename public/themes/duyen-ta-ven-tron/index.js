@@ -70,6 +70,7 @@
 
     // --- Save the date + lịch ---
     _setPhoto("dv-save-photo", gallery[2] || gallery[0], gfp, w);
+    setText("dv-save-date", _dmy(w.ceremony_date).replace(/\./g, " · "), "-- · -- · ----");
     _renderCalendar(w, side);
 
     // --- Lời mời + gia đình ---
@@ -90,6 +91,10 @@
     cxToggle("invite-lunar", !!w.ceremony_lunar);
     _renderPlace(ceremonyLoc, "dv-cer-venue", "ceremony-location-text", "ceremony-location-wrap");
     _mapButton("dv-cer-map", isVuQuy ? w.vu_quy_map_embed_url : w.ceremony_map_embed_url);
+
+    const cd = w.ceremony_date ? new Date(w.ceremony_date) : null;
+    const wd = cd && !isNaN(cd) ? WEEKDAYS[cd.getDay()] : "";
+    setText("dv-save-sub", [wd, ceremonyTime].filter(Boolean).join(" · "), "------");
 
     renderMusicSummary(w, { ceremonyName, ceremonyTime, ceremonyLocation: ceremonyLoc });
 
