@@ -1734,6 +1734,48 @@ body {
   scale: none;
 }
 
+/* Khối chữ (index.js DL_TRACK): đứng tại chỗ, cuộn tới thì giãn chữ ("track") hoặc hiện dần từ dưới
+   lên ("rise"). Animation fill `backwards` — chạy xong trả về đúng style gốc. */
+.dl-uv--t[data-dl-fx] {
+  translate: none;
+  transition: opacity 0.3s ease-out;
+}
+
+.dl-uv--t[data-dl-fx="track"].dl-uv-in {
+  animation: cx-dl-track 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.dl-uv--t[data-dl-fx="rise"].dl-uv-in {
+  animation: cx-dl-rise 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+/* Không khai letter-spacing ở `to` → giãn về đúng khoảng cách chữ gốc của từng dòng. */
+@keyframes cx-dl-track {
+  from {
+    opacity: 0;
+    letter-spacing: -0.12em;
+    filter: blur(2px);
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes cx-dl-rise {
+  from {
+    opacity: 0;
+    translate: 0 32px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
 /* Lịch treo tường (cả tờ: ảnh + lưới ngày) không bay — chỉ hiện rõ dần tại chỗ. */
 .dl-wall.dl-uv,
 .dl-wall.dl-uv[data-dl-from] {

@@ -1,0 +1,811 @@
+/* Duyên Ta Vẹn Tròn — nền ngà nhạt, chữ than chì; phong bì sáp đen + ảnh polaroid, hoa cẩm tú cầu trắng.
+   Hai font: Noto Serif (chữ in, chữ hoa giãn) + PinyonScript (chữ viết tay). CSS thuần, nạp sau styles/themes.css. */
+
+:root {
+  --cx-accent-rgb: 38 37 35;
+  --cx-accent-soft-rgb: 204 199 190;
+  --cx-on-accent-rgb: 255 255 255;
+  --cx-on-image-rgb: 255 255 255;
+  --cx-heading-rgb: 46 45 43;
+  --cx-body-rgb: 84 81 77;
+  --cx-line-rgb: 150 145 138;
+  --cx-surface-rgb: 236 232 225;
+  --cx-band-rgb: 242 239 234;
+  --cx-panel-rgb: 252 251 249;
+  --cx-panel-warm-rgb: 237 233 225;
+  --cx-cover-rgb: 247 245 242;
+  --cx-cover-mid-rgb: 239 236 231;
+  --cx-cover-veil-rgb: 239 236 231;
+  --cx-card-bg-rgb: 247 245 242;
+  --cx-page-bg-rgb: 232 229 224;
+  --cx-shadow-rgb: 64 58 50;
+  --cx-deco-rgb: 126 150 84;
+  --cx-deco-soft-rgb: 216 219 196;
+  --cx-deco-2-rgb: 242 240 228;
+  --cx-deco-2-soft-rgb: 226 226 206;
+  --cx-shine-from-rgb: 38 37 35;
+  --cx-shine-mid-rgb: 150 145 138;
+  --cx-shine-to-rgb: 236 232 225;
+  /* Nút nhạc theo bảng --music-* riêng (cùng công thức bộ màu suy ra). */
+  --music-bar-fg-rgb: var(--cx-body-rgb);
+  --music-bar-bg-rgb: var(--cx-surface-rgb);
+  --music-widget-fg-rgb: var(--cx-heading-rgb);
+  --music-widget-dim-rgb: var(--cx-body-rgb);
+  --music-widget-chip-rgb: var(--cx-body-rgb);
+  --music-widget-accent-rgb: var(--cx-accent-rgb);
+  --music-bubble-from-rgb: var(--cx-accent-rgb);
+  --music-bubble-to-rgb: var(--cx-heading-rgb);
+  --music-shadow-rgb: var(--cx-shadow-rgb);
+  --music-bubble-shadow-rgb: var(--cx-shadow-rgb);
+  --music-widget-bg: rgb(var(--cx-panel-rgb) / 0.95);
+  --music-widget-chip: rgb(var(--cx-body-rgb) / 0.12);
+  --music-widget-fill: rgb(var(--cx-accent-rgb) / 0.32);
+  --music-art-from-rgb: var(--cx-accent-rgb);
+  --music-art-to-rgb: var(--cx-heading-rgb);
+}
+
+body {
+  background-color: rgb(var(--cx-page-bg-rgb));
+}
+
+#main-card {
+  background-color: rgb(var(--cx-card-bg-rgb));
+}
+
+.cx-h,
+.cx-t {
+  font-family: "Noto Serif", "Times New Roman", serif;
+}
+
+/* Chữ viết tay. Font là nét nhận dạng của mẫu, chỉ khai font-family. */
+.dv-s {
+  font-family: "PinyonScript", cursive;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Chữ hoa nhỏ giãn — nhãn, lời mời, địa chỉ. */
+.dv-caps {
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.dv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+  padding: 0 0 48px;
+  text-align: center;
+}
+
+.dv-title {
+  font-size: 36px;
+  line-height: 1.3;
+}
+
+/* ── Hoa trang trí (SVG do index.js dựng vào [data-dv-flower]) ─────────────── */
+.dv-flower {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+}
+.dv-flower svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 4px 6px rgb(var(--cx-shadow-rgb) / 0.14));
+}
+.dv-flower.is-flip svg {
+  transform: scaleX(-1);
+}
+.dv-fp {
+  fill: rgb(var(--cx-panel-rgb));
+  stroke: rgb(var(--cx-deco-soft-rgb));
+  stroke-width: 0.5;
+}
+.dv-fc {
+  fill: rgb(var(--cx-deco-2-rgb));
+  stroke: rgb(var(--cx-deco-soft-rgb));
+  stroke-width: 0.5;
+}
+.dv-fs {
+  fill: rgb(var(--cx-deco-2-soft-rgb));
+}
+.dv-fd {
+  fill: rgb(var(--cx-deco-rgb));
+}
+.dv-fl {
+  fill: rgb(var(--cx-deco-rgb) / 0.75);
+}
+.dv-fstem {
+  fill: none;
+  stroke: rgb(var(--cx-deco-rgb));
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.dv-fsp {
+  fill: none;
+  stroke: rgb(var(--cx-deco-rgb));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* ── Phong bì + polaroid (màn bìa và mục mở đầu dùng chung) ───────────────── */
+.dv-env {
+  position: relative;
+  width: 100%;
+  height: 420px;
+}
+.dv-env-back {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 140px;
+  bottom: 24px;
+  background: rgb(var(--cx-panel-warm-rgb));
+  box-shadow: 0 8px 24px rgb(var(--cx-shadow-rgb) / 0.12);
+}
+.dv-env-front {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 236px;
+  bottom: 24px;
+  z-index: 2;
+  filter: drop-shadow(0 -2px 3px rgb(var(--cx-shadow-rgb) / 0.12));
+}
+.dv-env-front::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(var(--cx-panel-rgb)) 0%,
+    rgb(var(--cx-panel-warm-rgb)) 100%
+  );
+  clip-path: polygon(0 0, 50% 24%, 100% 0, 100% 100%, 0 100%);
+}
+/* Nắp phong bì đã đóng (màn bìa): tam giác chúc xuống phủ lên thân. */
+.dv-env-flap {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 140px;
+  height: 150px;
+  z-index: 3;
+  filter: drop-shadow(0 3px 4px rgb(var(--cx-shadow-rgb) / 0.16));
+}
+.dv-env-flap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(var(--cx-panel-warm-rgb)) 0%,
+    rgb(var(--cx-panel-rgb)) 100%
+  );
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.dv-seal {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  z-index: 4;
+  background: radial-gradient(
+    circle at 38% 34%,
+    rgb(var(--cx-heading-rgb) / 0.75) 0%,
+    rgb(var(--cx-accent-rgb)) 55%,
+    rgb(var(--cx-accent-rgb)) 100%
+  );
+  box-shadow:
+    0 2px 4px rgb(var(--cx-shadow-rgb) / 0.35),
+    inset 0 0 0 4px rgb(var(--cx-accent-rgb)),
+    inset 0 0 0 5px rgb(var(--cx-on-accent-rgb) / 0.12);
+}
+.dv-env-flap .dv-seal {
+  top: 100%;
+}
+
+.dv-polas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  animation: cx-dv-rise 1.4s cubic-bezier(0.22, 0.8, 0.3, 1) 0.3s both;
+}
+.dv-pola {
+  position: absolute;
+  padding: 10px 10px 44px;
+  background: rgb(var(--cx-panel-rgb));
+  box-shadow: 0 6px 18px rgb(var(--cx-shadow-rgb) / 0.22);
+}
+.dv-pola img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dv-pola--a {
+  left: 26%;
+  top: 0;
+  width: 56%;
+  height: 268px;
+  transform: rotate(3deg);
+}
+.dv-pola--b {
+  left: 17%;
+  top: 20px;
+  width: 48%;
+  height: 240px;
+  transform: rotate(-5deg);
+}
+.dv-pola-date {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+@keyframes cx-dv-rise {
+  from {
+    transform: translateY(150px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* ── Màn bìa ─────────────────────────────────────────────────────────────── */
+.dv-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 0;
+  text-align: center;
+}
+.dv-cover .dv-env {
+  height: 340px;
+  margin-top: -132px;
+}
+.dv-cover .dv-env-back,
+.dv-cover .dv-env-front {
+  bottom: 0;
+}
+.dv-cover-guest {
+  font-size: 32px;
+  line-height: 1.4;
+  min-height: 44px;
+}
+.dv-cover {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.dv-open-hint {
+  margin-top: 20px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  opacity: 0.6;
+  animation: cx-dv-breathe 2.4s ease-in-out infinite;
+}
+.dv-cover .dv-seal {
+  animation: cx-dv-pulse 2.4s ease-in-out infinite;
+}
+/* Bấm mở: nắp lật lên quanh mép trên, dấu sáp rơi theo nắp. */
+.dv-cover .dv-env-flap {
+  transform-origin: 50% 0;
+  transition: transform 0.55s ease-in;
+}
+.dv-cover.is-opening .dv-env-flap {
+  transform: perspective(600px) rotateX(180deg);
+}
+.dv-cover.is-opening .dv-seal,
+.dv-cover.is-opening .dv-open-hint {
+  animation: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+@keyframes cx-dv-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+
+@keyframes cx-dv-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+/* ── Mở đầu ─────────────────────────────────────────────────────────────── */
+.dv-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 40px;
+  overflow: hidden;
+}
+.dv-kicker {
+  font-size: 20px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.dv-names {
+  font-size: 28px;
+  line-height: 1.5;
+  padding: 0 16px;
+}
+.dv-names .dv-amp {
+  font-size: 0.7em;
+  margin: 0 4px;
+}
+.dv-hero .dv-env {
+  margin-top: 12px;
+}
+.dv-quote {
+  max-width: 260px;
+  margin-top: 20px;
+  font-size: 28px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* ── Ảnh tràn khổ ──────────────────────────────────────────────────────── */
+.dv-save {
+  position: relative;
+  height: 520px;
+  overflow: hidden;
+}
+.dv-save img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* ── Lịch ───────────────────────────────────────────────────────────────── */
+.dv-cal {
+  padding: 0 24px;
+}
+.dv-cal-title {
+  font-size: 32px;
+  margin-bottom: 20px;
+}
+.dv-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 8px;
+}
+.dv-cal-head {
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+.dv-cal-d {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  font-size: 14px;
+}
+.dv-cal-d.is-wed::before {
+  content: "";
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgb(var(--cx-heading-rgb) / 0.7);
+}
+.dv-cal-d.is-party::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgb(var(--cx-heading-rgb) / 0.6);
+}
+
+/* ── Lời mời + ảnh hai người ────────────────────────────────────────────── */
+.dv-invite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 24px;
+}
+.dv-invite-lead {
+  font-size: 12px;
+  line-height: 1.7;
+}
+.dv-pair {
+  position: relative;
+  width: 280px;
+  height: 108px;
+  margin-top: 20px;
+}
+.dv-pair-g,
+.dv-pair-b {
+  position: absolute;
+  font-size: 24px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+.dv-pair-g {
+  left: 0;
+  top: 0;
+}
+.dv-pair-b {
+  right: 0;
+  bottom: 0;
+}
+.dv-pair-amp {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 44px;
+  line-height: 1;
+}
+
+.dv-family {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 0 16px;
+}
+.dv-duo {
+  position: relative;
+  height: 300px;
+}
+.dv-duo .dv-pola {
+  width: 46%;
+  height: 240px;
+  padding-bottom: 36px;
+}
+.dv-duo-g {
+  left: 6%;
+  top: 8px;
+  transform: rotate(-2deg);
+}
+.dv-duo-b {
+  right: 4%;
+  top: 36px;
+  transform: rotate(5deg);
+}
+.dv-parents {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.dv-side-label {
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.dv-parent {
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* ── Thẻ sự kiện ────────────────────────────────────────────────────────── */
+.dv-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 20px;
+  padding: 32px 20px 28px;
+  background: rgb(var(--cx-surface-rgb));
+  box-shadow: 0 6px 18px rgb(var(--cx-shadow-rgb) / 0.12);
+}
+.dv-events {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.dv-ev-name {
+  font-size: 15px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.dv-ev-time {
+  font-size: 13px;
+  margin-top: 4px;
+  text-transform: uppercase;
+}
+.dv-ev-date {
+  margin-top: 12px;
+  padding: 6px 12px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  border-top: 1px solid rgb(var(--cx-line-rgb));
+  border-bottom: 1px solid rgb(var(--cx-line-rgb));
+}
+.dv-ev-lunar {
+  margin-top: 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+.dv-ev-pin {
+  margin-top: 16px;
+  width: 20px;
+  height: 20px;
+  color: rgb(var(--cx-heading-rgb));
+  fill: rgb(var(--cx-heading-rgb));
+}
+.dv-ev-pin circle {
+  fill: rgb(var(--cx-surface-rgb));
+}
+.dv-ev-venue {
+  margin-top: 12px;
+  font-size: 28px;
+  line-height: 1.3;
+}
+.dv-ev-addr {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+.dv-ev-map {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 16px;
+  min-width: 180px;
+  height: 32px;
+  padding: 0 20px;
+  border: 1px solid rgb(var(--cx-heading-rgb) / 0.7);
+  border-radius: 9999px;
+  font-size: 11px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: rgb(var(--cx-heading-rgb));
+}
+
+/* ── Album ──────────────────────────────────────────────────────────────── */
+.dv-album {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 0 16px;
+}
+.dv-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dv-gal {
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgb(var(--cx-shadow-rgb) / 0.12);
+}
+.dv-gal img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ── Xác nhận tham dự ───────────────────────────────────────────────────── */
+.dv-rsvp {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 20px;
+}
+.dv-rsvp-lead {
+  font-size: 12px;
+  line-height: 1.7;
+  text-transform: uppercase;
+}
+.dv-rsvp-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dv-pill {
+  width: 100%;
+  height: 40px;
+  border-radius: 9999px;
+  font-size: 12px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.dv-pill--line {
+  border: 1px solid rgb(var(--cx-heading-rgb) / 0.6);
+  color: rgb(var(--cx-heading-rgb));
+  background: transparent;
+}
+.dv-pill--fill {
+  background: rgb(var(--cx-accent-rgb));
+  color: rgb(var(--cx-on-accent-rgb));
+}
+#attend-msg {
+  font-size: 13px;
+  font-style: italic;
+}
+
+/* ── Quà mừng cưới ──────────────────────────────────────────────────────── */
+.dv-gift {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 0 20px;
+}
+.dv-gift-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dv-gift-card {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  background: rgb(var(--cx-surface-rgb));
+  box-shadow: 0 6px 18px rgb(var(--cx-shadow-rgb) / 0.12);
+  text-align: left;
+}
+.dv-gift-qr {
+  flex: 0 0 132px;
+  height: 132px;
+  padding: 6px;
+  background: rgb(var(--cx-qr-bg-rgb));
+  cursor: pointer;
+}
+.dv-gift-qr img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.dv-gift-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.dv-gift-side {
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.dv-gift-owner {
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgb(var(--cx-line-rgb));
+  font-size: 12px;
+  text-transform: uppercase;
+  word-break: break-word;
+}
+.dv-gift-bank {
+  text-transform: uppercase;
+}
+.dv-gift-num {
+  font-size: 13px;
+  letter-spacing: 1px;
+  word-break: break-all;
+}
+.dv-gift-thanks {
+  margin-top: 4px;
+  text-transform: uppercase;
+}
+
+/* ── Lời cảm ơn ─────────────────────────────────────────────────────────── */
+.dv-thanks {
+  position: relative;
+  margin-bottom: -48px;
+  min-height: 600px;
+  overflow: hidden;
+}
+.dv-thanks img {
+  width: 100%;
+  height: 600px;
+  object-fit: cover;
+}
+.dv-thanks-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(var(--cx-card-bg-rgb) / 0) 30%,
+    rgb(var(--cx-card-bg-rgb) / 0.72) 55%,
+    rgb(var(--cx-card-bg-rgb) / 0.9) 100%
+  );
+}
+.dv-thanks-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 40px;
+  padding: 0 28px;
+}
+.dv-thanks-title {
+  font-size: 40px;
+  line-height: 1.3;
+}
+#footer-text {
+  margin-top: 8px;
+  font-size: 21px;
+  line-height: 1.5;
+}
+
+#ceremony-location-wrap,
+#dv-party-loc-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Mục lời chúc (wishes-helper dựng) theo cùng font chữ in của mẫu. */
+.cx-wsec,
+.cx-wsec * {
+  font-family: "Noto Serif", "Times New Roman", serif;
+}
+
+/* ── Hiệu ứng khi cuộn tới (index.js _motion gắn lớp is-track / is-rise) ─────
+   Phần tử chờ thì ẩn; lớp is-* hiện nó và chạy hiệu ứng với fill `backwards` — chạy xong là trả về
+   đúng style gốc. Dịch chuyển dùng `translate` riêng nên không đè transform sẵn có của phần tử. */
+.dv-mo {
+  opacity: 0;
+}
+.dv-mo.is-track,
+.dv-mo.is-rise {
+  opacity: 1;
+  animation-fill-mode: backwards;
+}
+.dv-mo.is-track {
+  animation-name: cx-dv-track;
+  animation-duration: 1.3s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.dv-mo.is-rise {
+  animation-name: cx-dv-rise-in;
+  animation-duration: 1s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Không khai letter-spacing ở `to` → giãn về đúng khoảng cách chữ gốc của từng dòng. */
+@keyframes cx-dv-track {
+  from {
+    opacity: 0;
+    letter-spacing: -0.12em;
+    filter: blur(2px);
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes cx-dv-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
