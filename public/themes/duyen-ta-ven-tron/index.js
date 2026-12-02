@@ -155,30 +155,51 @@
     _MOTION.forEach(([k, sel]) =>
       document.querySelectorAll(sel.replace(/(^|,\s*)/g, "$1#main-card ")).forEach((el) => kindOf.set(el, k)),
     );
+    const wait = new Set(kindOf.keys());
+    // Chạy một lượt phần tử (đã sắp theo thứ tự trên thiệp: thẻ trước, chữ bên trong sau), nối tiếp nhau.
+    const run = (list) => {
+      list.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+      list.forEach(({ el, r }, n) => {
+        if (!wait.delete(el)) return;
+        io.unobserve(el);
+        let k = kindOf.get(el);
+        if (k === "side") {
+          const card = el.closest("#main-card").getBoundingClientRect();
+          k = r.left + r.width / 2 < card.left + card.width / 2 ? "fly-l" : "fly-r";
+        }
+        el.style.animationDelay = Math.min(n, 8) * 110 + "ms";
+        el.classList.add("is-" + k);
+      });
+      if (!wait.size) window.removeEventListener("scroll", onScroll);
+    };
     const io = new IntersectionObserver(
-      (entries) => {
-        const due = entries.filter((e) => e.isIntersecting && e.boundingClientRect.height);
-        // Theo thứ tự trên thiệp: thẻ chạy trước rồi tới chữ bên trong.
-        due.sort((a, b) => (a.target.compareDocumentPosition(b.target) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
-        due.forEach((e, n) => {
-          const el = e.target;
-          io.unobserve(el);
-          let k = kindOf.get(el);
-          if (k === "side") {
-            const card = el.closest("#main-card").getBoundingClientRect();
-            const r = e.boundingClientRect;
-            k = r.left + r.width / 2 < card.left + card.width / 2 ? "fly-l" : "fly-r";
-          }
-          el.style.animationDelay = Math.min(n, 8) * 110 + "ms";
-          el.classList.add("is-" + k);
-        });
-      },
+      (entries) =>
+        run(
+          entries
+            .filter((e) => e.isIntersecting && e.boundingClientRect.height)
+            .map((e) => ({ el: e.target, r: e.boundingClientRect })),
+        ),
       { threshold: 0, rootMargin: "0px 0px -8% 0px" },
     );
+    // Lưới đỡ: WebKit (Safari, Chrome iOS) có lúc không gọi lại IntersectionObserver → phần tử kẹt ẩn.
+    // Mỗi nhịp cuộn quét lại, phần tử nào đã lên tới 92% khung nhìn thì cho chạy.
+    let tick = 0;
+    const sweep = () => {
+      tick = 0;
+      const lim = window.innerHeight * 0.92;
+      const due = [];
+      wait.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.height && r.top < lim) due.push({ el, r });
+      });
+      if (due.length) run(due);
+    };
+    const onScroll = () => (tick ||= requestAnimationFrame(sweep));
     kindOf.forEach((_, el) => {
       el.classList.add("dv-mo");
       io.observe(el);
     });
+    window.addEventListener("scroll", onScroll, { passive: true });
   }
 
   // Ảnh lấy từ album; album trống thì dùng ảnh bìa.

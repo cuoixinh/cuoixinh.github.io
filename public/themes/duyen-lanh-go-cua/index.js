@@ -244,7 +244,7 @@
     mo.observe(screen, { attributes: true, attributeFilter: ["class"] });
   }
 
-  // Mọi khung ảnh và khối chữ bay vào khi cuộn tới (CSS .dl-uv ở theme.css): khối lệch trái bay từ trái,
+  // Mọi khung ảnh và khối chữ hiện khi cuộn tới (CSS .dl-uv ở theme.css): khối lệch trái bay từ trái,
   // lệch phải bay từ phải, khối tràn khổ luân phiên trái/phải theo thứ tự, khối hẹp đứng giữa bay từ dưới
   // lên. Ảnh mở đầu chờ cửa bìa mở được nửa chừng (_heroAt). Khối đã nằm trên màn thì hiện luôn.
   // Khối chữ không được lồng nhau (cha con cùng bay là cộng dồn quãng đường) nên chọn theo từng mục.
@@ -257,6 +257,16 @@
     "#section-ceremony > .dl-event, .dl-when3-side, .dl-when3-mid, #section-ceremony > .dl-lunar-p",
     "#section-ceremony > .dl-place, .dl-party, .dl-h2, #section-map .dl-addr, #section-map .dl-map, .dl-foot-band",
   ].join(", ");
+  // Khối chữ có hiệu ứng theo vai trò thay cho bay: chữ viết tay hiện dần trái → phải như đang viết,
+  // dòng chữ in/ngày tháng giãn khoảng cách chữ về đúng nhịp gốc. Khối còn lại (cặp hai bên, thẻ, bản
+  // đồ, chân thiệp) giữ bay/trồi như trên. CSS ở theme.css (.dl-uv[data-dl-fx]).
+  const DL_FX = {
+    write: ".dl-person, #section-ceremony > .dl-invite-script, #section-ceremony > .dl-guest",
+    track: [
+      ".dl-announce, #section-ceremony > .dl-at, #section-ceremony > .dl-event, .dl-when3-mid",
+      "#section-ceremony > .dl-lunar-p, #section-ceremony > .dl-place, .dl-h2, #section-map .dl-addr",
+    ].join(", "),
+  };
   let _uvIO = null;
   let _uvN = 0;
   let _heroAt = 0;
@@ -304,6 +314,8 @@
     els.forEach((el) => {
       el.classList.add("dl-uv");
       if (el.matches(DL_UV_TEXT)) el.classList.add("dl-uv--t");
+      const fx = Object.keys(DL_FX).find((k) => el.matches(DL_FX[k]));
+      if (fx) el.dataset.dlFx = fx;
       el.dataset.dlAlt = _uvN++ % 2;
     });
     if (typeof IntersectionObserver !== "function") return els.forEach(_uvOpen);
