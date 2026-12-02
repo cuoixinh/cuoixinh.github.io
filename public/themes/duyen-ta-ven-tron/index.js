@@ -44,8 +44,8 @@
 
     wishes: { bubble: "panel", text: "body", accent: "heading", btn: "accent" },
 
-    // Hiện dần theo khối chỉ dành cho ảnh/thẻ; chữ có hiệu ứng riêng (_textMotion).
-    reveal: ["#section-save", ".dv-duo", ".dv-events > section", "#section-gift .dv-gift-card"],
+    // Hiệu ứng cuộn do _motion() của mẫu lo (theo vai trò từng dòng); selector rỗng = tắt hiện dần theo mục.
+    reveal: ["#dv-no-reveal"],
     revealItems: ["#gallery-grid > div"],
 
     skipSteps: ["timeline", "love_story"],
@@ -131,50 +131,52 @@
     if (w.footer_text) setText("footer-text", w.footer_text);
     cxToggle("section-footer", cxEnabled(w.enable_footer));
 
-    _textMotion();
+    _motion();
   }
 
   window.renderWedding = renderWedding;
 
-  // Chữ hiện khi cuộn tới: chữ ngắn bay từ mép ngoài vào,
-  // chữ dài giãn khoảng cách chữ từ sát ra đều. Xếp loại lúc chữ vào khung nhìn nên chữ đã sửa vẫn đúng loại.
-  const _TEXT_SEL = [
-    ".dv-hero .dv-kicker", ".dv-hero .dv-names", ".dv-quote", ".dv-title", ".dv-cal-title",
-    ".dv-invite-lead", ".dv-pair-g", ".dv-pair-amp", ".dv-pair-b", ".dv-side-label", ".dv-parent",
-    ".dv-ev-name", ".dv-ev-time", ".dv-ev-date", ".dv-ev-lunar", ".dv-ev-venue", ".dv-ev-addr",
-    ".dv-rsvp-lead", ".dv-thanks-title", "#footer-text",
+  // Hiệu ứng khi cuộn tới, chọn theo VAI TRÒ của phần tử: chữ viết tay hiện dần như đang viết,
+  // chữ hoa/ngày giãn khoảng cách chữ, chữ thuộc một bên (tên, bố mẹ) bay vào từ phía đó,
+  // thẻ/ảnh nổi lên. Các phần tử vào khung nhìn cùng lượt chạy nối tiếp theo thứ tự trên thiệp.
+  const _MOTION = [
+    ["write", ".dv-hero .dv-names, .dv-quote, .dv-title, .dv-cal-title, .dv-ev-venue, .dv-thanks-title, #footer-text"],
+    ["track", ".dv-hero .dv-kicker, .dv-invite-lead, .dv-ev-name, .dv-ev-time, .dv-ev-date, .dv-ev-lunar, .dv-ev-addr, .dv-side-label, .dv-rsvp-lead"],
+    ["side", ".dv-pair-g, .dv-pair-b, .dv-parent"],
+    ["pop", ".dv-pair-amp"],
+    ["rise", "#section-save, .dv-cal-grid, .dv-duo, .dv-card, .dv-gift-card, .dv-rsvp-btns"],
   ];
-  const _SHORT = 24;
   let _motionOn = false;
-  let _flip = false;
-  function _textMotion() {
+  function _motion() {
     if (_motionOn || typeof IntersectionObserver !== "function") return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     _motionOn = true;
-    const els = [...document.querySelectorAll("#main-card " + _TEXT_SEL.join(", #main-card "))];
+    const kindOf = new Map();
+    _MOTION.forEach(([k, sel]) =>
+      document.querySelectorAll(sel.replace(/(^|,\s*)/g, "$1#main-card ")).forEach((el) => kindOf.set(el, k)),
+    );
     const io = new IntersectionObserver(
       (entries) => {
-        let n = 0;
-        entries.forEach((e) => {
-          const r = e.boundingClientRect;
-          // Cao 0 = #main-card còn display:none (chưa mở bìa) → chờ lượt sau.
-          if (!e.isIntersecting || !r.height) return;
+        const due = entries.filter((e) => e.isIntersecting && e.boundingClientRect.height);
+        // Theo thứ tự trên thiệp: thẻ chạy trước rồi tới chữ bên trong.
+        due.sort((a, b) => (a.target.compareDocumentPosition(b.target) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+        due.forEach((e, n) => {
           const el = e.target;
           io.unobserve(el);
-          const len = el.textContent.replace(/\s+/g, " ").trim().length;
-          // Lệch hẳn về một nửa thì bay từ phía đó; chữ canh giữa thì luân phiên trái/phải.
-          const card = el.closest("#main-card").getBoundingClientRect();
-          const off = r.left + r.width / 2 - (card.left + card.width / 2);
-          const left = Math.abs(off) > 24 ? off < 0 : (_flip = !_flip);
-          const kind = len > _SHORT ? "is-stretch" : left ? "is-fly-l" : "is-fly-r";
-          el.style.animationDelay = n++ * 90 + "ms";
-          el.classList.add(kind);
+          let k = kindOf.get(el);
+          if (k === "side") {
+            const card = el.closest("#main-card").getBoundingClientRect();
+            const r = e.boundingClientRect;
+            k = r.left + r.width / 2 < card.left + card.width / 2 ? "fly-l" : "fly-r";
+          }
+          el.style.animationDelay = Math.min(n, 8) * 110 + "ms";
+          el.classList.add("is-" + k);
         });
       },
       { threshold: 0, rootMargin: "0px 0px -8% 0px" },
     );
-    els.forEach((el) => {
-      el.classList.add("dv-tx");
+    kindOf.forEach((_, el) => {
+      el.classList.add("dv-mo");
       io.observe(el);
     });
   }
