@@ -33,7 +33,7 @@
 > thỉnh thoảng một ảnh tràn khung; khung vuông/dọc đa số một ảnh một khung, xen màn 2–3 ảnh. 60 ô khoá
 > theo SỐ THỨ TỰ ảnh (`p1`…`p60`, không theo cảnh) nên đổi tỉ lệ — chia cảnh khác nhau — không lạc ảnh.
 > Mẫu thứ năm: `templates/nam-tay-tron-doi/` ("Nắm Tay Trọn Đời") — kiểu PHIM ĐIỆN ẢNH / trailer, 100 ô ảnh,
-> chữ CHỈ có tên đôi uyên ương. Mở đầu ba nhịp: vạch sáng → ảnh bìa mở từ vạch (`reveal` `mid-y`) → ảnh nháy
+> chữ ngắn rải rác kiểu phim (phụ đề `S.sub`, chữ nhảy theo nhịp cắt `S.kin`, chữ lớn ngang ảnh, lời cạnh chân dung). Mở đầu ba nhịp: vạch sáng → ảnh bìa mở từ vạch (`reveal` `mid-y`) → ảnh nháy
 > như nhịp tim, rồi cắt nhanh 10 ảnh/3 giây, rồi loé trắng + tên dập vào. Cảnh chậm xen chuỗi cắt nhanh
 > (`_cuts`: một ô / hai ô so le / ba ô xoay vòng / nháy / tăng tốc) — ảnh hết lượt khai `until` nên lúc
 > tối về đen không lộ ảnh dưới, bấm sửa cũng trúng đúng ảnh đang hiện. Dải đen anamorphic, hạt phim,

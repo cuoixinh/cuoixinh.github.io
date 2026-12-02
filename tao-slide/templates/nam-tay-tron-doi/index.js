@@ -1,6 +1,6 @@
 // Slide sân khấu "Mẫu 05" (nam-tay-tron-doi): kiểu PHIM ĐIỆN ẢNH / trailer — khung anamorphic hai dải đen, hạt
-// phim, vệt sáng hắt; 27 cảnh, 100 ô ảnh: cảnh chậm xen chuỗi cắt nhanh (10 ảnh/3 giây, nháy, tăng tốc). Chữ CHỈ có
-// tên đôi uyên ương (đề mục sau đoạn mở đầu, giới thiệu chú rể/cô dâu, đề mục kết + ngày).
+// phim, vệt sáng hắt; 27 cảnh, 100 ô ảnh: cảnh chậm xen chuỗi cắt nhanh (10 ảnh/3 giây, nháy, tăng tốc). Chữ ngắn
+// rải rác kiểu phim: phụ đề, chữ nhảy theo nhịp cắt, chữ lớn ngang ảnh, lời cạnh chân dung, tên đôi uyên ương.
 // Ba tỉ lệ: 16:9 (1280×720, vùng hình 2.39:1), vuông 1:1 (`?ratio=1x1`), dọc 9:16 (`?ratio=9x16`, vùng hình 2:3)
 // — bố cục tính theo vùng hình nên cảnh nào cũng giữ đúng khoá chữ + số ô ảnh ở mọi tỉ lệ.
 // Dải đen/hạt phim/viền tối là lớp `fx` của bộ vẽ (phủ trên mọi cảnh, chuyển cảnh không kéo theo).
@@ -16,6 +16,7 @@
   const B = { x: 0, y: BAR, w: W, h: H - BAR * 2 };
   const LAND = B.w > B.h;
   const GAP = 6;
+  const pad = TALL ? 72 : 96;
   const C = {
     black: "#000000",
     ivory: "#F1E9DC",
@@ -34,6 +35,11 @@
     date: { family: BV, size: 18, weight: 300 },
     word: { family: NS, size: 320, weight: 900 },
     names: { family: NS, size: 26, weight: 200 },
+    sub: { family: NS, size: 32, weight: 300, style: "italic" },
+    kin: { family: NS, size: 80, weight: 300 },
+    huge: { family: NS, size: 168, weight: 200, style: "italic" },
+    side: { family: NS, size: 48, weight: 200, style: "italic" },
+    role: { family: NS, size: 26, weight: 200, style: "italic" },
   };
   Object.values(F).forEach((f) => (f.size = Math.round(f.size * K)));
   // Nhịp trễ: 1 = 0.15 giây · at: trễ tính thẳng bằng giây (cảnh cắt nhanh canh theo giây).
@@ -47,7 +53,7 @@
     bg: C.black,
     fade: 1.2,
     demo: "moody-cinematic",
-    fonts: [`200 72px ${NS}`, `italic 200 40px ${NS}`, `900 320px ${NS}`, `300 18px ${BV}`],
+    fonts: [`200 72px ${NS}`, `italic 200 40px ${NS}`, `italic 300 32px ${NS}`, `300 80px ${NS}`, `900 320px ${NS}`, `300 18px ${BV}`],
     fx: { bars: { h: BAR }, vignette: { alpha: 0.55, inner: 0.5 }, grain: { alpha: 0.09, fps: 12 } },
     scenes: buildScenes,
   };
@@ -150,6 +156,28 @@
         els.push(...out);
         return out;
       },
+      // Phụ đề: một dòng nghiêng ở chân vùng hình (có bóng tối nền), hiện từ giây d.
+      // Trả mọi phần tử vừa thêm (để đặt `until`).
+      sub(name, def, d, o = {}) {
+        const from = els.length;
+        S.floor(0.45, 0.7, at("fade", Math.max(0, d - 0.4), { t: 1.2 }));
+        S.col(
+          [S.t(name, def, { font: F.sub, color: C.ivory, lh: 1.3, ls: 1, align: "center", shadow: C.shade, anim: at("lines", d, { t: 1.2, step: 0.3 }) })],
+          pad, W - pad * 2, o.top ?? B.y + B.h - (TALL ? 280 : 132), o.bottom ?? B.y + B.h - (TALL ? 80 : 30), "center",
+        );
+        return els.slice(from);
+      },
+      // Chữ nhảy theo nhịp cắt: chữ thứ i giật vào ở giây times[i], hết lượt khi chữ kế hiện; chữ cuối đứng lại.
+      kin(words, times) {
+        S.rect(B, "rgba(0, 0, 0, 0.34)", at("fade", 0, { t: 0.01 }));
+        words.forEach((wd, i) => {
+          const out = S.col(
+            [S.t(`w${i + 1}`, wd, { font: F.kin, color: C.ivory, lh: 1.15, ls: 6, align: "center", shadow: C.shade, anim: at("zoom", times[i], { s0: 1.18, t: 0.4 }) })],
+            pad, W - pad * 2, B.y, B.y + B.h, "center",
+          );
+          if (i < words.length - 1) out.forEach((el) => (el.until = times[i + 1]));
+        });
+      },
       // dip (giây): cả cảnh tối dần về đen trong quãng cuối — ngắt hồi như phim.
       done(dur, tr, dip) {
         if (dip) els.forEach((el) => (el.anim = { ...(el.anim || { k: "fade", d: 0, t: 0.01 }), out: dip }));
@@ -208,36 +236,55 @@
 
   // ── Kiểu cảnh ──
   // Một ảnh phủ vùng hình, máy trôi chậm; cảnh chẵn lắng dần từ hơi gần (vào bằng cắt thẳng thì như cú máy mới).
-  const single = (k) => (S) => {
+  // tx.sub: phụ đề chân khung · tx.huge: một chữ thật lớn dãn rồi khép lại ngang ảnh.
+  const single = (k, tx = {}) => (S) => {
     S.img(0, { ...B, kb: KB[k % KB.length] }, k % 2 ? null : A("zoom", 0, { s0: 1.07, t: 3, keep: true }));
     if (k % 3 === 1) S.leak(k % 2 ? W * 0.85 : W * 0.15, B.y + B.h * 0.3, B.h * 0.8, k);
-    return S.done(5.5);
+    if (tx.sub) S.sub("sub", tx.sub, 1.4);
+    if (tx.huge) {
+      S.rect(B, "rgba(0, 0, 0, 0.22)", at("fade", 0.6, { t: 1.4 }));
+      S.col(
+        [S.t("big", tx.huge, { font: F.huge, color: C.ivory, lh: 1.1, ls: 4, align: "center", alpha: 0.92, shadow: C.shade, anim: at("track", 0.8, { ls0: 60, t: 3.2 }) })],
+        pad, W - pad * 2, B.y, B.y + B.h, "center",
+      );
+    }
+    return S.done(tx.huge ? 6 : 5.5);
   };
 
   // Hai ảnh tách bằng vạch đen mảnh, mở dần ngược chiều nhau; k lẻ chia lệch 60/40.
-  const duo = (k) => (S) => {
+  const duo = (k, sub) => (S) => {
     const [a, b] = _two(k % 2 ? (k % 4 === 1 ? 0.6 : 0.4) : 0.5);
     const f1 = LAND ? "top" : "left";
     const f2 = LAND ? "bottom" : "right";
     S.img(0, { ...a, kb: "in" }, A("reveal", 0, { from: f1, t: 1.6, drift: 60 }));
     S.img(1, { ...b, kb: true }, A("reveal", 4, { from: f2, t: 1.6, drift: 60 }));
+    if (sub) S.sub("sub", sub, 2.2);
     return S.done(6.5);
   };
 
   // Ba ảnh mở nối nhau; vùng hình ngang chia ba cột, khung dọc một ô lớn + hai ô nhỏ.
-  const trio = (k) => (S) => {
+  const trio = (k, sub) => (S) => {
     _three(k, k % 2 === 1).forEach((r, n) => {
       const big = !LAND && n === 0;
       const from = LAND ? ((n + k) % 2 ? "bottom" : "top") : n === 1 ? "left" : "right";
       S.img(n, { ...r, kb: n % 2 ? true : "in" }, big ? A("zoom", 0, { s0: 1.12, t: 2.2, keep: true }) : A("reveal", n * 3, { from, t: 1.5, drift: 50 }));
     });
+    if (sub) S.sub("sub", sub, 2.4);
     return S.done(7);
   };
 
   // Chân dung: ảnh sắc nét đặt trên bản tối mờ của chính nó.
-  const portrait = (k) => (S) => {
-    const fg = S.img(0, { ..._inset(k), kb: "in" }, A("fade", 3, { t: 1.8 }));
+  // cap: lời đặt vào khoảng trống cạnh ảnh (khung dọc: dưới ảnh), hiện từng dòng.
+  const portrait = (k, cap) => (S) => {
+    const box = _inset(k);
+    const fg = S.img(0, { ...box, kb: "in" }, A("fade", 3, { t: 1.8 }));
     S.echo(fg, 0.2, A("fade", 0, { t: 2.4 }));
+    if (cap) {
+      const blk = S.t("cap", cap, { font: F.side, color: C.ivory, lh: 1.2, align: "center", shadow: C.shade, anim: at("lines", 1.6, { t: 1.4, step: 0.35 }) });
+      if (!LAND) S.col([blk], pad, W - pad * 2, box.y + box.h + 24, B.y + B.h - 24, "center");
+      else if (k % 2) S.col([blk], box.x + box.w + 40, W - pad - (box.x + box.w + 40), B.y, B.y + B.h, "center");
+      else S.col([blk], pad, box.x - 40 - pad, B.y, B.y + B.h, "center");
+    }
     return S.done(6.5);
   };
 
@@ -257,8 +304,10 @@
   const _every = (n, step, from = 0) => Array.from({ length: n }, (_, i) => from + i * step);
 
   // Mười ảnh trong ba giây, phủ cả vùng hình; punch = mỗi cú cắt ảnh giật vào.
-  const rapid = (punch) => (S) => {
+  // words: chữ nhảy theo nhịp cắt (mỗi chữ đứng ~1 giây).
+  const rapid = (punch, words) => (S) => {
     _cuts(S, [B], _every(10, 0.3), { punch: punch ? 1.12 : 0 });
+    if (words) S.kin(words, words.map((_, i) => 0.15 + i * 1.0));
     return S.done(4.5);
   };
   // Hai ô thay ảnh so le nhau, mười ảnh trong ba giây.
@@ -276,7 +325,12 @@
     const times = _every(10, 0.32);
     _cuts(S, [B], times, { on: 0.2, punch: 1.08 });
     S.flash(times[9]);
-    return S.done(4.5);
+    S.rect(B, "rgba(0, 0, 0, 0.3)", at("fade", times[9], { t: 0.3 }));
+    S.col(
+      [S.t("big", "Just married", { font: F.huge, color: C.ivory, lh: 1.1, ls: 2, align: "center", shadow: C.shade, anim: at("zoom", times[9] + 0.05, { s0: 1.35, t: 0.7 }) })],
+      pad, W - pad * 2, B.y, B.y + B.h, "center",
+    );
+    return S.done(5);
   };
   // Tăng tốc: nhịp cắt dồn dần từ nửa giây xuống một phần tám giây, loé trắng rồi ảnh cuối chìm về đen.
   const finale = (S) => {
@@ -301,8 +355,9 @@
       [
         { line: true, w: 48, color: C.ivory, anim: A("spread", 8, { t: 1.4 }) },
         S.t("name", name, { font: F.intro, color: C.ivory, lh: 1.2, ls: 3, mt: 20, align, shadow: C.shade, anim: A("track", 9, { ls0: 26, t: 2.8 }) }),
+        S.t("role", right ? "the bride" : "the groom", { font: F.role, color: C.smoke, lh: 1.4, ls: 2, mt: 6, align, shadow: C.shade, anim: A("fade", 17, { t: 1.6 }) }),
       ],
-      right ? W - m - w : m, w, B.y + B.h - (TALL ? 360 : 210), B.y + B.h - (TALL ? 90 : 52), align,
+      right ? W - m - w : m, w, B.y + B.h - (TALL ? 400 : 250), B.y + B.h - (TALL ? 90 : 44), align,
     );
     return S.done(7);
   };
@@ -332,8 +387,6 @@
         S.t("bride", Br, { font: F.title, color: C.ivory, lh: 1.15, ls: 4, mt: 10, align: "center", shadow: C.shade, anim: big(slam ? 6 : 14) }),
       ];
     };
-    const pad = TALL ? 72 : 96;
-
     // ── Mở đầu (trailer): màn đen → vạch sáng mảnh mở ra giữa khung → ảnh bìa mở từ vạch đó → cắt về
     // đen → sáu ảnh nháy như nhịp tim dồn dần → khoảng lặng đen trước khi vào chuỗi cắt nhanh ──
     const open = (S) => {
@@ -343,6 +396,12 @@
       S.leak(W / 2, B.y + B.h / 2, B.h * 0.6, 0, at("fade", 0.8, { t: 1 })).until = 2.5;
       const cover = S.img(0, { ...B, kb: "in" }, at("reveal", 1.9, { from: "mid-y", t: 1.1 }), pool.own("cover_image_url"));
       cover.until = 3.6;
+      // Lời thì thầm: câu đầu trên vạch sáng, câu sau trên ảnh bìa.
+      S.col(
+        [S.t("line1", "Every love story is beautiful", { font: F.sub, color: C.ivory, lh: 1.3, ls: 2, align: "center", anim: at("fade", 0.9, { t: 0.9 }) })],
+        pad, W - pad * 2, B.y + B.h / 2 - (TALL ? 140 : 96), B.y + B.h / 2 - 16, "center",
+      ).forEach((el) => (el.until = 2.3));
+      S.sub("line2", "but ours is my favorite", 2.4).forEach((el) => (el.until = 3.6));
       [3.9, 4.45, 4.9, 5.25, 5.5, 5.7].forEach((t0, i) => {
         S.img(i + 1, { ...B, kb: KB[i % KB.length] }, at("zoom", t0, { s0: 1.1, t: 0.3, keep: true })).until = t0 + (i < 3 ? 0.16 : 0.12);
       });
@@ -409,31 +468,31 @@
     // [id, nhãn, hàm dựng, kiểu chuyển vào cảnh]. Ô ảnh lấy từ kho theo đúng thứ tự chiếu.
     const PLAN = [
       ["open", "Mở đầu", open],
-      ["r1", "Cắt nhanh", rapid(true), "cut"],
+      ["r1", "Cắt nhanh", rapid(true, ["two hearts", "one love", "one forever"]), "cut"],
       ["title", "Đề mục", title, "cut"],
       ["groom", "Chú rể", intro(pool.own("groom_image_url"), G, false), "fade"],
       ["bride", "Cô dâu", intro(pool.own("bride_image_url"), Br, true), "cut"],
-      ["s1", "Cảnh rộng", single(0), "fade"],
+      ["s1", "Cảnh rộng", single(0, { sub: "The first day of forever" }), "fade"],
       ["d1", "Hai khung", duo(0), "cut"],
-      ["p1", "Chân dung", portrait(0), "fade"],
+      ["p1", "Chân dung", portrait(0, "you\n&\nme"), "fade"],
       ["r2", "Cắt nhanh 2", rapidSplit(0), "cut"],
-      ["s2", "Cảnh rộng 2", single(1), "cut"],
-      ["t1", "Ba khung", trio(0), "split"],
-      ["r3", "Cắt nhanh 3", rapid(false), "cut"],
+      ["s2", "Cảnh rộng 2", single(1, { huge: "forever" }), "cut"],
+      ["t1", "Ba khung", trio(0, "Every moment with you"), "split"],
+      ["r3", "Cắt nhanh 3", rapid(false, ["and then", "there was", "us"]), "cut"],
       ["love", "Chữ lòng ảnh", loveWord, "cut"],
-      ["p2", "Chân dung 2", portrait(1), "fade"],
-      ["d2", "Hai khung 2", duo(1), "fade"],
+      ["p2", "Chân dung 2", portrait(1, "Since the day\nwe met"), "fade"],
+      ["d2", "Hai khung 2", duo(1, "Two souls, one heart"), "fade"],
       ["r4", "Cắt nhanh 4", rapidGrid(0), "cut"],
       ["t2", "Ba khung 2", trio(1), "cut"],
-      ["p3", "Chân dung 3", portrait(2), "fade"],
-      ["s4", "Cảnh rộng 4", single(3), "cut"],
+      ["p3", "Chân dung 3", portrait(2, "Always\nyou"), "fade"],
+      ["s4", "Cảnh rộng 4", single(3, { sub: "I choose you. Every single day." }), "cut"],
       ["r5", "Nháy", strobe, "cut"],
       ["d3", "Hai khung 3", duo(3), "cut"],
-      ["p4", "Chân dung 4", portrait(3), "fade"],
+      ["p4", "Chân dung 4", portrait(3, "Our forever\nbegins today"), "fade"],
       ["t3", "Ba khung 3", trio(2), "split"],
-      ["s5", "Cảnh rộng 5", single(4), "cut"],
+      ["s5", "Cảnh rộng 5", single(4, { huge: "together" }), "cut"],
       ["r6", "Tăng tốc", finale, "cut"],
-      ["s6", "Cảnh rộng 6", single(5), "fade"],
+      ["s6", "Cảnh rộng 6", single(5, { sub: "Till the end of time" }), "fade"],
       ["close", "Kết", close, "fade"],
     ];
     return PLAN.map(([sid, label, fn, tr]) => {
