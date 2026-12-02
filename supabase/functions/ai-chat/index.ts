@@ -324,24 +324,35 @@ interface CatalogItem {
 
 let _catalog = { at: 0, text: '' }
 
-function catalogText(items: CatalogItem[]): string {
-  const lines = items.map((it) => {
-    // `price` là giá mẫu chưa cộng phần của gói — báo theo từng gói, không thì XuXi nói
-    // một giá mà màn thanh toán đòi giá khác.
-    const vnd = (n: number) => `${n.toLocaleString('vi-VN')}đ`
-    const base = Number(it.price)
-    const price = it.price && Number.isFinite(base)
-      ? PLAN_IDS.map((id) => `${PLANS[id].label} ${vnd(planPrice(base, id))}`).join(', ')
-      : 'liên hệ'
-    const original = it.originalPrice && it.originalPrice > base
-      ? ` (giá gốc ${PLAN_IDS.map((id) => vnd(planOriginalPrice(Number(it.originalPrice), id))).join(' / ')})`
-      : ''
-    const desc = it.description ? ` — ${it.description.slice(0, 120)}` : ''
-    return `- ${it.name}: ${price}${original}${desc}`
-  })
-  return lines.length
-    ? `# Các mẫu thiệp đang bán và giá (cập nhật từ hệ thống)\n${lines.join('\n')}`
+// Giá của một mẫu theo từng gói. `price` là giá mẫu chưa cộng phần của gói — báo theo
+// từng gói, không thì XuXi nói một giá mà màn thanh toán đòi giá khác.
+function priceText(it: CatalogItem): string {
+  const vnd = (n: number) => `${n.toLocaleString('vi-VN')}đ`
+  const base = Number(it.price)
+  if (!it.price || !Number.isFinite(base)) return 'liên hệ'
+  const price = PLAN_IDS.map((id) => `${PLANS[id].label} ${vnd(planPrice(base, id))}`).join(', ')
+  const original = it.originalPrice && it.originalPrice > base
+    ? ` (giá gốc ${PLAN_IDS.map((id) => vnd(planOriginalPrice(Number(it.originalPrice), id))).join(' / ')})`
     : ''
+  return price + original
+}
+
+// Đa số mẫu cùng một bảng giá → ghi bảng đó MỘT lần, mẫu nào khác giá mới mang giá riêng
+// ngay trên dòng của nó (ghi lặp từng dòng là ~1/2 khối này, vào mọi prompt qa/collect/edit).
+function catalogText(items: CatalogItem[]): string {
+  if (!items.length) return ''
+  const prices = items.map(priceText)
+  const freq = new Map<string, number>()
+  for (const p of prices) freq.set(p, (freq.get(p) ?? 0) + 1)
+  const common = [...freq.entries()].sort((a, b) => b[1] - a[1])[0][0]
+  const lines = items.map((it, i) => {
+    const own = prices[i] === common ? '' : ` [GIÁ RIÊNG: ${prices[i]}]`
+    const desc = it.description ? ` — ${it.description.slice(0, 120)}` : ''
+    return `- ${it.name}${own}${desc}`
+  })
+  return `# Các mẫu thiệp đang bán và giá (cập nhật từ hệ thống)
+Giá CHUNG cho mọi mẫu, trừ mẫu có ghi [GIÁ RIÊNG]: ${common}.
+${lines.join('\n')}`
 }
 
 // Worker trả sẵn mảng đã ghép giá — cùng payload trang chủ dùng để vẽ thẻ mẫu.
@@ -695,24 +706,27 @@ ${transcript}
 XuXi:`
 }
 
-// Mỗi loại chỉ ghép khối nó cần. Phần tĩnh (vai trò, luật, tri thức) đứng TRƯỚC phần
-// đổi theo lượt để đầu prompt giống nhau giữa các lượt cùng loại.
+// Mỗi loại chỉ ghép khối nó cần, xếp theo thứ tự tĩnh (vai trò, luật, FORMAT) → ít đổi (danh
+// mục mẫu, độ dài chuyện tình) → đổi theo lượt (known, media, hội thoại). Gemini chỉ cache
+// được phần ĐẦU giống hệt nhau: một khối động đứng trước là mọi khối tĩnh sau nó mất cache.
 function buildPrompt(kind: Kind, c: Ctx): string {
   const parts: string[] = {
-    qa: () => [ROLE_QA, CHAT_RULES, QA_RULES, knowledgeBlock(c.catalog)],
+    qa: () => [ROLE_QA, CHAT_RULES, QA_RULES, FORMAT.qa, knowledgeBlock(c.catalog)],
     collect: () => [
-      ROLE_COLLECT, CHAT_RULES, COLLECT_RULES, MEDIA_RULES, MEDIA_GUIDE_RULES,
+      ROLE_COLLECT, CHAT_RULES, COLLECT_RULES, MEDIA_RULES, MEDIA_GUIDE_RULES, FORMAT.collect,
       knowledgeBlock(c.catalog), knownBlock(c.known), missingBlock(c.known), mediaBlock(c.media),
     ],
     build: () => [
-      ROLE_BUILD, CHAT_RULES, CARD_RULES, loveLenBlock(c.storyLen), knownBlock(c.known), BUILD_BLOCK,
+      ROLE_BUILD, CHAT_RULES, CARD_RULES, BUILD_BLOCK, FORMAT.build,
+      loveLenBlock(c.storyLen), knownBlock(c.known),
     ],
     edit: () => [
-      ROLE_EDIT, CHAT_RULES, EDIT_RULES, CARD_RULES, loveLenBlock(c.storyLen), MEDIA_RULES,
-      knowledgeBlock(c.catalog), knownBlock(c.known), currentBlock(c.current), mediaBlock(c.media),
+      ROLE_EDIT, CHAT_RULES, EDIT_RULES, CARD_RULES, MEDIA_RULES, FORMAT.edit,
+      knowledgeBlock(c.catalog), loveLenBlock(c.storyLen), knownBlock(c.known), currentBlock(c.current),
+      mediaBlock(c.media),
     ],
   }[kind]()
-  return [...parts, FORMAT[kind], filesBlock(kind, c.files, c.docs), transcriptBlock(c.msgs)]
+  return [...parts, filesBlock(kind, c.files, c.docs), transcriptBlock(c.msgs)]
     .map((s) => s.trim())
     .filter(Boolean)
     .join('\n\n')

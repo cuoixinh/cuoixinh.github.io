@@ -257,7 +257,7 @@ Mỗi giai đoạn: làm trên staging → đo → đạt cổng mới sang prod
 | GĐ | Việc | Cổng để đi tiếp |
 |---|---|---|
 | 0 | Lấy số mốc từ Axiom (`chat.stage` theo `kind`: `tok_prompt`, `tok_cached`, thời gian). Thử nhỏ: `gemini-2.5-flash` + stream + function calling + thinking (gửi lại `thoughtSignature`), model có trả text cùng call không | Gọi tool chạy được qua stream |
-| 1 | Việc rẻ, độc lập với agent: gộp giá trùng ở `catalogText`, đưa `FORMAT`/`BUILD_BLOCK` lên trước khối động | `tok_cached` tăng, không đổi hành vi |
+| 1 ✅ | Việc rẻ, độc lập với agent: gộp giá trùng ở `catalogText`, đưa `FORMAT`/`BUILD_BLOCK` lên trước khối động | `tok_cached` tăng, không đổi hành vi — **đạt trên staging 12/2026** |
 | 2a ✅ | Tách `_shared/wedding-status.ts`; `my-weddings`, `?slug=`, `resource=view`, `wishes-list` dùng chung (chưa đụng chat) | thẻ thiệp + màn khoá + lượt xem + lời chúc y như trước — **đạt trên staging 12/2026** |
 | 2b | Vòng lặp tool dùng chung (`_shared/ai-tools.ts`) + QA node với `list_my_weddings`, `get_wedding_status` + 3 tool đọc sản phẩm (`PRODUCT_TOPICS`) | hỏi trạng thái trả đúng số thẻ thiệp đang hiện; QA không chậm quá 30%; `price_without_tool` < 5% |
 | 3 | Edit node (`save_fields`, `set_*`, `open_picker` + tool trạng thái) · trang Thiết lập gửi `wedding_id` | `field_dropped` giảm, không có thiệp hỏng; hỏi "thiệp này" ra đúng thiệp đang mở |
