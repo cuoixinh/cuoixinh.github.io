@@ -380,7 +380,7 @@ body {
   height: 100%;
   object-fit: cover;
 }
-/* Chữ Save the Date: font viết tay Ballet, màu trắng trên ảnh, bóng tối mờ để đọc được cả trên ảnh sáng. */
+/* Chữ Save the Date: font viết tay ImperialScript, màu trắng trên ảnh, bóng tối mờ để đọc được cả trên ảnh sáng. */
 .dv-save-words {
   position: absolute;
   left: 20px;
@@ -393,7 +393,7 @@ body {
 }
 .dv-save-words span {
   display: block;
-  font-family: "Ballet", cursive;
+  font-family: "ImperialScript", cursive;
   font-weight: 400;
 }
 .dv-save-w1,
