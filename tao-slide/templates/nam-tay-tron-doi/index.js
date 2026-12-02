@@ -288,6 +288,133 @@
     return S.done(6.5);
   };
 
+  // ── Ảnh thu nhỏ trên nền đen, đặt lệch nhau và trôi chậm (parallax) ──
+  // Trôi đều suốt `t` giây từ cách đích `dist` px về phía `from`, mờ dần vào trong quãng đầu.
+  const drift = (d, from, dist, t) => at("fly", d, { from, dist, t, ease: "linear" });
+  const _34 = (h) => Math.round(h * 0.75);
+
+  // Hai ảnh dọc song song, một cao một thấp, trôi ngược chiều; lời nằm ở khoảng trống cạnh ảnh cao.
+  const stagger2 = (k, cap) => (S) => {
+    const flip = k % 2 === 1;
+    let a;
+    let b;
+    let txt;
+    if (!LAND) {
+      const h = Math.round(B.h * 0.46);
+      const w = _34(h);
+      a = { x: pad, y: B.y + 40, w, h };
+      b = { x: W - pad - w, y: B.y + B.h - h - 40, w, h };
+      if (flip) [a.x, b.x] = [b.x, a.x];
+      txt = { x: flip ? pad : a.x + w + 32, y: a.y, w: W - pad * 2 - w - 32, h };
+    } else if (B.w / B.h > 2) {
+      const h = Math.round(B.h * 0.8);
+      const w = _34(h);
+      const gap = 40;
+      const x0 = flip ? pad : W - pad - w * 2 - gap;
+      a = { x: x0, y: B.y + 20, w, h };
+      b = { x: x0 + w + gap, y: B.y + B.h - h - 20, w, h };
+      txt = { x: flip ? x0 + w * 2 + gap + 40 : pad, y: B.y, w: W - pad * 2 - w * 2 - gap - 40, h: B.h };
+    } else {
+      const h = Math.round(B.h * 0.66);
+      const w = _34(h);
+      const x0 = Math.round((W - w * 2 - 40) / 2);
+      a = { x: x0, y: B.y + 28, w, h };
+      b = { x: x0 + w + 40, y: B.y + B.h - h - 28, w, h };
+      if (flip) [a.x, b.x] = [b.x, a.x];
+      txt = { x: Math.min(a.x, b.x) === a.x ? pad : a.x, y: a.y + h + 16, w: a.x === x0 ? x0 + w - pad : W - pad - a.x, h: B.y + B.h - (a.y + h) - 32 };
+    }
+    S.img(0, { ...a, kb: "in" }, drift(0, "bottom", 70, 6.5));
+    S.img(1, { ...b, kb: true }, drift(0.4, "top", 70, 6.1));
+    if (cap) {
+      S.col(
+        [S.t("cap", cap, { font: F.side, color: C.ivory, lh: 1.2, align: "center", anim: at("lines", 1.8, { t: 1.4, step: 0.35 }) })],
+        txt.x, txt.w, txt.y, txt.y + txt.h, "center",
+      );
+    }
+    return S.done(6.5);
+  };
+
+  // Ba ảnh cao thấp xen kẽ, trôi đan nhau; khung dọc xếp ziczac trái phải.
+  const stagger3 = (k) => (S) => {
+    const cells = [];
+    if (LAND) {
+      const gap = SQ ? 24 : 40;
+      const w = SQ ? Math.round((W - 80 - gap * 2) / 3) : _34(Math.round(B.h * 0.74));
+      const h = Math.round(w / 0.75);
+      const x0 = Math.round((W - w * 3 - gap * 2) / 2);
+      for (let n = 0; n < 3; n++) {
+        const low = (n + k) % 2 === 1;
+        cells.push({ x: x0 + n * (w + gap), y: low ? B.y + B.h - h - 20 : B.y + 20, w, h });
+      }
+    } else {
+      const h = Math.round((B.h - 80) / 3) - 16;
+      const w = Math.round(W * 0.62);
+      for (let n = 0; n < 3; n++) {
+        const right = (n + k) % 2 === 1;
+        cells.push({ x: right ? W - pad - w : pad, y: B.y + 40 + n * (h + 24), w, h });
+      }
+    }
+    cells.forEach((r, n) => {
+      const from = LAND ? (n % 2 ? "top" : "bottom") : n % 2 ? "left" : "right";
+      S.img(n, { ...r, kb: n % 2 ? true : "in" }, drift(n * 0.35, from, 60, 7 - n * 0.35));
+    });
+    return S.done(7);
+  };
+
+  // Hai ảnh chồng: ảnh lớn phía sau, ảnh nhỏ đè lệch góc phía trước (viền đen tách hai lớp), trôi ngược chiều.
+  const overlap = (k) => (S) => {
+    const flip = k % 2 === 1;
+    let back;
+    let front;
+    if (LAND) {
+      const bh = Math.round(B.h * 0.86);
+      const bw = Math.round(bh * (SQ ? 0.8 : 1.25));
+      const fh = Math.round(B.h * 0.56);
+      const fw = _34(fh);
+      const bx = Math.round(W * 0.5 - bw * 0.62);
+      back = { x: bx, y: B.y + (B.h - bh) / 2 - 10, w: bw, h: bh };
+      front = { x: bx + bw - Math.round(fw * 0.45), y: B.y + B.h - fh - 16, w: fw, h: fh };
+    } else {
+      const bw = Math.round(W * 0.8);
+      const bh = Math.round(bw / 0.75);
+      const fw = Math.round(W * 0.5);
+      const fh = Math.round(fw / 0.75);
+      back = { x: pad - 20, y: B.y + 70, w: bw, h: bh };
+      front = { x: W - pad - fw + 20, y: B.y + B.h - fh - 60, w: fw, h: fh };
+    }
+    if (flip) {
+      back.x = W - back.x - back.w;
+      front.x = W - front.x - front.w;
+    }
+    S.img(0, { ...back, kb: "in" }, drift(0, flip ? "right" : "left", 80, 7));
+    S.img(1, { ...front, kb: true, mat: 10, matColor: C.black }, drift(0.6, "bottom", 90, 6.4));
+    return S.done(7);
+  };
+
+  // Dải phim: năm ảnh xếp hàng trôi đều ngang qua khung (khung dọc trôi lên).
+  const filmstrip = (S) => {
+    const n = 5;
+    const gap = 28;
+    if (LAND) {
+      const h = Math.round(B.h * (SQ ? 0.6 : 0.64));
+      const w = _34(h);
+      const total = w * n + gap * (n - 1);
+      const x0 = Math.round((W - total) / 2) - 120;
+      for (let i = 0; i < n; i++) {
+        S.img(i, { x: x0 + i * (w + gap), y: B.y + (B.h - h) / 2, w, h, kb: i % 2 ? true : "in" }, drift(0, "right", 260, 7.5));
+      }
+    } else {
+      const w = Math.round(W * 0.64);
+      const h = Math.round(w * 0.78);
+      const total = h * n + gap * (n - 1);
+      const y0 = B.y + Math.round((B.h - total) / 2) - 160;
+      for (let i = 0; i < n; i++) {
+        S.img(i, { x: (W - w) / 2, y: y0 + i * (h + gap), w, h, kb: i % 2 ? true : "in" }, drift(0, "bottom", 340, 7.5));
+      }
+    }
+    return S.done(7.5);
+  };
+
   // Chuỗi cắt nhanh: ảnh i hiện ở giây times[i] trong ô cells[i % số ô] và hết lượt (`until`) khi ảnh kế
   // trong CÙNG ô hiện — ảnh dưới không lộ ra lúc cảnh tối dần. o.on: mỗi ảnh chỉ sáng `on` giây rồi tắt
   // về đen (nháy) · o.punch: ảnh giật vào từ cỡ đó (chỉ dùng khi một ô phủ cả vùng hình, ô chia sẽ tràn).
@@ -315,9 +442,9 @@
     _cuts(S, _two(0.5 + (k % 2 ? 0.1 : 0)), _every(10, 0.3));
     return S.done(4.5);
   };
-  // Ba ô thay ảnh xoay vòng, mười hai ảnh trong ba giây.
+  // Ba ô thay ảnh xoay vòng, mười ảnh trong ba giây.
   const rapidGrid = (k) => (S) => {
-    _cuts(S, _three(k, false), _every(12, 0.25));
+    _cuts(S, _three(k, false), _every(10, 0.3));
     return S.done(4.5);
   };
   // Nháy: mỗi ảnh sáng 0.2 giây rồi tắt về đen, ảnh cuối loé trắng rồi đứng lại.
@@ -481,15 +608,15 @@
       ["r3", "Cắt nhanh 3", rapid(false, ["and then", "there was", "us"]), "cut"],
       ["love", "Chữ lòng ảnh", loveWord, "cut"],
       ["p2", "Chân dung 2", portrait(1, "Since the day\nwe met"), "fade"],
-      ["d2", "Hai khung 2", duo(1, "Two souls, one heart"), "fade"],
+      ["d2", "Hai ảnh lệch", stagger2(0, "Two souls,\none heart"), "fade"],
       ["r4", "Cắt nhanh 4", rapidGrid(0), "cut"],
-      ["t2", "Ba khung 2", trio(1), "cut"],
+      ["t2", "Ba ảnh so le", stagger3(0), "cut"],
       ["p3", "Chân dung 3", portrait(2, "Always\nyou"), "fade"],
       ["s4", "Cảnh rộng 4", single(3, { sub: "I choose you. Every single day." }), "cut"],
       ["r5", "Nháy", strobe, "cut"],
-      ["d3", "Hai khung 3", duo(3), "cut"],
+      ["d3", "Hai ảnh chồng", overlap(0), "cut"],
       ["p4", "Chân dung 4", portrait(3, "Our forever\nbegins today"), "fade"],
-      ["t3", "Ba khung 3", trio(2), "split"],
+      ["t3", "Dải phim", filmstrip, "fade"],
       ["s5", "Cảnh rộng 5", single(4, { huge: "together" }), "cut"],
       ["r6", "Tăng tốc", finale, "cut"],
       ["s6", "Cảnh rộng 6", single(5, { sub: "Till the end of time" }), "fade"],

@@ -518,7 +518,10 @@ window.CXSlideEngine = (() => {
         const T = a.t ?? _ANIM_T[a.k] ?? 1.4;
         const raw = _clamp(at / T);
         const k = a.k;
-        if (k === "wipe" || k === "reveal" || k === "draw") p = _easeIO(raw);
+        // a.ease: "linear" (trôi đều suốt quãng — ảnh trôi chậm cả cảnh) · "io" (êm hai đầu) — đè nhịp mặc định của kiểu.
+        if (a.ease === "linear") p = raw;
+        else if (a.ease === "io") p = _easeIO(raw);
+        else if (k === "wipe" || k === "reveal" || k === "draw") p = _easeIO(raw);
         else if (a.back) p = raw >= 1 ? 1 : _back(raw, a.back);
         else if (k === "fly" || k === "flip") p = _glide(raw);
         else p = _ease(raw);
