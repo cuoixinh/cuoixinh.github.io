@@ -1,7 +1,8 @@
 import type { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { createDbClient } from '../_shared/db-client.ts'
 import { withAxiom } from '../_shared/axiom.ts'
-import { addonBuyableSides, addonSides, countsViews, currentPlan, FREE_PLAN, freeSide, GUEST_ADDON, isFreePlan, isOneSide, isPlanExpired, openSide } from '../_shared/plans.ts'
+import { addonBuyableSides, addonSides, currentPlan, FREE_PLAN, freeSide, GUEST_ADDON, isFreePlan, isOneSide, openSide } from '../_shared/plans.ts'
+import { lockReason } from '../_shared/wedding-status.ts'
 import { extraGuests, type ExtraGuests } from '../_shared/guest-addons.ts'
 
 // ── CORS ─────────────────────────────────────────────────────────────────────
@@ -394,14 +395,11 @@ Deno.serve(withAxiom('guest-handler', async (req, log) => {
 
     // Cùng luật khoá với GET ?slug= của wedding-admin — thiệp khách không mở được thì
     // tên + lời chúc của khách cũng không được lộ qua đường này.
-    const trialOver = !!wedding.expires_at && new Date(wedding.expires_at).getTime() < Date.now()
     const st = Array.isArray(wedding.wedding_stats) ? wedding.wedding_stats[0] : wedding.wedding_stats
-    const viewLocked = countsViews(wedding) && (st?.view_count ?? 0) >= FREE_PLAN.views
     const closed =
       !wedding.is_published || wedding.is_active === false ||
       wedding.enable_wishes === false || wedding.enable_wishes === 'false' ||
-      (trialOver && wedding.payment_status !== 'completed') ||
-      isPlanExpired(wedding) || viewLocked
+      lockReason(wedding, st?.view_count) != null
     if (closed) return ok([])
 
     // Chỉ kéo hàng CÓ lời chúc — thiệp vài trăm khách mà ít người chúc thì khỏi đọc cả danh sách.
