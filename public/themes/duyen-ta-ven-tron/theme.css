@@ -380,30 +380,32 @@ body {
   height: 100%;
   object-fit: cover;
 }
+/* Chữ Save the Date: font viết tay Ballet, màu trắng trên ảnh, bóng tối mờ để đọc được cả trên ảnh sáng. */
 .dv-save-words {
   position: absolute;
-  left: 16px;
-  bottom: 40px;
-  width: 260px;
-  color: rgb(var(--cx-heading-rgb) / 0.9);
-  text-shadow: 0 0 16px rgb(var(--cx-card-bg-rgb) / 0.9), 0 0 4px rgb(var(--cx-card-bg-rgb) / 0.6);
+  left: 20px;
+  right: 20px;
+  bottom: 36px;
+  color: rgb(var(--cx-on-image-rgb));
+  text-shadow: 0 2px 16px rgb(var(--cx-scrim-rgb) / 0.45), 0 0 3px rgb(var(--cx-scrim-rgb) / 0.25);
   text-align: left;
   line-height: 1;
 }
 .dv-save-words span {
   display: block;
+  font-family: "Ballet", cursive;
+  font-weight: 400;
 }
 .dv-save-w1,
 .dv-save-w3 {
-  font-size: 48px;
-  letter-spacing: 1px;
+  font-size: 80px;
 }
 .dv-save-w2 {
   font-size: 40px;
-  margin: -8px 0 -4px 92px;
+  margin: -16px 0 -8px 128px;
 }
 .dv-save-w3 {
-  margin-left: 112px;
+  margin-left: 96px;
 }
 
 /* ── Lịch ───────────────────────────────────────────────────────────────── */
