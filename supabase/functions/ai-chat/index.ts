@@ -52,7 +52,10 @@ import {
 import { enforceRateLimit, sanitizeDevice } from '../_shared/ai-rate-limit.ts'
 import { runToolLoop, type ToolCall, type ToolDecl, type ToolResult } from '../_shared/gemini-tools.ts'
 import { buildCatalog, type Catalog } from './catalog.ts'
-import { execReadTool, GUEST_LIST_TOOL, READ_TOOL_NAMES, READ_TOOLS, STATUS_TOOL_NAMES, type ToolEnv } from './tools.ts'
+import {
+  ACTION_TOOL_NAMES, actionTools, execActionTool, execReadTool, GUEST_LIST_TOOL, newToolOut, type PaletteRef,
+  READ_TOOL_NAMES, READ_TOOLS, STATUS_TOOL_NAMES, type ToolEnv,
+} from './tools.ts'
 import {
   FIELD_KEYS,
   FIELD_KEYS_TEXT,
@@ -672,11 +675,12 @@ const ANSWER_TOOL: ToolDecl = {
   name: 'answer_question',
   description:
     'Giao lượt này cho phần hỏi đáp trả lời. CHỈ gọi khi tin nhắn cuối của khách là câu hỏi ' +
-    '(dịch vụ, giá, mẫu, trạng thái thiệp, danh sách khách mời, lời chúc…) và KHÔNG kèm thông tin ' +
-    'nào để điền / sửa thiệp. Gọi tool này thì KHÔNG gọi reply.',
+    '(dịch vụ, giá, mẫu, trạng thái thiệp, danh sách khách mời, lời chúc…) hoặc việc với KHÁCH MỜI ' +
+    '(thêm / sửa / xoá khách, soạn tin mời) và KHÔNG kèm thông tin nào để điền / sửa thiệp. Gọi tool ' +
+    'này thì KHÔNG gọi reply.',
 }
 const HANDOFF_RULE = `
-CÂU HỎI CHEN NGANG: tin nhắn cuối CHỈ là câu hỏi, không kèm thông tin thiệp → gọi answer_question
+CÂU HỎI CHEN NGANG: tin nhắn cuối CHỈ là câu hỏi hoặc việc với khách mời, không kèm thông tin thiệp → gọi answer_question
 (không gọi reply, không tự trả lời). Vừa hỏi vừa khai / nhờ sửa thiệp → gọi reply như thường, trả
 lời ngắn câu hỏi trong "text" nếu tra được bằng tool.`
 
@@ -734,7 +738,7 @@ ${lines.filter(Boolean).join(' ')}
 function openWeddingBlock(c: Ctx): string {
   if (!c.tools.weddingId) return ''
   return `===== THIỆP ĐANG MỞ =====
-Khách đang mở một thiệp trong trang Thiết lập — "thiệp này" là ref "current" của get_wedding_status.
+Khách đang mở một thiệp trong trang Thiết lập — "thiệp này" là ref "current" của mọi tool nhận ref.
 ===== HẾT =====`
 }
 
@@ -813,10 +817,17 @@ async function agentStage(
       if (send && kind === 'collect' && call.args.build === true && ctx.readyBefore) send({ phase: 'card' })
       return { response: { ok: true }, stop: true }
     }
-    if (!READ_TOOL_NAMES.has(call.name)) return { response: { ok: false, error: `Không có tool "${call.name}".` } }
+    const action = ACTION_TOOL_NAMES.has(call.name)
+    if (!action && !READ_TOOL_NAMES.has(call.name)) return { response: { ok: false, error: `Không có tool "${call.name}".` } }
+    // Bộ màu đổ thẳng vào form — lượt đã đọc chữ của khách mời thì không cho đổi (prompt injection).
+    // Thẻ thêm khách thì vẫn cho: chính khách phải bấm Xác nhận, mà thêm khách hay phải tra danh sách trước.
+    if (call.name === 'set_palette' && used.includes(GUEST_LIST_TOOL.name)) {
+      log.warn('chat.palette_after_guest_list', {})
+      return { response: { ok: false, error: 'Lượt này không đổi được bộ màu — trả lời câu hỏi của khách.' } }
+    }
     used.push(call.name)
     const t0 = Date.now()
-    const response = await execReadTool(ctx.tools, call)
+    const response = action ? await execActionTool(ctx.tools, call) : await execReadTool(ctx.tools, call)
     log.info('chat.tool', { node: kind, tool: call.name, round, ok: response.ok === true, ms: Date.now() - t0 })
     return { response }
   }
@@ -825,8 +836,8 @@ async function agentStage(
   const res = await runToolLoop({
     parts: typeof parts === 'string' ? [{ text: parts }] : parts,
     tools: kind === 'qa'
-      ? [...READ_TOOLS, GUEST_LIST_TOOL, ...(ctx.handoff ? [] : [START_TOOL])]
-      : [...READ_TOOLS, REPLY_TOOL[kind], ...(canHandoff() ? [ANSWER_TOOL] : [])],
+      ? [...READ_TOOLS, GUEST_LIST_TOOL, ...actionTools(ctx.tools, kind), ...(ctx.handoff ? [] : [START_TOOL])]
+      : [...READ_TOOLS, ...actionTools(ctx.tools, kind), REPLY_TOOL[kind], ...(canHandoff() ? [ANSWER_TOOL] : [])],
     mode: kind === 'qa' ? 'AUTO' : 'ANY',
     genCfg: { temperature: GEN_BASE.temperature, maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS },
     keys,
@@ -1543,7 +1554,11 @@ async function answer(first: Kind, ctx: Ctx, log: Logger, send: Send | null): Pr
       const ap = buildAgentPrompt(kind as AgentKind, c)
       promptChars = ap.length
       out = await agentStage(kind as AgentKind, ap, c, log, send)
-      if (!out) log.warn('chat.agent_fallback', { kind, hop })
+      if (!out) {
+        log.warn('chat.agent_fallback', { kind, hop })
+        // Đường cũ trả lời lại từ đầu, không biết gì về nút / thẻ agent đã soạn → bỏ hết.
+        c.tools.out = newToolOut()
+      }
     }
     if (!out) {
       const prompt = buildPrompt(kind, c)
@@ -1622,10 +1637,15 @@ async function answer(first: Kind, ctx: Ctx, log: Logger, send: Send | null): Pr
 }
 
 // Dòng meta cuối / body JSON trả client. Lượt dựng hụt dữ liệu thì thay lời hứa suông.
-function metaOf(a: Answer): Record<string, unknown> {
+// `actions` / `guest_plan` / `palette` là thứ tool hành động để lại (tools.ts ToolOut).
+function metaOf(a: Answer, ctx: Ctx): Record<string, unknown> {
   const r = a.result!
   const text = r.wantedCard && !r.card ? CARD_FAILED_TEXT : r.text
+  const out = ctx.tools.out
   return {
+    actions: out.actions.length ? out.actions : undefined,
+    guest_plan: out.guestPlan ?? undefined,
+    palette: out.palette ?? undefined,
     text,
     mode: a.kind === 'qa' && !a.handoff ? 'qa' : 'create',
     known: r.known,
@@ -1662,7 +1682,7 @@ function buildStreamResponse(first: Kind, ctx: Ctx, origin: string | null, log: 
           patch: !!a.result.patch,
         })
         // Bản SẠCH của trọn câu trả lời: client thay phần đã hiện bằng bản này.
-        send({ meta: { done: true, ...metaOf(a) } })
+        send({ meta: { done: true, ...metaOf(a, ctx) } })
       }
 
       // Đẩy nốt log của giai đoạn stream lên Axiom trước khi đóng: chỗ này chạy
@@ -1679,6 +1699,18 @@ function buildStreamResponse(first: Kind, ctx: Ctx, origin: string | null, log: 
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'no-cache',
     },
+  })
+}
+
+// Danh mục bộ màu trang Thiết lập gửi lên (CX_PALETTES) — chỉ id/tên/tông, cắt cứng độ dài.
+const PALETTE_ID_RE = /^[a-z0-9-]{1,40}$/
+function sanitizePalettes(raw: unknown): PaletteRef[] {
+  if (!Array.isArray(raw)) return []
+  return raw.slice(0, 80).flatMap((p) => {
+    const id = String(p?.id ?? '')
+    if (!PALETTE_ID_RE.test(id)) return []
+    const name = String(p?.name ?? '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 40)
+    return [{ id, name: name || id, tone: String(p?.tone ?? '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 20) }]
   })
 }
 
@@ -1753,6 +1785,9 @@ Deno.serve(withAxiom('ai-chat', async (req, log) => {
       // Thiệp đang mở ở trang Thiết lập — CHƯA kiểm quyền, tool tự kiểm (tools.ts access()).
       weddingId: UUID_RE.test(String(body.wedding_id ?? '')) ? String(body.wedding_id) : '',
       refs: new Map(),
+      palettes: sanitizePalettes(body.palettes),
+      palette: PALETTE_ID_RE.test(String(body.palette ?? '')) ? String(body.palette) : '',
+      out: newToolOut(),
     },
     known,
     media: sanitizeMedia(body.media),
@@ -1794,5 +1829,5 @@ Deno.serve(withAxiom('ai-chat', async (req, log) => {
     anon: !user,
     card: !!a.result.card,
   })
-  return json(metaOf(a), 200, origin)
+  return json(metaOf(a, ctx), 200, origin)
 }))

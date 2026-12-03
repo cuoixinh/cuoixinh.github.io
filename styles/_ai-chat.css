@@ -1157,6 +1157,157 @@
   box-shadow: none;
 }
 
+/* Nút dẫn đường dưới câu trả lời (tool show_button / lời nhắc hạn): xếp ngang, hết chỗ xuống dòng. */
+.aichat-links {
+  @apply mt-2 flex flex-wrap gap-2;
+}
+
+/* Thẻ xác nhận thêm khách (js/ai-chat-guests.js) — cùng khung .aichat-card. Danh sách dài
+   thì cuộn trong thẻ, đầu + chân thẻ đứng yên. */
+.aichat-gp-head {
+  @apply px-4 pb-2 pt-4;
+}
+
+.aichat-gp-title {
+  @apply flex items-center gap-1.5 text-sm font-semibold;
+
+  color: rgb(var(--brand-accent-rgb));
+}
+
+.aichat-gp-list {
+  @apply mx-4 overflow-y-auto rounded-xl;
+
+  max-height: 240px;
+  border: 1px solid rgb(var(--brand-primary-rgb) / 0.4);
+  /* Cuộn tới đáy danh sách thì dừng, không kéo luôn cả khung chat. */
+  overscroll-behavior: contain;
+}
+
+/* Danh sách đã thêm: nền nhạt, hàng cao hơn (ô tròn + link) nên cho cao thêm một chút. */
+.aichat-gp-list.is-done {
+  max-height: 280px;
+  background: rgb(var(--surface-tint-warm-rgb) / 0.5);
+}
+
+.aichat-gp-avatar {
+  @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold;
+
+  color: rgb(var(--brand-accent-rgb));
+  background: rgb(var(--brand-primary-rgb) / 0.3);
+}
+
+.aichat-gp-avatar[data-tone="1"] {
+  background: rgb(var(--brand-primary-rgb) / 0.5);
+}
+
+.aichat-gp-avatar[data-tone="2"] {
+  background: rgb(var(--brand-accent-rgb) / 0.14);
+}
+
+.aichat-gp-avatar[data-tone="3"] {
+  background: rgb(var(--surface-tint-warm-rgb));
+}
+
+.aichat-gp-call {
+  @apply ml-1.5 rounded-full bg-white px-1.5 py-px align-middle text-[10px] font-normal text-gray-500;
+
+  border: 1px solid rgb(var(--brand-primary-rgb) / 0.5);
+}
+
+/* Nút tròn chỉ có icon cuối hàng (sao chép link, bỏ dòng nháp). */
+.aichat-gp-icon {
+  @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-500;
+}
+
+.aichat-gp-icon:hover {
+  color: rgb(var(--brand-accent-rgb));
+  background: rgb(var(--brand-primary-rgb) / 0.25);
+}
+
+/* Nút sao chép: bấm xong đổi sang dấu tích (cờ .is-done do JS gắn 1,5 giây). */
+.aichat-gp-copy > svg:last-child,
+.aichat-gp-copy.is-done > svg:first-child {
+  display: none;
+}
+
+.aichat-gp-copy.is-done > svg:last-child {
+  display: block;
+  color: rgb(22 163 74);
+}
+
+.aichat-gp-row {
+  @apply flex items-center gap-2 px-3 py-2;
+
+  border-bottom: 1px dashed rgb(var(--brand-primary-rgb) / 0.4);
+}
+
+.aichat-gp-row:last-child {
+  border-bottom: 0;
+}
+
+.aichat-gp-row.is-off {
+  @apply opacity-50;
+}
+
+.aichat-gp-name {
+  @apply truncate text-sm font-medium text-gray-800;
+}
+
+.aichat-gp-row .aichat-gp-sub {
+  @apply truncate;
+}
+
+.aichat-gp-sub {
+  @apply text-xs text-gray-500;
+}
+
+.aichat-gp-link {
+  @apply truncate font-mono;
+}
+
+.aichat-gp-tag {
+  @apply shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600;
+}
+
+/* Chế độ Sửa bản nháp: mỗi dòng là họ tên + (xưng hô | tên trên thiệp), nút bỏ dòng bên phải. */
+.aichat-gp-edit {
+  @apply items-start;
+}
+
+.aichat-gp-fields {
+  @apply flex min-w-0 flex-1 flex-col gap-1.5;
+}
+
+.aichat-gp-pair {
+  @apply grid gap-1.5;
+
+  grid-template-columns: 112px 1fr;
+}
+
+/* Ô xưng hô (x-combobox, cao h-8 như ô chữ bên cạnh): viền cùng màu với ô chữ. */
+.aichat-gp-rel .x-cb-btn {
+  border-color: rgb(var(--brand-primary-rgb) / 0.6);
+}
+
+/* 16px dưới sm: iOS tự phóng to trang khi chạm ô chữ nhỏ hơn. */
+.aichat-gp-in {
+  @apply h-8 w-full min-w-0 rounded-lg bg-white px-2 text-base text-gray-800 outline-none sm:text-sm;
+
+  border: 1px solid rgb(var(--brand-primary-rgb) / 0.6);
+}
+
+.aichat-gp-in:focus {
+  border-color: rgb(var(--brand-accent-rgb));
+}
+
+.aichat-gp-foot {
+  @apply flex flex-wrap items-center justify-end gap-2 p-4;
+}
+
+.aichat-gp-err {
+  @apply w-full text-xs text-red-600;
+}
+
 /* ── Câu hỏi gợi ý ─────────────────────────────────────────────────────────── */
 /* Dải chip pill TỰ XUỐNG DÒNG (không cuộn ngang, không mũi tên): cả bốn gợi ý
    phải thấy được cùng lúc. Chữ trên chip chính là câu gửi đi nên chip dài, hàng

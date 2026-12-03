@@ -29,7 +29,26 @@ node đó bằng đường cũ trong cùng lượt — `chat.agent_fallback`.
 - Build giữ nguyên đường cũ.
 - GĐ 5 (gỡ đường cũ) CHƯA làm — chỉ làm khi đã bật hết node trên production ≥ 1 tuần.
 
-Bộ thử cục bộ (chạy được bằng `npx deno@2`): vòng lặp tool 15/15, tool đọc + phân quyền 22/22.
+Bộ thử cục bộ (chạy được bằng `npx deno@2`): vòng lặp tool 15/15, tool + phân quyền 53/53,
+luồng node 16/16.
+
+**Thêm 03/12/2026 — XuXi biết hết về thiệp + thêm khách trong chat:**
+
+| Tool | Node | Việc |
+|---|---|---|
+| `get_wedding_info` | mọi node | nội dung thiệp đã lưu + `issues` (soát thiệp: thiếu giờ / địa điểm / bản đồ / tài khoản / ảnh / nhạc, ngày cưới đã qua, chưa xuất bản). Chỉ chủ; số tài khoản chỉ 4 số cuối |
+| `get_guest_list` | qa | thêm `link` mời riêng từng khách (khách có mã `?g=`) → XuXi soạn tin mời / tin nhắc / tin cảm ơn |
+| `get_wedding_status` | mọi node | thêm `tables_of_10` (ước lượng mâm) + `buy_more_guests` (giá gói thêm khách, chỉ bên mua được) |
+| `show_button` | qa | nút dẫn đường dưới câu trả lời (Quản lý thiệp, Khách mời, danh sách khách của một thiệp, sửa thiệp, thanh toán, kho mẫu) |
+| `propose_guests` | qa | thẻ xác nhận THÊM tối đa 100 khách; ghi khi khách bấm Xác nhận (client → `guest-handler` import), xong hiện link mời từng khách. Thành viên chỉ bên mình. Thiệp phải đã xuất bản |
+| `list_palettes` / `set_palette` | qa, edit — chỉ trang Thiết lập | đổi bộ màu thiệp đang mở (client gửi danh mục `CX_PALETTES`), khách vẫn bấm Lưu |
+
+Nhắc hạn khi mở chat (dùng thử / gói sắp hết, lượt xem miễn phí ≥ 80%) làm ở client
+(`nudge()` trong `js/ai-assistant.js`, đọc `my-weddings`), không tốn lượt AI, mỗi phiên một lần.
+Đổi nhạc vẫn qua ô chọn nhạc có sẵn của node edit (`ask: "music"`).
+
+**Cố ý KHÔNG làm trong chat:** sửa / xoá khách, xoá lời chúc, gỡ người được chia sẻ, xoá thiệp,
+thanh toán, xuất bản → XuXi giải thích rồi `show_button` sang đúng trang.
 
 ## 1. Mục tiêu / không làm
 

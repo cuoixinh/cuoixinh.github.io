@@ -42,6 +42,12 @@ class AiChatDAL {
    * opts.files — tệp khách đính kèm TIN CUỐI (bản đọc của CXAiFiles.read): ảnh/PDF gửi
    *   base64 cho model đọc, Word/Excel/.txt gửi chữ đã trích. Chỉ đi cùng lượt này.
    *
+   * opts.palettes / opts.palette — danh mục bộ màu ({id,name,tone}) + bộ đang chọn, CHỈ trang
+   *   Thiết lập gửi: XuXi đổi được bộ màu của thiệp đang mở.
+   *
+   * Trả thêm `actions` ([{label, href}] nút dẫn đường), `guestPlan` (thẻ xác nhận thêm khách) và
+   * `palette` (id bộ màu cần áp, "default" = màu gốc của mẫu) — đều null khi không có.
+   *
    * Trả { text, known, card, patch, ask, ready, mode }: `text` là câu trả lời đầy đủ (bản
    * đã làm sạch của server), `known` là thông tin thiệp gom được tới lúc này (gửi lại ở
    * lượt sau), `card` là nội dung thiệp ĐẦY ĐỦ đã sẵn sàng đổ vào form hoặc null nếu
@@ -50,7 +56,7 @@ class AiChatDAL {
    * chọn), `mode` là chế độ server đã chạy ("create" khi vừa tự chuyển từ hỏi đáp).
    */
   async ask(messages, card, opts = {}) {
-    const { onDelta, onPhase, signal, media, build, ready, mode, current, storyLen, files, form } = opts;
+    const { onDelta, onPhase, signal, media, build, ready, mode, current, storyLen, files, form, palettes, palette } = opts;
     const res = await fetch(this._url, {
       method: "POST",
       headers: await this._headers(),
@@ -74,6 +80,7 @@ class AiChatDAL {
         // ảnh chụp thiệp đang mở ở trang Thiết lập (sửa thẳng thiệp đó).
         page: location.pathname,
         form: form === true,
+        ...(palettes?.length && { palettes, palette: palette || "" }),
         ...(files?.length && window.CXAiFiles.payload(files)),
         stream: true,
       }),
@@ -98,6 +105,7 @@ class AiChatDAL {
     let finalReady = false;
     let finalPatch = null;
     let finalMode = "";
+    let finalExtra = {};
 
     const handle = (line) => {
       let evt;
@@ -120,6 +128,11 @@ class AiChatDAL {
         finalReady = evt.meta.ready === true;
         finalPatch = evt.meta.patch || null;
         finalMode = evt.meta.mode || "";
+        finalExtra = {
+          actions: Array.isArray(evt.meta.actions) ? evt.meta.actions : null,
+          guestPlan: evt.meta.guest_plan || null,
+          palette: evt.meta.palette || null,
+        };
       }
     };
 
@@ -146,7 +159,26 @@ class AiChatDAL {
       ask: finalAsk,
       ready: finalReady,
       mode: finalMode,
+      actions: null,
+      guestPlan: null,
+      palette: null,
+      ...finalExtra,
     };
+  }
+
+  /**
+   * Thiệp của người đang đăng nhập (cùng nguồn thẻ ở "Quản lý thiệp cưới": gói, hạn, lượt
+   * xem) — để XuXi nhắc hạn khi mở chat. Chưa đăng nhập → []; lỗi thì ném.
+   */
+  async myWeddings() {
+    const token = (await window.CXAuth?.accessToken()) ?? null;
+    if (!token) return [];
+    const res = await fetch(`${CONFIG.supabase.edgeUrl}?resource=my-weddings`, {
+      headers: { apikey: CONFIG.supabase.anonKey, Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
   }
 }
 
