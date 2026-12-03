@@ -38,6 +38,23 @@ function initGiftOwnSide(data) {
   if (check) check.checked = on;
 }
 
+// Ô tick "Hiển thị bản đồ của cả hai bên" (bước Tiệc cưới) — giá trị thật ở hidden
+// #map_both_sides, cùng cách với toggleGiftOwnSide.
+function toggleMapBothSides(event) {
+  const hidden = document.getElementById("map_both_sides");
+  if (!hidden) return;
+  hidden.value = String(!!event?.target?.checked);
+  hidden.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function initMapBothSides(data) {
+  const on = data?.map_both_sides === true || data?.map_both_sides === "true";
+  const hidden = document.getElementById("map_both_sides");
+  if (hidden) hidden.value = String(on);
+  const check = document.querySelector('x-check[key="map-both-sides"]');
+  if (check) check.checked = on;
+}
+
 // Khi địa điểm nguồn (ceremony/vu_quy) thay đổi, re-sync tất cả party đang bật "Trùng địa điểm"
 function _syncPartyIfSame() {
   ["groom", "bride"].forEach((side) => {

@@ -678,7 +678,9 @@ body {
 }
 
 #map-link,
-#map-link-2 {
+#map-link-2,
+#map-link-3,
+#map-link-4 {
   margin-top: 16px;
 }
 

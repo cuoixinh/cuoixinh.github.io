@@ -1199,7 +1199,9 @@ body {
   height: calc(var(--hu-screen) * 0.56);
 }
 #map-location-name,
-#map-location-name-2 {
+#map-location-name-2,
+#map-location-name-3,
+#map-location-name-4 {
   position: relative;
   z-index: 1;
   width: 66%;

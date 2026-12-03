@@ -224,8 +224,12 @@ function renderWedding(w) {
   cxToggle("section-gift", cxEnabled(w.enable_gift));
 
   // --- MAP: tiệc, thêm bản đồ lễ khi hai nơi khác nhau ---
+  // Công tắc "Hiện địa điểm" của từng bên thắng "bản đồ cả hai bên": bên đang xem tắt thì
+  // ẩn cả mục, bên kia tắt thì không kéo nơi của bên kia sang.
   const showMap = cxEnabled(w[`${side}_party_show_location`]);
-  if (showMap) renderVenueMaps(w, side);
+  const other = side === "groom" ? "bride" : "groom";
+  const mapData = cxEnabled(w[`${other}_party_show_location`]) ? w : { ...w, map_both_sides: false };
+  if (showMap) renderVenueMaps(mapData, side);
   cxToggle("section-map", showMap);
 
   // --- FOOTER ---

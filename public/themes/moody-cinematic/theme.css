@@ -1117,7 +1117,9 @@ body,
    "-2", xem renderVenueMaps) — hai khung chia nhau phần cao đó. */
 
 #map-link,
-#map-link-2 {
+#map-link-2,
+#map-link-3,
+#map-link-4 {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -1128,7 +1130,9 @@ body,
 }
 
 #map-link > div:first-child,
-#map-link-2 > div:first-child {
+#map-link-2 > div:first-child,
+#map-link-3 > div:first-child,
+#map-link-4 > div:first-child {
   flex: 1 1 auto;
   height: auto;
   min-height: 72px;
@@ -1142,17 +1146,23 @@ body,
 }
 
 #section-map.cx-map-dual #map-link > div:first-child,
-#section-map.cx-map-dual #map-link-2 > div:first-child {
+#section-map.cx-map-dual #map-link-2 > div:first-child,
+#section-map.cx-map-dual #map-link-3 > div:first-child,
+#section-map.cx-map-dual #map-link-4 > div:first-child {
   display: none;
 }
 
 #section-map.cx-map-dual #map-link,
-#section-map.cx-map-dual #map-link-2 {
+#section-map.cx-map-dual #map-link-2,
+#section-map.cx-map-dual #map-link-3,
+#section-map.cx-map-dual #map-link-4 {
   flex: none;
 }
 
 #section-map.cx-map-dual #map-link > div:last-child,
-#section-map.cx-map-dual #map-link-2 > div:last-child {
+#section-map.cx-map-dual #map-link-2 > div:last-child,
+#section-map.cx-map-dual #map-link-3 > div:last-child,
+#section-map.cx-map-dual #map-link-4 > div:last-child {
   padding-top: 8px;
   padding-bottom: 8px;
 }
@@ -1217,7 +1227,9 @@ body,
 }
 
 #map-location-name,
-#map-location-name-2 {
+#map-location-name-2,
+#map-location-name-3,
+#map-location-name-4 {
   font-size: 13px;
 }
 

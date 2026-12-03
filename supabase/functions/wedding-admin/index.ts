@@ -112,6 +112,8 @@ const CUSTOMER_EDITABLE_FIELDS = new Set([
   'bride_bank_owner', 'bride_qr_url',
   // Hộp mừng cưới: mỗi bên chỉ hiện QR của bên mình
   'gift_own_side',
+  // Mục Địa điểm: mỗi thiệp hiện bản đồ của cả hai bên
+  'map_both_sides',
   // Theme & nhạc
   'theme', 'theme_setting', 'music_url',
   // JSONB
