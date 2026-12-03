@@ -1,5 +1,5 @@
-// Duyên Ta Vẹn Tròn — nền ngà, chữ in Noto Serif + chữ viết tay PinyonScript; phong bì sáp đen, ảnh polaroid,
-// ảnh tràn khổ, lịch tháng, thẻ lễ/tiệc kiểu thiệp giấy. Không có Lịch trình và Chuyện tình.
+// Duyên Ta Vẹn Tròn — giấy kem, navy + vàng đồng, chữ in Noto Serif + chữ viết tay PinyonScript; phong bì sáp đen, ảnh polaroid,
+// ảnh tràn khổ, lịch tháng, thẻ lễ/tiệc kiểu thiệp giấy, album cụm ảnh xen kẽ. Không có Lịch trình và Chuyện tình.
 // Hoa cẩm tú cầu trang trí vẽ bằng SVG ngay trong file này (màu qua token --cx-deco*).
 
 (function () {
@@ -9,44 +9,47 @@
     giftBox: "none",
     music: { variant: "mini", chrome: "fixed-corner", art: "couple" },
 
-    // Bản khai máy đọc được của :root trong theme.css. Sinh lại: npm run check:palette -- --write
+    // Bộ màu MẶC ĐỊNH của mẫu — bản khai máy đọc được của đúng những giá trị
+    // :root trong theme.css (nguồn sự thật). Trang Thiết lập đọc nó để hiện mục
+    // "Mặc định"; theme_setting.palette ghi đè lên trên lúc chạy.
+    // Sinh lại bằng: node scripts/check-theme-palette.mjs --write
     palette: {
-      heading: "#2e2d2b",
-      body: "#54514d",
-      accent: "#262523",
-      accent_soft: "#ccc7be",
+      heading: "#223050",
+      body: "#485268",
+      accent: "#2a3a5e",
+      accent_soft: "#d6c8a8",
       on_accent: "#ffffff",
       on_image: "#ffffff",
       on_lightbox: "#ffffff",
-      card_bg: "#f7f5f2",
-      page_bg: "#e8e5e0",
-      surface: "#ece8e1",
-      band: "#f2efea",
-      panel: "#fcfbf9",
-      panel_warm: "#ede9e1",
-      cover: "#f7f5f2",
-      cover_mid: "#efece7",
-      cover_veil: "#efece7",
+      card_bg: "#f6f1e8",
+      page_bg: "#e6dece",
+      surface: "#f0e9db",
+      band: "#f5f0e6",
+      panel: "#fcf9f3",
+      panel_warm: "#eee6d6",
+      cover: "#f6f1e8",
+      cover_mid: "#eee7da",
+      cover_veil: "#eee7da",
       lightbox_bg: "#000000",
-      line: "#96918a",
-      shadow: "#403a32",
+      line: "#b8a070",
+      shadow: "#302c28",
       scrim: "#000000",
-      deco: "#7e9654",
-      deco_soft: "#d8dbc4",
-      deco_2: "#f2f0e4",
-      deco_2_soft: "#e2e2ce",
-      shine_from: "#262523",
-      shine_mid: "#96918a",
-      shine_to: "#ece8e1",
+      deco: "#b29254",
+      deco_soft: "#e4d6b8",
+      deco_2: "#f8f3e8",
+      deco_2_soft: "#eae0c8",
+      shine_from: "#2a3a5e",
+      shine_mid: "#b29254",
+      shine_to: "#f0e9db",
     },
 
-    swatches: ["#262523", "#2e2d2b", "#54514d", "#96918a", "#ccc7be", "#ece8e1", "#f7f5f2", "#7e9654", "#ffffff"],
+    swatches: ["#2a3a5e", "#223050", "#485268", "#b29254", "#d6c8a8", "#f0e9db", "#f6f1e8", "#e4d6b8", "#ffffff"],
 
     wishes: { bubble: "panel", text: "body", accent: "heading", btn: "accent" },
 
     // Hiệu ứng cuộn do _motion() của mẫu lo (theo vai trò từng dòng); selector rỗng = tắt hiện dần theo mục.
     reveal: ["#dv-no-reveal"],
-    revealItems: ["#gallery-grid > div"],
+    revealItems: ["#gallery-grid .dv-gal"],
 
     skipSteps: ["timeline", "love_story"],
     loveStory: "short",
@@ -67,6 +70,7 @@
     _setPhoto("dv-hero-photo-2", gallery[1] || gallery[0], gfp, w);
     setText("dv-hero-date", _dmy(w.ceremony_date), "--.--.----");
 
+    _monogram(w);
     setupMusic(w.music_url, w.enable_music);
 
     // --- Ảnh tràn khổ + lịch ---
@@ -206,6 +210,15 @@
     window.addEventListener("scroll", onScroll, { passive: true });
   }
 
+  // Chữ lồng trên dấu sáp: chữ đầu của tiếng cuối (tên gọi) hai người, "A&T".
+  function _monogram(w) {
+    const ini = (n) => (String(n || "").trim().split(/\s+/).pop() || "").charAt(0).toUpperCase();
+    const g = ini(w.groom_name);
+    const b = ini(w.bride_name);
+    const txt = g && b ? (_isGroom ? g + "&" + b : b + "&" + g) : "";
+    document.querySelectorAll("[data-dv-mono]").forEach((el) => (el.textContent = txt));
+  }
+
   // Ảnh lấy từ album; album trống thì dùng ảnh bìa.
   function _setPhoto(id, file, gfp, w) {
     const el = document.getElementById(id);
@@ -279,26 +292,43 @@
       `<div class="dv-cal-grid cx-h">${cells}</div>`;
   }
 
-  // Album: lưới hai cột ảnh đứng 3:4.
+  // Album: chia ảnh thành các khối xen kẽ theo vòng — rộng (1) · bộ ba (3) · cặp so le (2);
+  // khối cuối thiếu ảnh thì lùi về khối nhỏ hơn. Chỉ số lightbox giữ đúng thứ tự album.
+  const _GAL_CYCLE = [
+    ["wide", 1],
+    ["trio", 3],
+    ["pair", 2],
+  ];
   function renderGallery(images, focalPoints) {
     const grid = document.getElementById("gallery-grid");
     if (!grid) return;
     const urls = images?.length
       ? images.map(getImageUrl)
-      : Array(4)
+      : Array(6)
           .fill(null)
           .map(() => createPlaceholderSVG("Chưa có ảnh"));
     lightboxImages.length = 0;
     lightboxImages.push(...urls);
     grid.innerHTML = "";
-    urls.forEach((url, i) => {
-      const fp = focalPoints?.[images?.[i]];
-      const cell = document.createElement("div");
-      cell.className = "dv-gal";
-      cell.innerHTML = `<img src="${cxImgSrc(url)}" alt="" loading="lazy" style="object-position:${cxFocal(fp)}">`;
-      cell.addEventListener("click", () => openLightbox(i));
-      grid.appendChild(cell);
-    });
+    let i = 0;
+    let c = 0;
+    while (i < urls.length) {
+      let [kind, n] = _GAL_CYCLE[c++ % _GAL_CYCLE.length];
+      const left = urls.length - i;
+      if (left < n) [kind, n] = left === 2 ? ["pair", 2] : ["wide", 1];
+      const block = document.createElement("div");
+      block.className = "dv-gb-" + kind;
+      for (let k = 0; k < n; k++, i++) {
+        const idx = i;
+        const fp = focalPoints?.[images?.[idx]];
+        const cell = document.createElement("div");
+        cell.className = "dv-gal";
+        cell.innerHTML = `<img src="${cxImgSrc(urls[idx])}" alt="" loading="lazy" style="object-position:${cxFocal(fp)}">`;
+        cell.addEventListener("click", () => openLightbox(idx));
+        block.appendChild(cell);
+      }
+      grid.appendChild(block);
+    }
   }
 
   // ── Hoa cẩm tú cầu + loa kèn + dây rủ, vẽ SVG theo hạt giống cố định (mỗi biến thể một dáng) ──

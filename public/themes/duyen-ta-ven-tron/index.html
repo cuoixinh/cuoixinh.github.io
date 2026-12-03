@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;600&family=Pinyon+Script&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="../../../styles/themes.css" />
@@ -42,9 +42,9 @@
     <!-- Trình phát nhạc: con ĐẦU TIÊN của <body> (bong bóng thu gọn là position:fixed). -->
     <div id="cx-music-mount"></div>
 
-    <!-- ═══ Màn bìa: phong bì còn niêm sáp ═══ -->
+    <!-- ═══ Màn bìa: ảnh phong bì niêm sáp kèm hoa, lời mời bên dưới ═══ -->
     <div id="cover-screen" class="fixed inset-0 z-50 flex justify-center items-center md:py-5">
-      <!-- Bấm vào đâu trên bìa cũng mở thiệp: nắp phong bì lật lên rồi openInvitation(). -->
+      <!-- Bấm vào đâu trên bìa cũng mở thiệp: phong bì nhấc lên rồi openInvitation(). -->
       <div
         class="dv-cover relative w-full max-w-[430px] cx-screen-h md:min-h-[932px] overflow-hidden md:rounded-[40px]"
         role="button"
@@ -58,12 +58,15 @@
           <span id="cover-bride-name">----------</span>
         </div>
 
-        <div class="dv-env">
-          <div class="dv-env-back"></div>
-          <div class="dv-env-front"></div>
-          <div class="dv-env-flap"><div class="dv-seal"></div></div>
-          <div class="dv-flower" data-dv-flower="0" style="left: 0; top: 150px; width: 104px"></div>
-          <div class="dv-flower is-flip" data-dv-flower="1" style="right: 0; top: 236px; width: 112px"></div>
+        <div class="dv-cv-env">
+          <img
+            src="/assets/images/decor/dv-envelope.webp"
+            alt=""
+            width="1172"
+            height="912"
+            fetchpriority="high"
+          />
+          <span class="dv-cv-mono" data-dv-mono></span>
         </div>
 
         <div data-cx-invite class="cx-t dv-caps text-[12px]">Trân trọng kính mời</div>
@@ -97,11 +100,15 @@
                 <img id="dv-hero-photo-2" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />
               </div>
               <div class="dv-pola dv-pola--a">
-                <img id="main-photo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Ảnh cưới" fetchpriority="high" />
+                <img id="main-photo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Ảnh cưới" />
                 <div class="dv-pola-date cx-h" id="dv-hero-date">--.--.----</div>
               </div>
             </div>
-            <div class="dv-env-front"><div class="dv-seal"></div></div>
+            <div class="dv-env-front"><div class="dv-seal"><span class="dv-seal-mono" data-dv-mono></span></div></div>
+            <svg class="dv-trail" viewBox="0 0 240 64" aria-hidden="true">
+              <path class="dv-trail-line" d="M4 18 C28 48 70 62 120 60 S196 46 214 24" />
+              <path class="dv-trail-heart" d="M226 10 c-3-5-11-4-11 2 0 5 6 9 11 13 5-4 11-8 11-13 0-6-8-7-11-2z" />
+            </svg>
             <div class="dv-flower" data-dv-flower="0" style="left: -4px; top: 136px; width: 108px"></div>
             <div class="dv-flower is-flip" data-dv-flower="1" style="right: -6px; top: 236px; width: 120px"></div>
             <div class="dv-flower" data-dv-flower="2" style="left: 8px; bottom: -36px; width: 92px"></div>
