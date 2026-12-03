@@ -386,7 +386,9 @@ body {
   letter-spacing: 0.4px;
   text-transform: uppercase;
 }
+/* Tên dâu rể: Pinyon Script lấy thẳng từ Google Fonts (thẻ <link> ở index.html). */
 .dv-names {
+  font-family: "Pinyon Script", "PinyonScript", cursive;
   font-size: 28px;
   line-height: 1.5;
   padding: 0 16px;
