@@ -233,43 +233,130 @@ function renderMap(mapEmbedUrl, locationName) {
   setText("map-location-name", locationName, "------------------------");
 }
 
-// Mục Địa điểm: bản đồ tiệc của bên đang xem + bản đồ lễ (nhà gái bật vu quy thì là
-// vu quy). Hai nơi trùng nhau (cùng link bản đồ hoặc cùng tên địa điểm) thì một bản
-// đồ như cũ; khác nơi thì nhân cặp #map-location-name + #map-link thành bản đồ thứ
-// hai, xếp theo giờ, mỗi bản đồ một nhãn. Mọi mẫu để #map-link CUỐI mục và cả hai có
-// id, nên chèn quanh chúng không làm lệch selector :nth-child của text_overrides.
-// Phần tử nào trong mục mang data-cx-map-dual thì đổi sang chữ đó khi có hai bản đồ.
-// Bản sao mang id đuôi "-2": theme.css nhắm theo id thì phải khai thêm id đó; mục
-// mang cờ .cx-map-dual để mẫu nào chật chỗ tự thu gọn hai bản đồ.
+function _cxMapNorm(v) {
+  return String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+function _cxMapAt(d, t) {
+  return d ? Date.parse(d + "T" + (t || "00:00")) || 0 : 0;
+}
+
+// Một nơi của thiệp: label (nhãn trên thiệp) · url (link nhúng đã lọc) · loc (tên nơi)
+// · date/time/lunar (ô gốc, mẫu tự vẽ dùng để in) · at (mốc giờ để xếp).
+function _cxPartySpot(w, side, label) {
+  const date = w[side + "_party_date"] || "";
+  const time = w[side + "_party_time"] || "";
+  return {
+    label,
+    url: extractMapEmbedUrl(w[side + "_party_map_embed_url"]),
+    loc: w[side + "_party_location"] || "",
+    date,
+    time,
+    lunar: w[side + "_party_lunar"] || "",
+    at: _cxMapAt(date, time),
+  };
+}
+
+// Lễ của một bên: nhà gái bật vu quy thì là vu quy. Ngày lấy từ ô GỐC — link nhà gái
+// đã bị cxVuQuyAsCeremony ghi ngày vu quy đè lên ceremony_date (bản gốc ở cx_ceremony_*).
+function _cxCerSpot(w, side) {
+  const vuQuy = side === "bride" && cxEnabled(w.vu_quy_enabled);
+  const orig = w.cx_ceremony_date !== undefined;
+  const cerDate = orig ? w.cx_ceremony_date : w.ceremony_date;
+  const date = (vuQuy ? w.vu_quy_date || cerDate : cerDate) || "";
+  const time = (vuQuy ? w.vu_quy_time : w.ceremony_time) || "";
+  return {
+    label: vuQuy ? "Lễ Vu Quy" : w.ceremony_name || "Lễ Thành Hôn",
+    url: extractMapEmbedUrl(vuQuy ? w.vu_quy_map_embed_url : w.ceremony_map_embed_url),
+    loc: (vuQuy ? w.vu_quy_location : w.ceremony_location) || "",
+    date,
+    time,
+    lunar: (vuQuy && w.vu_quy_date ? w.vu_quy_lunar : orig ? w.cx_ceremony_lunar : w.ceremony_lunar) || "",
+    at: _cxMapAt(date, time),
+  };
+}
+
+function _cxSameSpot(a, b) {
+  const loc = _cxMapNorm(a.loc);
+  return (!!a.url && a.url === b.url) || (!!loc && loc === _cxMapNorm(b.loc));
+}
+
+// Các nơi khách của MỘT bên được mời tới: tiệc bên đó + lễ (nhà gái bật vu quy thì
+// là vu quy), lễ và tiệc trùng nơi thì một. partyLabel = nhãn của tiệc; mergedLabel
+// (nếu có) = nhãn của nơi lễ và tiệc trùng nhau.
+function _cxSideSpots(w, side, partyLabel, mergedLabel) {
+  const party = _cxPartySpot(w, side, partyLabel);
+  const cer = _cxCerSpot(w, side);
+  const norm = _cxMapNorm;
+  const same =
+    cer.url === party.url || (norm(cer.loc) && norm(cer.loc) === norm(party.loc));
+
+  // Thật sự cùng một nơi (không tính trường hợp cả hai chưa ghim bản đồ).
+  const merged = _cxSameSpot(cer, party);
+  const relabel = (s) => (merged && mergedLabel ? { ...s, label: mergedLabel } : s);
+
+  // Tắt mục Tiệc thì chỉ còn nơi làm lễ — khách không được mời tới tiệc.
+  if (!cxEnabled(w.enable_party)) return [cer];
+  if (cer.url && same && !party.url) return [relabel(cer)];
+  if (cer.url && !same)
+    return !party.url && !norm(party.loc) ? [cer]
+      : party.at && cer.at && party.at < cer.at ? [party, cer] : [cer, party];
+  return [relabel(party)];
+}
+
+// Chế độ "bản đồ cả hai bên" (weddings.map_both_sides): nơi của bên đang xem đứng
+// trước rồi tới bên kia; bỏ nơi trùng (cùng link bản đồ hoặc cùng tên) và nơi trống.
+// Lễ và tiệc của một nhà trùng nơi thì gộp một, nhãn "Nhà trai"/"Nhà gái".
+// Tiệc báo hỷ: cxPartyOnly đã đổi tiệc bên đang xem thành "lễ" + tắt mục Tiệc, nên
+// lấy thẳng tiệc của hai nhà từ cột gốc.
+function _cxBothSpots(w, side) {
+  const other = side === "groom" ? "bride" : "groom";
+  const house = (s) => (s === "groom" ? "Nhà trai" : "Nhà gái");
+  const partyOnly = w.enable_ceremony === false || w.enable_ceremony === "false";
+  const all = partyOnly
+    ? [_cxPartySpot(w, side, house(side)), _cxPartySpot(w, other, house(other))]
+    : [
+        ..._cxSideSpots(w, side, `Tiệc cưới ${house(side).toLowerCase()}`, house(side)),
+        ..._cxSideSpots(w, other, `Tiệc cưới ${house(other).toLowerCase()}`, house(other)),
+      ];
+  const out = [];
+  all.forEach((s) => {
+    if (!s.url && !_cxMapNorm(s.loc)) return;
+    if (!out.some((o) => _cxSameSpot(s, o))) out.push(s);
+  });
+  return out.length ? out : _cxSideSpots(w, side, "Tiệc cưới");
+}
+
+function cxMapBothSides(w) {
+  return w?.map_both_sides === true || w?.map_both_sides === "true";
+}
+
+// Cho mẫu TỰ VẼ địa điểm (không qua renderVenueMaps): các nơi của nhà bên kia mà thiệp
+// bên đang xem chưa có, theo đúng luật gộp của _cxBothSpots. Tắt map_both_sides → [].
+// Mẫu vẽ thêm mỗi nơi một thẻ (label · ngày giờ · loc · nút bản đồ theo url).
+function cxOtherSideSpots(w, side) {
+  if (!cxMapBothSides(w)) return [];
+  const partyOnly = w.enable_ceremony === false || w.enable_ceremony === "false";
+  // Nơi bên đang xem đã tự vẽ: lễ (tiệc báo hỷ thì cxPartyOnly đã đặt tiệc vào đây) + tiệc.
+  const own = [partyOnly ? _cxPartySpot(w, side, "") : _cxCerSpot(w, side)];
+  if (!partyOnly && cxEnabled(w.enable_party)) own.push(_cxPartySpot(w, side, ""));
+  return _cxBothSpots(w, side).filter(
+    (s) => (s.url || _cxMapNorm(s.loc)) && !own.some((o) => _cxSameSpot(s, o)),
+  );
+}
+
+// Mục Địa điểm: các nơi của bên đang xem (_cxSideSpots), hoặc của cả hai bên khi chủ
+// thiệp bật map_both_sides. Một nơi thì một bản đồ như cũ; nhiều nơi thì nhân cặp
+// #map-location-name + #map-link thành bản đồ thứ hai, thứ ba…, xếp theo giờ, mỗi bản
+// đồ một nhãn. Mọi mẫu để #map-link CUỐI mục và cả hai có id, nên chèn quanh chúng
+// không làm lệch selector :nth-child của text_overrides.
+// Phần tử nào trong mục mang data-cx-map-dual thì đổi sang chữ đó khi có từ hai bản đồ.
+// Bản sao mang id đuôi "-2", "-3"…: theme.css nhắm theo id thì phải khai thêm các id
+// đó; mục mang cờ .cx-map-dual để mẫu nào chật chỗ tự thu gọn các bản đồ.
 function renderVenueMaps(w, side) {
   const section = document.getElementById("section-map");
   section?.querySelectorAll("[data-cx-map2]").forEach((n) => n.remove());
 
-  const vuQuy = side === "bride" && cxEnabled(w.vu_quy_enabled);
-  const at = (d, t) => (d ? Date.parse(d + "T" + (t || "00:00")) || 0 : 0);
-  const party = {
-    label: "Tiệc cưới",
-    url: extractMapEmbedUrl(w[side + "_party_map_embed_url"]),
-    loc: w[side + "_party_location"] || "",
-    at: at(w[side + "_party_date"], w[side + "_party_time"]),
-  };
-  const cer = {
-    label: vuQuy ? "Lễ Vu Quy" : w.ceremony_name || "Lễ Thành Hôn",
-    url: extractMapEmbedUrl(vuQuy ? w.vu_quy_map_embed_url : w.ceremony_map_embed_url),
-    loc: (vuQuy ? w.vu_quy_location : w.ceremony_location) || "",
-    at: at(w.ceremony_date, vuQuy ? w.vu_quy_time : w.ceremony_time),
-  };
-  const norm = (v) => String(v).trim().toLowerCase().replace(/\s+/g, " ");
-  const same =
-    cer.url === party.url || (norm(cer.loc) && norm(cer.loc) === norm(party.loc));
-
-  // Tắt mục Tiệc thì chỉ còn nơi làm lễ — khách không được mời tới tiệc.
-  let spots = [party];
-  if (!cxEnabled(w.enable_party)) spots = [cer];
-  else if (cer.url && same && !party.url) spots = [cer];
-  else if (cer.url && !same)
-    spots = !party.url && !norm(party.loc) ? [cer]
-      : party.at && cer.at && party.at < cer.at ? [party, cer] : [cer, party];
+  const spots = cxMapBothSides(w) ? _cxBothSpots(w, side) : _cxSideSpots(w, side, "Tiệc cưới");
 
   const main = spots[0];
   renderMap(main.url, main.loc);
@@ -294,34 +381,37 @@ function renderVenueMaps(w, side) {
     t.textContent = text;
     return t;
   };
-  // Bản sao: đổi id (thêm "-2") cho khỏi trùng, bỏ lớp hiệu ứng cuộn — observer của
-  // theme-boot chỉ theo dõi bản gốc nên bản sao mang "reveal" sẽ tàng hình mãi.
-  const copy = (el) => {
+  // Bản sao: đổi id (thêm đuôi "-2", "-3"…) cho khỏi trùng, bỏ lớp hiệu ứng cuộn —
+  // observer của theme-boot chỉ theo dõi bản gốc nên bản sao mang "reveal" sẽ tàng hình mãi.
+  const copy = (el, suf) => {
     const c = el.cloneNode(true);
     c.dataset.cxMap2 = "";
     [c, ...c.querySelectorAll("*")].forEach((n) => {
-      if (n.id) n.id += "-2";
+      if (n.id) n.id += suf;
       n.classList.remove("reveal", "from-bottom", "from-left", "from-right");
     });
     return c;
   };
-  const second = spots[1];
-  const name2 = copy(name);
-  name2.textContent = second.loc || "------------------------";
-  const link2 = copy(link);
-  link2.classList.toggle("pointer-events-none", !second.url);
-  link2.href = cxMapOpenUrl(second.url) || "#";
-  const frame2 = link2.querySelector("iframe");
-  if (frame2) {
-    frame2.src = second.url || "about:blank";
-    frame2.classList.toggle("hidden", !second.url);
-  }
-  link2.querySelector("#map-placeholder-2")?.classList.toggle("hidden", !!second.url);
-
   name.before(tag(main.label));
-  const tag2 = tag(second.label);
-  tag2.classList.add("cx-map-tag-next");
-  link.after(tag2, name2, link2);
+  let last = link;
+  spots.slice(1).forEach((spot, i) => {
+    const suf = "-" + (i + 2);
+    const name2 = copy(name, suf);
+    name2.textContent = spot.loc || "------------------------";
+    const link2 = copy(link, suf);
+    link2.classList.toggle("pointer-events-none", !spot.url);
+    link2.href = cxMapOpenUrl(spot.url) || "#";
+    const frame2 = link2.querySelector("iframe");
+    if (frame2) {
+      frame2.src = spot.url || "about:blank";
+      frame2.classList.toggle("hidden", !spot.url);
+    }
+    link2.querySelector("#map-placeholder" + suf)?.classList.toggle("hidden", !!spot.url);
+    const tag2 = tag(spot.label);
+    tag2.classList.add("cx-map-tag-next");
+    last.after(tag2, name2, link2);
+    last = link2;
+  });
   return true;
 }
 

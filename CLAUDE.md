@@ -521,8 +521,11 @@ tên thư mục là `weddings.theme` + khoá của `template_pricing`, đổi l�
   Viết tuyệt đối (`/assets/...`).
 - Mục Địa điểm: `#map-location-name` + `#map-link` phải đứng CUỐI `#section-map`, vẽ bằng
   `renderVenueMaps(w, side)` (`render-helper.js`) — lễ và tiệc ở hai nơi thì nó nhân cặp
-  đó thành bản đồ thứ hai (id đuôi `-2`, cờ `.cx-map-dual` trên mục). `theme.css` nhắm
-  theo id thì khai luôn id `-2`, không thì bản đồ thứ hai lệch kiểu.
+  đó thành bản đồ thứ hai (id đuôi `-2`, cờ `.cx-map-dual` trên mục); chủ thiệp bật
+  `weddings.map_both_sides` thì mỗi thiệp hiện nơi của CẢ HAI nhà, tới 4 bản đồ (`-2`…`-4`).
+  `theme.css` nhắm theo id thì khai luôn id `-2`…`-4`, không thì bản đồ thêm lệch kiểu.
+  Mẫu TỰ VẼ địa điểm (không qua hàm này) phải tự vẽ thêm `cxOtherSideSpots(w, side)`,
+  không thì bật tuỳ chọn đó vẫn chỉ thấy một bên.
 - Mục Lịch trình: mốc có thể mang ngày riêng (kiểu NGÀY, `cxTimelineForSide` ở
   `wedding-helper.js` gắn `cx_day`/`cx_date`) — mẫu tự vẽ phải gom nhóm qua
   `cxSortTimelineGroups` hoặc đọc `it.cx_date` trước ngày lễ/tiệc, không thì mọi mốc dồn về ngày lễ.

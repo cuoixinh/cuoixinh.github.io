@@ -28,6 +28,9 @@ function cxVuQuyAsCeremony(w) {
     }
   }
   if (bride && w.vu_quy_date) {
+    // Bản gốc cho chỗ cần ngày LỄ THÀNH HÔN thật (bản đồ cả hai bên — _cxCerSpot).
+    out.cx_ceremony_date = w.ceremony_date;
+    out.cx_ceremony_lunar = w.ceremony_lunar || "";
     out.ceremony_date = w.vu_quy_date;
     out.ceremony_lunar = w.vu_quy_lunar || "";
   }

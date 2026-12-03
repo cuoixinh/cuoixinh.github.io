@@ -295,7 +295,7 @@
     list.style.transform = `translateY(${-Math.max(0, verses[i].offsetTop - verses[0].offsetTop - 28)}px)`;
   }
 
-  // ============= SỰ KIỆN SẮP TỚI: tiệc của bên đang xem + lễ, xếp theo giờ =============
+  // ============= SỰ KIỆN SẮP TỚI: tiệc của bên đang xem + lễ, xếp theo giờ (+ nhà bên kia) =============
 
   function _renderEvents(w, side, cer) {
     const box = document.getElementById("cm-events");
@@ -314,6 +314,10 @@
     evs.push({ date: w.ceremony_date, time: cer.time, title: cer.name, loc: cer.loc, lunar: w.ceremony_lunar, map: cer.map });
     const key = (s) => `${s.date || "9999"}T${s.time || "99:99"}`;
     evs.sort((a, b) => key(a).localeCompare(key(b)));
+    // Bật "bản đồ cả hai bên": nơi của nhà bên kia (đã gộp nơi trùng) nối sau sự kiện của bên đang xem.
+    cxOtherSideSpots(w, side).forEach((s) =>
+      evs.push({ date: s.date, time: s.time, title: s.label, loc: s.loc, lunar: s.lunar, map: s.url }),
+    );
 
     box.innerHTML = evs
       .map((ev) => {

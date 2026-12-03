@@ -940,7 +940,8 @@ body {
 }
 
 #ceremony-location-wrap,
-#dv-party-loc-wrap {
+#dv-party-loc-wrap,
+.dv-loc-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;

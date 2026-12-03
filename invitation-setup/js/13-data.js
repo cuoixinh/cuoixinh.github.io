@@ -692,6 +692,7 @@ function _fillForm(data) {
   if (typeof initMapDisplays === "function") initMapDisplays(data);
   initCeremonySection(data);
   initGiftOwnSide(data);
+  initMapBothSides(data);
   initWishCustomName(data);
 
   IS_PUBLISHED = !!data.is_published;

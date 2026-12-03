@@ -574,7 +574,9 @@ body {
 }
 
 #map-location-name,
-#map-location-name-2 {
+#map-location-name-2,
+#map-location-name-3,
+#map-location-name-4 {
   margin-bottom: 16px;
 }
 

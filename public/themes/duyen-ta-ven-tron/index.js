@@ -112,6 +112,7 @@
     _renderPlace(w[`${side}_party_location`], "dv-party-venue", "party-location", "dv-party-loc-wrap");
     _mapButton("dv-party-map", w[`${side}_party_map_embed_url`]);
     cxToggle("section-party", cxEnabled(w.enable_party));
+    _renderOtherSide(w, side);
 
     // --- Album ---
     if (cxEnabled(w.enable_photos)) renderGallery(w.gallery_images, gfp);
@@ -254,18 +255,52 @@
 
   // Địa điểm "Tư gia nhà trai — Số 124 …": phần trước dấu gạch thành dòng chữ viết tay
   // "Tại Tư Gia Nhà Trai", phần sau là địa chỉ chữ hoa. Không có dấu gạch thì chỉ có dòng địa chỉ.
-  function _renderPlace(loc, venueId, addrId, wrapId) {
+  function _placeParts(loc) {
     const s = String(loc || "").trim();
     const m = s.match(/^(.{2,60}?)\s+[—–-]\s+(.+)$/);
-    const venue = m ? m[1] : "";
-    const addr = m ? m[2] : s;
-    const title = venue
+    const title = (m ? m[1] : "")
       .toLowerCase()
       .replace(/(^|\s)(\p{L})/gu, (_, sp, c) => sp + c.toUpperCase());
-    setText(venueId, title ? (/^tại\s/i.test(title) ? title : "Tại " + title) : "");
-    cxToggle(venueId, !!title);
-    setText(addrId, addr);
-    cxToggle(wrapId, !!s);
+    return {
+      s,
+      venue: title ? (/^tại\s/i.test(title) ? title : "Tại " + title) : "",
+      addr: m ? m[2] : s,
+    };
+  }
+
+  function _renderPlace(loc, venueId, addrId, wrapId) {
+    const p = _placeParts(loc);
+    setText(venueId, p.venue);
+    cxToggle(venueId, !!p.venue);
+    setText(addrId, p.addr);
+    cxToggle(wrapId, !!p.s);
+  }
+
+  // Chủ thiệp bật "bản đồ cả hai bên": thêm thẻ cho từng nơi của nhà bên kia mà thiệp
+  // này chưa có (cxOtherSideSpots đã gộp nơi trùng), nối CUỐI .dv-events để không làm
+  // lệch :nth-child của text_overrides. Chữ trong thẻ thêm không sửa trực tiếp được.
+  function _renderOtherSide(w, side) {
+    const box = document.querySelector("#main-card .dv-events");
+    if (!box) return;
+    box.querySelectorAll("[data-dv-other]").forEach((n) => n.remove());
+    const pin =
+      '<svg class="dv-ev-pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z" /><circle cx="12" cy="9" r="2.6" /></svg>';
+    cxOtherSideSpots(w, side).forEach((s) => {
+      const d = s.date ? new Date(s.date) : null;
+      const wd = d && !isNaN(d) ? WEEKDAYS[d.getDay()] : "";
+      const p = _placeParts(s.loc);
+      const card = document.createElement("section");
+      card.className = "dv-card";
+      card.dataset.dvOther = "";
+      card.innerHTML = `
+        <div class="dv-ev-name cx-h">${escapeHtml(s.label)}</div>
+        ${s.time || wd ? `<div class="dv-ev-time cx-t">Vào lúc ${escapeHtml(s.time || "--:--")} - ${escapeHtml(wd || "------")}</div>` : ""}
+        ${_dmy(s.date) ? `<div class="dv-ev-date cx-h">${_dmy(s.date)}</div>` : ""}
+        ${s.lunar ? `<div class="dv-ev-lunar cx-t">(${escapeHtml(s.lunar)})</div>` : ""}
+        ${p.s ? `<div class="dv-loc-wrap">${pin}${p.venue ? `<div class="dv-ev-venue dv-s cx-h">${escapeHtml(p.venue)}</div>` : ""}<div class="dv-ev-addr cx-t">${escapeHtml(p.addr)}</div></div>` : ""}
+        ${s.url ? `<a class="dv-ev-map cx-t" href="${escapeHtml(cxMapOpenUrl(s.url))}" target="_blank" rel="noopener">Xem bản đồ</a>` : ""}`;
+      box.appendChild(card);
+    });
   }
 
   function _mapButton(id, raw) {
