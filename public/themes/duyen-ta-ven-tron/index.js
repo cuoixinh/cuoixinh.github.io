@@ -70,6 +70,7 @@
     _setPhoto("dv-hero-photo-2", gallery[1] || gallery[0], gfp, w);
     setText("dv-hero-date", _dmy(w.ceremony_date), "--.--.----");
 
+    _monogram(w);
     setupMusic(w.music_url, w.enable_music);
 
     // --- Ảnh tràn khổ + lịch ---
@@ -207,6 +208,15 @@
       io.observe(el);
     });
     window.addEventListener("scroll", onScroll, { passive: true });
+  }
+
+  // Chữ lồng trên dấu sáp: chữ đầu của tiếng cuối (tên gọi) hai người, "A&T".
+  function _monogram(w) {
+    const ini = (n) => (String(n || "").trim().split(/\s+/).pop() || "").charAt(0).toUpperCase();
+    const g = ini(w.groom_name);
+    const b = ini(w.bride_name);
+    const txt = g && b ? (_isGroom ? g + "&" + b : b + "&" + g) : "";
+    document.querySelectorAll("[data-dv-mono]").forEach((el) => (el.textContent = txt));
   }
 
   // Ảnh lấy từ album; album trống thì dùng ảnh bìa.
