@@ -1,5 +1,5 @@
-// Duyên Ta Vẹn Tròn — nền ngà, chữ in Noto Serif + chữ viết tay PinyonScript; phong bì sáp đen, ảnh polaroid,
-// ảnh tràn khổ, lịch tháng, thẻ lễ/tiệc kiểu thiệp giấy. Không có Lịch trình và Chuyện tình.
+// Duyên Ta Vẹn Tròn — nền xanh nhạt có hoạ tiết lá, chữ in Noto Serif + chữ viết tay PinyonScript; phong bì sáp đen, ảnh polaroid,
+// ảnh tràn khổ, lịch tháng, thẻ lễ/tiệc kiểu thiệp giấy, album cụm ảnh xen kẽ. Không có Lịch trình và Chuyện tình.
 // Hoa cẩm tú cầu trang trí vẽ bằng SVG ngay trong file này (màu qua token --cx-deco*).
 
 (function () {
@@ -9,44 +9,47 @@
     giftBox: "none",
     music: { variant: "mini", chrome: "fixed-corner", art: "couple" },
 
-    // Bản khai máy đọc được của :root trong theme.css. Sinh lại: npm run check:palette -- --write
+    // Bộ màu MẶC ĐỊNH của mẫu — bản khai máy đọc được của đúng những giá trị
+    // :root trong theme.css (nguồn sự thật). Trang Thiết lập đọc nó để hiện mục
+    // "Mặc định"; theme_setting.palette ghi đè lên trên lúc chạy.
+    // Sinh lại bằng: node scripts/check-theme-palette.mjs --write
     palette: {
-      heading: "#2e2d2b",
-      body: "#54514d",
-      accent: "#262523",
-      accent_soft: "#ccc7be",
+      heading: "#263852",
+      body: "#4e5e72",
+      accent: "#2c405c",
+      accent_soft: "#bccee0",
       on_accent: "#ffffff",
       on_image: "#ffffff",
       on_lightbox: "#ffffff",
-      card_bg: "#f7f5f2",
-      page_bg: "#e8e5e0",
-      surface: "#ece8e1",
-      band: "#f2efea",
-      panel: "#fcfbf9",
-      panel_warm: "#ede9e1",
-      cover: "#f7f5f2",
-      cover_mid: "#efece7",
-      cover_veil: "#efece7",
+      card_bg: "#eef4fa",
+      page_bg: "#d6e3ef",
+      surface: "#e2ecf5",
+      band: "#eaf2f8",
+      panel: "#fafcfe",
+      panel_warm: "#e2ebf4",
+      cover: "#eef4fa",
+      cover_mid: "#e4edf6",
+      cover_veil: "#e4edf6",
       lightbox_bg: "#000000",
-      line: "#96918a",
-      shadow: "#403a32",
+      line: "#8ca0b8",
+      shadow: "#283c58",
       scrim: "#000000",
-      deco: "#7e9654",
-      deco_soft: "#d8dbc4",
-      deco_2: "#f2f0e4",
-      deco_2_soft: "#e2e2ce",
-      shine_from: "#262523",
-      shine_mid: "#96918a",
-      shine_to: "#ece8e1",
+      deco: "#688c80",
+      deco_soft: "#cedee2",
+      deco_2: "#ecf3f8",
+      deco_2_soft: "#cedeec",
+      shine_from: "#2c405c",
+      shine_mid: "#8ca0b8",
+      shine_to: "#e2ecf5",
     },
 
-    swatches: ["#262523", "#2e2d2b", "#54514d", "#96918a", "#ccc7be", "#ece8e1", "#f7f5f2", "#7e9654", "#ffffff"],
+    swatches: ["#2c405c", "#263852", "#4e5e72", "#8ca0b8", "#bccee0", "#e2ecf5", "#eef4fa", "#688c80", "#ffffff"],
 
     wishes: { bubble: "panel", text: "body", accent: "heading", btn: "accent" },
 
     // Hiệu ứng cuộn do _motion() của mẫu lo (theo vai trò từng dòng); selector rỗng = tắt hiện dần theo mục.
     reveal: ["#dv-no-reveal"],
-    revealItems: ["#gallery-grid > div"],
+    revealItems: ["#gallery-grid .dv-gal"],
 
     skipSteps: ["timeline", "love_story"],
     loveStory: "short",
@@ -279,26 +282,43 @@
       `<div class="dv-cal-grid cx-h">${cells}</div>`;
   }
 
-  // Album: lưới hai cột ảnh đứng 3:4.
+  // Album: chia ảnh thành các khối xen kẽ theo vòng — rộng (1) · bộ ba (3) · cặp so le (2);
+  // khối cuối thiếu ảnh thì lùi về khối nhỏ hơn. Chỉ số lightbox giữ đúng thứ tự album.
+  const _GAL_CYCLE = [
+    ["wide", 1],
+    ["trio", 3],
+    ["pair", 2],
+  ];
   function renderGallery(images, focalPoints) {
     const grid = document.getElementById("gallery-grid");
     if (!grid) return;
     const urls = images?.length
       ? images.map(getImageUrl)
-      : Array(4)
+      : Array(6)
           .fill(null)
           .map(() => createPlaceholderSVG("Chưa có ảnh"));
     lightboxImages.length = 0;
     lightboxImages.push(...urls);
     grid.innerHTML = "";
-    urls.forEach((url, i) => {
-      const fp = focalPoints?.[images?.[i]];
-      const cell = document.createElement("div");
-      cell.className = "dv-gal";
-      cell.innerHTML = `<img src="${cxImgSrc(url)}" alt="" loading="lazy" style="object-position:${cxFocal(fp)}">`;
-      cell.addEventListener("click", () => openLightbox(i));
-      grid.appendChild(cell);
-    });
+    let i = 0;
+    let c = 0;
+    while (i < urls.length) {
+      let [kind, n] = _GAL_CYCLE[c++ % _GAL_CYCLE.length];
+      const left = urls.length - i;
+      if (left < n) [kind, n] = left === 2 ? ["pair", 2] : ["wide", 1];
+      const block = document.createElement("div");
+      block.className = "dv-gb-" + kind;
+      for (let k = 0; k < n; k++, i++) {
+        const idx = i;
+        const fp = focalPoints?.[images?.[idx]];
+        const cell = document.createElement("div");
+        cell.className = "dv-gal";
+        cell.innerHTML = `<img src="${cxImgSrc(urls[idx])}" alt="" loading="lazy" style="object-position:${cxFocal(fp)}">`;
+        cell.addEventListener("click", () => openLightbox(idx));
+        block.appendChild(cell);
+      }
+      grid.appendChild(block);
+    }
   }
 
   // ── Hoa cẩm tú cầu + loa kèn + dây rủ, vẽ SVG theo hạt giống cố định (mỗi biến thể một dáng) ──

@@ -1,31 +1,31 @@
-/* Duyên Ta Vẹn Tròn — nền ngà nhạt, chữ than chì; phong bì sáp đen + ảnh polaroid, hoa cẩm tú cầu trắng.
+/* Duyên Ta Vẹn Tròn — nền xanh nhạt có hoạ tiết lá mờ, chữ xanh than; phong bì sáp + ảnh polaroid, hoa cẩm tú cầu trắng.
    Hai font: Noto Serif (chữ in, chữ hoa giãn) + PinyonScript (chữ viết tay). CSS thuần, nạp sau styles/themes.css. */
 
 :root {
-  --cx-accent-rgb: 38 37 35;
-  --cx-accent-soft-rgb: 204 199 190;
+  --cx-accent-rgb: 44 64 92;
+  --cx-accent-soft-rgb: 188 206 224;
   --cx-on-accent-rgb: 255 255 255;
   --cx-on-image-rgb: 255 255 255;
-  --cx-heading-rgb: 46 45 43;
-  --cx-body-rgb: 84 81 77;
-  --cx-line-rgb: 150 145 138;
-  --cx-surface-rgb: 236 232 225;
-  --cx-band-rgb: 242 239 234;
-  --cx-panel-rgb: 252 251 249;
-  --cx-panel-warm-rgb: 237 233 225;
-  --cx-cover-rgb: 247 245 242;
-  --cx-cover-mid-rgb: 239 236 231;
-  --cx-cover-veil-rgb: 239 236 231;
-  --cx-card-bg-rgb: 247 245 242;
-  --cx-page-bg-rgb: 232 229 224;
-  --cx-shadow-rgb: 64 58 50;
-  --cx-deco-rgb: 126 150 84;
-  --cx-deco-soft-rgb: 216 219 196;
-  --cx-deco-2-rgb: 242 240 228;
-  --cx-deco-2-soft-rgb: 226 226 206;
-  --cx-shine-from-rgb: 38 37 35;
-  --cx-shine-mid-rgb: 150 145 138;
-  --cx-shine-to-rgb: 236 232 225;
+  --cx-heading-rgb: 38 56 82;
+  --cx-body-rgb: 78 94 114;
+  --cx-line-rgb: 140 160 184;
+  --cx-surface-rgb: 226 236 245;
+  --cx-band-rgb: 234 242 248;
+  --cx-panel-rgb: 250 252 254;
+  --cx-panel-warm-rgb: 226 235 244;
+  --cx-cover-rgb: 238 244 250;
+  --cx-cover-mid-rgb: 228 237 246;
+  --cx-cover-veil-rgb: 228 237 246;
+  --cx-card-bg-rgb: 238 244 250;
+  --cx-page-bg-rgb: 214 227 239;
+  --cx-shadow-rgb: 40 60 88;
+  --cx-deco-rgb: 104 140 128;
+  --cx-deco-soft-rgb: 206 222 226;
+  --cx-deco-2-rgb: 236 243 248;
+  --cx-deco-2-soft-rgb: 206 222 236;
+  --cx-shine-from-rgb: 44 64 92;
+  --cx-shine-mid-rgb: 140 160 184;
+  --cx-shine-to-rgb: 226 236 245;
   /* Nút nhạc theo bảng --music-* riêng (cùng công thức bộ màu suy ra). */
   --music-bar-fg-rgb: var(--cx-body-rgb);
   --music-bar-bg-rgb: var(--cx-surface-rgb);
@@ -49,7 +49,27 @@ body {
 }
 
 #main-card {
+  position: relative;
+  isolation: isolate;
   background-color: rgb(var(--cx-card-bg-rgb));
+}
+/* Hoạ tiết nền (thân thiệp + màn bìa): cành lá + bông nhỏ rải so le, tô bằng token qua mask
+   (mask chỉ dùng kênh alpha). */
+.dv-cover {
+  isolation: isolate;
+}
+#main-card::before,
+.dv-cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: rgb(var(--cx-line-rgb) / 0.22);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M22 58c10-8 20-12 34-12'/%3E%3Cpath d='M102 138c8-10 18-16 32-18'/%3E%3C/g%3E%3Cg fill='%23000'%3E%3Cpath d='M34 52c-2-7 2-12 8-13 1 6-2 11-8 13z'/%3E%3Cpath d='M44 47c1-7 6-10 12-9-1 6-6 10-12 9z'/%3E%3Cpath d='M38 55c6-3 12-1 14 4-6 2-11 0-14-4z'/%3E%3Cpath d='M114 130c-1-7 3-11 9-12 0 6-3 10-9 12z'/%3E%3Cpath d='M124 124c2-6 7-9 13-7-2 6-7 9-13 7z'/%3E%3Cpath d='M118 134c6-2 12 0 13 5-6 2-11 0-13-5z'/%3E%3Ccircle cx='118' cy='34' r='2.2'/%3E%3Ccircle cx='113' cy='30' r='1.6'/%3E%3Ccircle cx='123' cy='30' r='1.6'/%3E%3Ccircle cx='113' cy='38' r='1.6'/%3E%3Ccircle cx='123' cy='38' r='1.6'/%3E%3Ccircle cx='40' cy='118' r='2.2'/%3E%3Ccircle cx='35' cy='114' r='1.6'/%3E%3Ccircle cx='45' cy='114' r='1.6'/%3E%3Ccircle cx='35' cy='122' r='1.6'/%3E%3Ccircle cx='45' cy='122' r='1.6'/%3E%3Ccircle cx='80' cy='80' r='1.2'/%3E%3Ccircle cx='150' cy='84' r='1'/%3E%3Ccircle cx='76' cy='8' r='1'/%3E%3C/g%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M22 58c10-8 20-12 34-12'/%3E%3Cpath d='M102 138c8-10 18-16 32-18'/%3E%3C/g%3E%3Cg fill='%23000'%3E%3Cpath d='M34 52c-2-7 2-12 8-13 1 6-2 11-8 13z'/%3E%3Cpath d='M44 47c1-7 6-10 12-9-1 6-6 10-12 9z'/%3E%3Cpath d='M38 55c6-3 12-1 14 4-6 2-11 0-14-4z'/%3E%3Cpath d='M114 130c-1-7 3-11 9-12 0 6-3 10-9 12z'/%3E%3Cpath d='M124 124c2-6 7-9 13-7-2 6-7 9-13 7z'/%3E%3Cpath d='M118 134c6-2 12 0 13 5-6 2-11 0-13-5z'/%3E%3Ccircle cx='118' cy='34' r='2.2'/%3E%3Ccircle cx='113' cy='30' r='1.6'/%3E%3Ccircle cx='123' cy='30' r='1.6'/%3E%3Ccircle cx='113' cy='38' r='1.6'/%3E%3Ccircle cx='123' cy='38' r='1.6'/%3E%3Ccircle cx='40' cy='118' r='2.2'/%3E%3Ccircle cx='35' cy='114' r='1.6'/%3E%3Ccircle cx='45' cy='114' r='1.6'/%3E%3Ccircle cx='35' cy='122' r='1.6'/%3E%3Ccircle cx='45' cy='122' r='1.6'/%3E%3Ccircle cx='80' cy='80' r='1.2'/%3E%3Ccircle cx='150' cy='84' r='1'/%3E%3Ccircle cx='76' cy='8' r='1'/%3E%3C/g%3E%3C/svg%3E");
+  -webkit-mask-size: 160px 160px;
+  mask-size: 160px 160px;
 }
 
 .cx-h,
@@ -580,7 +600,7 @@ body {
   color: rgb(var(--cx-heading-rgb));
 }
 
-/* ── Album ──────────────────────────────────────────────────────────────── */
+/* ── Album: cụm ảnh xen kẽ (index.js chia thành khối rộng / bộ ba / cặp so le), khung giấy trắng ── */
 .dv-album {
   display: flex;
   flex-direction: column;
@@ -588,20 +608,63 @@ body {
   padding: 0 16px;
 }
 .dv-gallery {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 .dv-gal {
-  aspect-ratio: 3 / 4;
+  min-height: 0;
   overflow: hidden;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgb(var(--cx-shadow-rgb) / 0.12);
+  padding: 6px;
+  background: rgb(var(--cx-panel-rgb));
+  box-shadow: 0 6px 16px rgb(var(--cx-shadow-rgb) / 0.14);
 }
 .dv-gal img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* Khối rộng: một ảnh ngang tràn bề. */
+.dv-gb-wide .dv-gal {
+  aspect-ratio: 4 / 3;
+}
+/* Bộ ba: ảnh đứng cao bên trái, hai ảnh vuông xếp chồng bên phải. */
+.dv-gb-trio {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  aspect-ratio: 1 / 1;
+  min-height: 0;
+}
+.dv-gb-trio .dv-gal:first-child {
+  grid-row: 1 / 3;
+}
+/* Cặp so le: hai polaroid nghiêng ngược nhau, ảnh phải hạ thấp (margin — `translate` là của hiệu ứng hiện ảnh). */
+.dv-gb-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 4px 8px 8px;
+}
+.dv-gb-pair .dv-gal {
+  aspect-ratio: 3 / 4;
+  padding: 8px 8px 28px;
+}
+.dv-gb-pair .dv-gal:first-child {
+  rotate: -3deg;
+}
+.dv-gb-pair .dv-gal:last-child {
+  rotate: 3deg;
+  margin-top: 32px;
+}
+.dv-gb-pair .dv-gal:only-child {
+  grid-column: 1 / 3;
+  justify-self: center;
+  width: 60%;
+  margin-top: 0;
 }
 
 /* ── Xác nhận tham dự ───────────────────────────────────────────────────── */
