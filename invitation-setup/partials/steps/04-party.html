@@ -17,6 +17,19 @@
       ></x-switch>
     </div>
   </div>
+  <!-- Ngoài #section-party-body: tắt mục Tiệc thì thân bước bị khoá, mà tuỳ chọn vẫn có tác
+       dụng (lễ thành hôn + vu quy). Giá trị thật ở ô hidden, toggleMapBothSides đồng bộ. -->
+  <div class="px-4 pt-4">
+    <input type="hidden" name="map_both_sides" id="map_both_sides" value="false" />
+    <x-check
+      key="map-both-sides"
+      label="Hiển thị bản đồ của cả hai bên"
+      onchange="toggleMapBothSides(event)"
+    ></x-check>
+    <p class="text-xs text-gray-400 mt-1.5 px-1">
+      Thiệp nhà trai và nhà gái đều hiện mọi địa điểm lễ, tiệc của hai nhà. Không chọn thì nhà nào hiện bản đồ nhà đó.
+    </p>
+  </div>
   <div id="section-party-body">
     <!-- Tab bar: dải segmented có con trượt chạy (.cx-seg ở styles/_common.css). -->
     <div class="px-4 pt-4">
@@ -41,18 +54,6 @@
         >
           <i data-lucide="venus" class="w-3.5 h-3.5"></i> Nhà gái
         </button>
-      </div>
-      <!-- Giá trị thật ở ô hidden (vào FormData), toggleMapBothSides đồng bộ hai bên. -->
-      <div class="mt-4">
-        <input type="hidden" name="map_both_sides" id="map_both_sides" value="false" />
-        <x-check
-          key="map-both-sides"
-          label="Hiển thị bản đồ của cả hai bên"
-          onchange="toggleMapBothSides(event)"
-        ></x-check>
-        <p class="text-xs text-gray-400 mt-1.5 px-1">
-          Thiệp nhà trai và nhà gái đều hiện mọi địa điểm lễ, tiệc của hai nhà. Không chọn thì nhà nào hiện bản đồ nhà đó.
-        </p>
       </div>
     </div>
 
