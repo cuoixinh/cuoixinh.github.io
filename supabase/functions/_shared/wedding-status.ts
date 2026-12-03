@@ -1,11 +1,12 @@
-// Trạng thái của thiệp (hết dùng thử, hết hạn gói, hết lượt xem, lý do khoá) — nơi DUY NHẤT
+// Trạng thái của thiệp (hết dùng thử, hết hạn gói, hết lượt xem, lý do khoá, trần khách mời) — nơi DUY NHẤT
 // suy ra từ hàng `weddings` + số lượt xem. Dùng ở đường ?slug= / resource=view /
 // my-weddings của wedding-admin, danh sách lời chúc của guest-handler và tool trạng thái của
 // XuXi (docs/PLAN-xuxi-agent.md §5.3) — để thẻ ở trang Quản lý, màn khoá và XuXi nói cùng một điều.
 
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import type { Logger } from './axiom.ts'
-import { countsViews, currentPlan, FREE_PLAN, freeSide, isPlanExpired, openSide } from './plans.ts'
+import type { ExtraGuests } from './guest-addons.ts'
+import { addonSides, countsViews, currentPlan, FREE_PLAN, freeSide, isPlanExpired, openSide } from './plans.ts'
 
 type StatusRow = {
   payment_status?: string | null
@@ -89,4 +90,24 @@ export async function listOwnerWeddings(
     w.view_limit = c ? FREE_PLAN.views : null
   }
   return { rows, viewsFailed }
+}
+
+// Trần khách mỗi bên: đã thanh toán 100 (gói 1 bên: 0 ở bên không mở); gói Free FREE_PLAN.guests
+// ở bên đã chọn, 0 ở bên kia; chưa chọn gói (nháp, dùng thử) 5. Bản sao ở CONFIG.guestImport
+// (maxPerSide / maxPerSideUnpaid) — đổi phải đổi cả hai. Bên mua thêm được (addonSides) cộng
+// thêm số chỗ đã mua (extraGuests).
+export const MAX_PER_SIDE = 100
+export const MAX_PER_SIDE_UNPAID = 5
+export type CapRow = { payment_status?: string | null; free_side?: string | null; plan?: string | null; plan_side?: string | null }
+
+function baseCap(row: CapRow, side: string): number {
+  const open = openSide(row)
+  if (row.payment_status === 'completed') return !open || side === open ? MAX_PER_SIDE : 0
+  if (!open) return MAX_PER_SIDE_UNPAID
+  return side === open ? FREE_PLAN.guests : 0
+}
+
+export function sideCap(row: CapRow, side: string, extra: ExtraGuests): number {
+  const base = baseCap(row, side)
+  return addonSides(row).includes(side as 'groom' | 'bride') ? base + extra[side as 'groom' | 'bride'] : base
 }

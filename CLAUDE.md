@@ -803,6 +803,15 @@ Pill cố định; khác nhau ở `variant` (`fill` · `outline` · `soft` · `g
   client KHÔNG chứng minh gì** — đừng dời phép kiểm tra đó lên trang. Danh sách lời chúc ai
   mở link cũng đọc được (`action=wishes-list`); khách gửi rồi không sửa/xoá, chỉ chủ thiệp
   xoá ở tab Khách mời.
+- **XuXi chế độ agent (`ai-chat`):** node `qa`/`collect`/`edit` gọi tool khi bật ở secret
+  `CHAT_AGENT_NODES` (trống = đường cũ; agent hỏng tự lùi về đường cũ). Collect/Edit kết thúc bằng
+  tool `reply` có tham số = `COLLECT_SCHEMA`/`EDIT_SCHEMA` → sửa schema là sửa cả hai đường. Trạng
+  thái thiệp mà XuXi đọc phải đi qua `_shared/wedding-status.ts` (cùng nguồn với thẻ thiệp + màn
+  khoá); thêm tool đọc dữ liệu khách thì theo dòng XuXi ở `docs/security-checklist.md` mục C.
+  Thiết kế + test: `docs/PLAN-xuxi-agent.md`, `docs/TEST-xuxi-agent.md`. Khung chat là MỘT luồng
+  (mặc định hỏi đáp, tự chuyển sang tạo/sửa thiệp; collect/edit giao câu hỏi chen ngang cho qa qua
+  tool `answer_question`). Bong bóng có ở mọi trang ứng dụng: trang mới thêm MỘT thẻ
+  `js/xuxi-loader.js` sau `config.js` + `auth.js` — không thêm vào trang thiệp `public/themes/*`.
 - **Xưng hô đối lại theo khách:** `core/helpers/xung-ho-helper.js` (`CXXungHo`) tra danh xưng
   của link mời (Cô ↔ cháu, Anh ↔ em…) rồi điền câu khuôn `[data-cx-say="{Chao} ơi, {ta}…"]`.
   Mẫu nào dùng thì tự nạp + gọi `CXXungHo.apply()` trong `renderWedding`; thêm danh xưng

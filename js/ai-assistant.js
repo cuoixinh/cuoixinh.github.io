@@ -1,6 +1,7 @@
-// Trợ lý XuXi: bong bóng nổi góc phải + bảng chat vừa tư vấn dịch vụ vừa hỏi thông
-// tin rồi DỰNG LUÔN nội dung thiệp. Dùng ở trang chủ và trang Thiết lập (ở đó
-// 24-ai-apply.js đổ kết quả thẳng vào form).
+// Trợ lý XuXi: bong bóng nổi góc phải + bảng chat MỘT luồng — mặc định hỏi đáp, khách muốn
+// làm / sửa thiệp thì chuyển sang tạo thiệp (server tự chuyển, hoặc chip "Tạo thiệp với AI").
+// Có ở mọi trang ứng dụng: trang chủ, Mẫu thiệp, Thiết lập nạp thẳng; trang khác qua
+// js/xuxi-loader.js. Ở trang Thiết lập 24-ai-apply.js đổ kết quả thẳng vào form.
 // Toàn bộ markup dựng ở đây (như core/payment.js) nên index.html chỉ cần một thẻ
 // <script>; style ở styles/_ai-chat.css. Ô chọn ảnh/nhạc/bản đồ/mẫu nằm ở
 // js/ai-chat-media.js (window.CXChatMedia, nạp TRƯỚC file này) — ở đây chỉ đặt chúng
@@ -9,7 +10,7 @@
 // Lớp UI thuần: mọi thứ gọi model đi qua window.aiChatDAL (core/dal/ai-chat-dal.js)
 // → Edge Function ai-chat, nơi giữ tri thức sản phẩm, luật thu thập và hạn mức.
 //
-// Dùng ở HAI nơi. Trang chủ: thiệp dựng xong đi sang trang thiết lập qua
+// Hai cách giao thiệp. Ngoài trang Thiết lập: thiệp dựng xong đi sang trang thiết lập qua
 // localStorage (CARD_KEY) chứ không qua URL vì nó là object vài KB — bên đọc là
 // invitation-setup/js/24-ai-apply.js. Trang Thiết lập: đã có thiệp đang mở nên gọi
 // thẳng window.cxApplyAiCard, không dựng nháp mới.
@@ -36,28 +37,6 @@
   // Nút "+" mở dải danh mục (ảnh, nhạc, bản đồ, mẫu thiệp): tạm ẩn, bật cờ này là hiện lại.
   const SHOW_ATTACH = false;
 
-  // Hai chế độ khách chọn ở màn chào của cuộc chat mới — CỬA BẮT BUỘC: chưa chọn thì
-  // ô nhập còn khoá (syncGate). Mỗi chế độ server dùng một prompt riêng (Edge Function
-  // ai-chat), nên câu hỏi thường không phải kéo theo cả bộ luật tạo thiệp.
-  // `img` là ảnh minh hoạ dưới mỗi thẻ: hình vẽ riêng cho chỗ này, nền trong suốt,
-  // khổ 2:1. Để SVG (hơn 1KB, nét không vỡ ở mọi khổ màn) nên sửa hình là sửa thẳng
-  // file trong assets/images/chat/, không phải xuất lại ảnh.
-  // Thứ tự ở đây là thứ tự bày ra màn chào: Tạo thiệp đứng trước vì đó là việc chính
-  // khách tới đây để làm.
-  const MODES = [
-    {
-      id: "create",
-      title: "Tạo thiệp với AI",
-      sub: "Kể vài thông tin, XuXi soạn sẵn nội dung thiệp cho bạn dùng luôn.",
-      img: "/assets/images/chat/mode-tao-thiep.svg",
-    },
-    {
-      id: "qa",
-      title: "Hỏi đáp",
-      sub: "Hỏi giá, mẫu thiệp, cách dùng thử hay bất cứ điều gì về Cưới Xinh.",
-      img: "/assets/images/chat/mode-hoi-dap.svg",
-    },
-  ];
   // Câu mở màn ĐẶT SẴN cho khách: bấm "Tạo thiệp với AI" chính là nói câu này, nên
   // giao diện ghi hộ để đoạn hội thoại (và bản gửi lên model) đọc xuôi từ đầu.
   const CREATE_ASK = "Hãy giúp tôi tạo thiệp cưới";
@@ -71,31 +50,38 @@
   const CREATE_INTRO = [
     "Chúc mừng hai bạn! Kể mình nghe vài điều dưới đây nhé — gửi một lượt hay từng chút đều được, mục nào chưa rõ cứ bỏ qua:",
     "",
-    "1. **Cặp đôi:** họ tên chú rể, cô dâu; quê miền Bắc, Trung hay Nam",
+    "1. **Cặp đôi:** họ tên chú rể, cô dâu",
     "2. **Lễ cưới:** ngày và giờ làm lễ (có lễ Vu Quy thì kèm giờ)",
     "3. **Địa chỉ:** nhà trai, nhà gái — mình dùng luôn làm nơi tổ chức lễ và tiệc",
     "4. **Tiệc cưới:** giờ tổ chức tiệc mỗi bên (khác ngày cưới thì cho mình ngày)",
     "5. **Gia đình:** tên bố mẹ hai bên",
-    "6. **Chuyện tình yêu:** hai bạn quen nhau thế nào, kể tự do thôi; thích văn phong lãng mạn, truyền thống, dí dỏm hay hiện đại",
+    "6. **Chuyện tình yêu:** hai bạn quen nhau thế nào, kể tự do thôi",
     "7. **Hộp mừng:** số tài khoản, ngân hàng, tên chủ tài khoản mỗi bên (không muốn để cũng được)",
     "",
     "Ảnh, nhạc, bản đồ chọn ngay sau khi bạn đã khai đủ thông tin",
   ].join("\n");
   const ASK_PLACEHOLDER = "Hỏi XuXi bất cứ điều gì…";
-  const GATE_PLACEHOLDER = "Chọn một việc ở trên để bắt đầu…";
   const PRE_PLACEHOLDER = "Chọn mẫu thiệp ở trên để bắt đầu…";
   // Dòng phụ dưới tên XuXi trên thanh tiêu đề — cho khách biết đang ở chế độ nào.
   const MODE_SUB = {
-    "": "Tạo thiệp cưới hoặc hỏi mình bất cứ điều gì",
-    qa: "Đang chat với XuXi",
+    qa: "Hỏi gì cũng được, hoặc nhờ mình làm thiệp",
     create: "Đang tạo thiệp cưới",
   };
+  // Lời chào của cuộc chat còn trắng — chỉ là giao diện, KHÔNG vào lịch sử gửi lên server.
+  const WELCOME =
+    "Chào bạn, mình là XuXi! Bạn có thể hỏi mình về giá, mẫu thiệp, thiệp của bạn (đã thanh toán chưa, bao nhiêu khách xác nhận…), hoặc nhờ mình làm thiệp luôn nhé.";
 
   // Chip gợi ý dưới đoạn chat (chưa hỏi câu nào): chữ trên chip cũng chính là câu gửi
-  // đi nên đừng tách làm hai. Chip chỉ có CHỮ và cả dải cùng một màu (khai ở
-  // styles/_ai-chat.css), thêm gợi ý chỉ cần thêm một câu vào đây.
+  // đi nên đừng tách làm hai — trừ chip mang `act: "create"`, nó vào chế độ Tạo thiệp ngay
+  // tại giao diện (startCreate) chứ không gửi câu nào. Chip chỉ có CHỮ và cả dải cùng một màu
+  // (khai ở styles/_ai-chat.css), thêm gợi ý chỉ cần thêm một mục vào đây.
   const SUGGESTS = {
-    qa: ["Thiệp có giá bao nhiêu vậy?", "Thiệp cưới có những gì?", "Mình có thể dùng thử được không?"],
+    qa: [
+      { text: "Tạo thiệp với AI", act: "create" },
+      "Thiệp có giá bao nhiêu vậy?",
+      "Thiệp của mình đã thanh toán chưa?",
+      "Mình có thể dùng thử được không?",
+    ],
   };
 
   // Lối đi nhanh, dựng thành nút TRÒN CHỈ CÓ ICON trên thanh tiêu đề — thay cho
@@ -124,8 +110,8 @@
   // sau mỗi lượt và cần nhận lại ở lượt sau — lịch sử hội thoại chỉ mang lời nói,
   // không mang dữ liệu, nên thiếu cái này là model hỏi lại từ đầu.
   let known = null;
-  // "" = chưa chọn (màn chào hiện hai lựa chọn) · "qa" · "create". Xem setMode.
-  let mode = "";
+  // "qa" (mặc định — hỏi gì cũng được) · "create" (đang tạo / sửa thiệp). Xem setMode.
+  let mode = "qa";
   let busy = false;
   // Khách vào từ nút "Tạo với AI" trên thẻ mẫu: mẫu đã chọn sẵn → bỏ bước chọn mẫu.
   let presetTheme = false;
@@ -1100,7 +1086,6 @@
   // Chữ do GIAO DIỆN tự in (lời mở đầu) cũng phải chạy như lượt về từ server: nhả dần
   // từng cụm cho bộ gõ ở trên, chứ dán một phát là nhìn khác hẳn mọi lượt khác.
   const INTRO_WAIT_MS = 260; // ba chấm một nhịp cho giống lượt thật
-  const GATE_AUTOPICK_MS = 100; // đủ để hai thẻ chọn chế độ hiện xong và khách kịp nhìn
   const FAKE_STREAM_MS = 900; // cả câu chạy xong trong ngần này
   const FAKE_TICK_MS = 50;
 
@@ -1889,9 +1874,7 @@
     setCache(key, draft);
   }
 
-  // Chip gợi ý chỉ hữu ích lúc chưa biết hỏi gì → ẩn hẳn sau câu hỏi đầu tiên. Chưa
-  // chọn chế độ thì cũng không có chip: lúc đó cửa chọn chế độ (gateEl) là thứ duy
-  // nhất bấm được.
+  // Chip gợi ý chỉ hữu ích lúc chưa biết hỏi gì → ẩn hẳn sau câu hỏi đầu tiên.
   // Chip TỰ XUỐNG DÒNG, không cuộn ngang: cả dải phải thấy được cùng lúc.
   function renderSuggests() {
     els.suggests.innerHTML = "";
@@ -1905,96 +1888,27 @@
     }
     els.sugWrap.hidden = false;
     els.sugHd.textContent = "Gợi ý cho bạn";
-    list.forEach((text, i) => {
+    list.forEach((it, i) => {
+      const text = typeof it === "string" ? it : it.text;
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "aichat-chip";
       // Hiện lần lượt, mỗi chip trễ hơn chip trước một nhịp.
       chip.style.setProperty("--sug-d", i * 60 + "ms");
       chip.textContent = text;
-      chip.addEventListener("click", () => ask(text));
+      chip.addEventListener("click", () => (it.act === "create" ? startCreate() : ask(text)));
       els.suggests.appendChild(chip);
     });
   }
 
-  // Cửa chọn chế độ: một thẻ trong đoạn chat, ngay dưới lời chào. Hai lựa chọn là
-  // radio nên khách thấy ngay đây là chỗ phải chọn; bấm rồi thì pickMode diễn hoạt
-  // cho thẻ thu lại thành cái tag ở đầu đoạn chat (tagEl).
-  function gateEl() {
-    const box = document.createElement("div");
-    box.className = "aichat-gate";
-    box.innerHTML =
-      '<p class="aichat-gate-hd">XuXi giúp gì cho bạn?</p>' +
-      '<div class="aichat-gate-opts" role="radiogroup" aria-label="Chọn việc cần XuXi giúp"></div>';
-    const opts = box.querySelector(".aichat-gate-opts");
-    MODES.forEach((m, i) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "aichat-mode";
-      b.dataset.mode = m.id;
-      b.setAttribute("role", "radio");
-      b.setAttribute("aria-checked", "false");
-      // Hiện lần lượt, thẻ sau trễ hơn thẻ trước một nhịp.
-      b.style.setProperty("--sug-d", i * 70 + "ms");
-      b.innerHTML =
-        '<span class="aichat-mode-t"><span class="aichat-mode-r" aria-hidden="true"></span>' +
-        `${m.title}</span>` +
-        `<span class="aichat-mode-s">${m.sub}</span>` +
-        `<span class="aichat-mode-fig"><img src="${m.img}" alt="" aria-hidden="true"` +
-        ' loading="lazy" class="aichat-mode-img"></span>';
-      b.addEventListener("click", () => pickMode(m.id));
-      opts.appendChild(b);
-    });
-    window.lucide?.createIcons({ root: box });
-    return box;
-  }
-
-  // Tag chế độ ở ĐẦU đoạn chat — đích mà thẻ vừa chọn bay tới. Hình thức khai chung
-  // một chỗ với thẻ đã thu gọn (styles/_ai-chat.css) để cú bay không bị giật khổ.
-  function tagEl() {
-    const m = MODES.find((x) => x.id === mode);
-    if (!m) return null;
-    const el = document.createElement("div");
-    el.className = "aichat-modetag";
-    el.textContent = m.title;
-    return el;
-  }
-
-  const reduceMotion = () =>
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  // Ba nhịp, mỗi nhịp là một cờ class cho CSS lo phần chuyển động: thẻ kia mờ đi →
-  // thẻ đã chọn giãn hết bề ngang → thu lại thành tag. Xong mới chốt chế độ, vì
-  // commitMode vẽ lại đoạn chat (thẻ biến mất) rồi bay tag lên đầu.
-  function pickMode(id) {
+  // Vào chế độ Tạo thiệp ngay tại giao diện (chip "Tạo thiệp với AI", nút "Tạo với AI" ở
+  // trang khác): mở bước chọn mẫu + danh sách cần khai, không tốn lượt gọi model. Khách gõ
+  // "làm thiệp cho mình" thì server tự chuyển (res.mode) — không qua đây.
+  function startCreate() {
     if (busy) return;
-    const gate = els.body.querySelector(".aichat-gate");
-    const pick = gate?.querySelector(`.aichat-mode[data-mode="${id}"]`);
-    if (!pick || gate.classList.contains("is-picking")) return;
-    if (reduceMotion()) return void commitMode(id);
-    // Thẻ đang VUÔNG: giãn hết bề ngang là cạnh kia cũng phình theo. Đo chiều cao
-    // thật rồi khoá lại ngay lúc bắt đầu diễn hoạt, từ đó chỉ còn bề ngang thay đổi.
-    gate.style.setProperty("--pick-h", pick.offsetHeight + "px");
-    gate.classList.add("is-picking");
-    gate.querySelectorAll(".aichat-mode").forEach((b) => {
-      b.classList.add(b === pick ? "is-pick" : "is-drop");
-      b.setAttribute("aria-checked", b === pick ? "true" : "false");
-      b.disabled = true;
-    });
-    setTimeout(() => gate.classList.add("is-full"), 200);
-    setTimeout(() => gate.classList.add("is-tag"), 540);
-    // Đo thẻ ở khổ tag NGAY TRƯỚC khi vẽ lại: đó là mốc xuất phát của cú bay.
-    setTimeout(() => commitMode(id, pick.getBoundingClientRect()), 900);
-  }
-
-  // Chốt chế độ rồi vẽ lại đoạn chat. `from` = chỗ thẻ vừa thu gọn (pickMode), có
-  // thì bay tag từ đó lên đầu đoạn chat.
-  function commitMode(id, from) {
-    setMode(id);
+    setMode("create");
     paintHistory();
-    if (from) flyTag(from);
-    if (mode === "create") return void ensureIntro();
-    if (window.matchMedia("(min-width: 521px)").matches) els.input.focus();
+    ensureIntro();
   }
 
   // Mở màn chế độ Tạo thiệp, chỉ khi cuộc chat còn trắng và bảng đang mở — nó chạy
@@ -2075,35 +1989,18 @@
     if (window.matchMedia("(min-width: 521px)").matches) els.input.focus();
   }
 
-  function flyTag(from) {
-    const tag = els.body.querySelector(".aichat-modetag");
-    if (!tag || !tag.animate) return;
-    const to = tag.getBoundingClientRect();
-    const dx = from.left - to.left;
-    const dy = from.top - to.top;
-    if (!dx && !dy) return;
-    tag.animate(
-      [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
-      { duration: 420, easing: "cubic-bezier(.22, 1, .36, 1)" },
-    );
-  }
-
-  // Chưa chọn chế độ thì KHOÁ chỗ nhập: cửa chọn chế độ là đường duy nhất vào cuộc
-  // chat, để mỗi lượt đi đúng prompt của nó ngay từ câu đầu.
-  // Bước chọn mẫu đầu cuộc Tạo thiệp cũng khoá (chỉ ô nhập, vẫn giữ nút Trò chuyện mới).
+  // Bước chọn mẫu đầu cuộc Tạo thiệp khoá ô nhập (vẫn giữ nút Trò chuyện mới).
   function syncGate() {
-    const lock = !mode;
     const pre = inPreStep();
-    els.panel.classList.toggle("is-gated", lock);
-    els.input.disabled = lock || pre;
-    els.input.placeholder = lock ? GATE_PLACEHOLDER : pre ? PRE_PLACEHOLDER : ASK_PLACEHOLDER;
-    els.mic.disabled = lock || busy;
+    els.input.disabled = pre;
+    els.input.placeholder = pre ? PRE_PLACEHOLDER : ASK_PLACEHOLDER;
+    els.mic.disabled = busy;
     syncSend();
   }
 
   // Chế độ cuộc chat — server chọn loại prompt theo đây và tự chuyển qa → create khi
-  // khách muốn làm thiệp (res.mode). Đã sang create thì không quay lại: prompt tạo thiệp
-  // vẫn trả lời được câu hỏi chen ngang.
+  // khách muốn làm thiệp (res.mode). Đã sang create thì không quay lại: câu hỏi chen ngang
+  // server tự giao cho node hỏi đáp trả lời (tool answer_question) rồi vẫn giữ create.
   function setMode(m) {
     mode = m;
     try {
@@ -2112,19 +2009,19 @@
     } catch {
       /* chặn cookie: chỉ không nhớ qua lần tải lại */
     }
-    if (els) els.sub.textContent = MODE_SUB[m] || MODE_SUB[""];
+    if (els) els.sub.textContent = MODE_SUB[m] || MODE_SUB.qa;
     syncThemeBar();
   }
 
   // Lịch sử từ trước khi có chế độ (không có khoá) thì đoán theo dấu vết: đã thu thông tin / chốt / có thiệp là đang tạo thiệp.
   function loadMode() {
-    // Khách chưa nói câu nào thì luôn về lại cửa chọn chế độ, kể cả sau khi tải lại
+    // Khách chưa nói câu nào thì luôn về lại màn chào (hỏi đáp), kể cả sau khi tải lại
     // trang: chế độ chọn xong mà chưa dùng tới thì chưa có gì để giữ. Chỉ tính lượt
     // khách TỰ gõ — hai lượt mở màn mang cờ `seed` là do giao diện đặt vào.
     if (!history.some((m) => m.role === "user" && !m.seed)) {
       history = [];
       saveHistory();
-      return setMode("");
+      return setMode("qa");
     }
     let m = "";
     try {
@@ -2134,7 +2031,7 @@
     }
     if (!m && history.length)
       m = known || history.some((x) => x.ready || x.card) ? "create" : "qa";
-    setMode(m);
+    setMode(m === "create" ? "create" : "qa");
   }
 
   // Phần sáng tạo của thiệp mới nhất trong cuộc chat — gửi kèm để server biết lượt này là
@@ -2245,13 +2142,8 @@
   function paintHistory() {
     stopSpeak();
     els.body.innerHTML = "";
-    // Chưa chọn chế độ thì khung chat CHỈ có cửa này — syncGate giấu luôn ô nhập và
-    // nút Trò chuyện mới. Chọn rồi thì đầu đoạn chat đeo một cái tag.
-    if (!mode) els.body.appendChild(gateEl());
-    else {
-      const tag = tagEl();
-      if (tag) els.body.appendChild(tag);
-    }
+    // Cuộc chat còn trắng: lời chào (không vào lịch sử) + chip gợi ý bên dưới.
+    if (!history.length && mode === "qa") addBubble("bot", WELCOME);
     // Dựng lại MỖI LOẠI ô chọn một lần, ở lượt mới nhất của loại đó: ô vẽ theo trạng thái
     // thật của thiệp (ảnh/nhạc đã chọn hiện lại đủ), nên hai ô cùng loại chỉ là bản lặp.
     const lastOf = {};
@@ -2321,7 +2213,7 @@
     typeStop();
     history = [];
     known = null;
-    setMode("");
+    setMode("qa");
     newConvId(); // cuộc mới bắt đầu từ đây, không đợi tới lượt hỏi đầu tiên
     toggleKitbar(false);
     dropFiles();
@@ -2491,14 +2383,6 @@
     // Quá dài thì KHÔNG cắt bớt rồi gửi: khách mất đúng phần đuôi mà không hay.
     // Ô nhập đang báo đỏ (syncSend) — để nguyên cho khách tự rút gọn.
     if ((!text && !sending.length) || busy || filing || text.length > MAX_LEN) return;
-    // Câu tới từ ngoài cửa chọn chế độ (ô hỏi ở màn mở đầu trang chủ, câu gửi lại sau
-    // khi đăng nhập) = hỏi đáp; muốn làm thiệp thì server tự chuyển. Vẽ lại để dọn cửa
-    // đi và đeo tag vào đầu đoạn chat.
-    if (!mode) {
-      setMode("qa");
-      paintHistory();
-    }
-
     busy = true;
     // Gửi lại (echo false) thì ô nhập đang là câu MỚI khách gõ dở — để yên.
     if (!opts.note && opts.echo !== false) {
@@ -2587,13 +2471,23 @@
       // Chỉ lượt tạo/sửa thiệp mới viết chuyện tình → chỉ khi đó mới đọc bản khai mẫu.
       const storyLen =
         mode === "create" ? await window.CXChatMedia?.storyLen?.().catch(() => "") : "";
-      const res = await window.aiChatDAL.ask(opts.build ? buildTurns() : chatTurns(), known, {
+      // Trang Thiết lập mở một thiệp ĐÃ có thông tin: form là nguồn sự thật → gửi ảnh chụp
+      // form làm thông tin đã thu + nội dung hiện tại, server chạy node SỬA (chỉ đổi phần khách
+      // nhờ). Thiệp còn trắng (snap null) thì như trang chủ: thu thập để tạo mới.
+      const snap = inSetup() && !opts.build ? window.cxAiFormSnapshot?.() : null;
+      const sendKnown = snap
+        ? { tone: known?.tone || "", region: known?.region || "", fields: snap.fields }
+        : known;
+      const res = await window.aiChatDAL.ask(opts.build ? buildTurns() : chatTurns(), sendKnown, {
         media,
         storyLen,
         ready: wasReady,
         build: opts.build === true,
         mode,
-        current: mode === "create" ? currentCard() : null,
+        form: !!snap,
+        // Gửi cả ở hỏi đáp: khách đã có thiệp mà nói "sửa giờ lễ" thì server chuyển thẳng
+        // sang sửa thiệp (edit) chứ không thu thập lại từ đầu.
+        current: snap ? snap.current : currentCard(),
         files: sending,
         onDelta: (partial) => {
           // Mảnh chữ đầu tiên tới nơi → thay ba chấm bằng bong bóng thật. Dòng "đang
@@ -2662,9 +2556,16 @@
         entry.ask = kind;
         entry.guided = true;
       }
+      // Sửa thẳng thiệp đang mở (snap): đổ NGAY đúng phần vừa đổi vào form — khách nhờ sửa là
+      // sửa, không bắt bấm thêm nút; lượt sau lại chụp form nên không có bản vá nào chờ dồn.
+      const autoApply = !!(snap && res.card && res.patch && typeof window.cxApplyAiCard === "function");
+      if (autoApply) {
+        window.cxApplyAiCard(res.card, res.patch);
+        entry.applied = true;
+      }
       history.push(entry);
       saveHistory();
-      if (res.card) {
+      if (res.card && !autoApply) {
         addCardAction(bubble.parentElement, res.card, entry);
         if (!inSetup()) stashDraft(res.card);
       }
@@ -2818,7 +2719,7 @@
     els.send.setAttribute("aria-label", busy ? "Dừng" : "Gửi");
     els.send.disabled = busy
       ? !abort
-      : !mode || inPreStep() || filing || (!els.input.value.trim() && !attached.length) || over;
+      : inPreStep() || filing || (!els.input.value.trim() && !attached.length) || over;
     els.file.hidden = !canAttach();
     els.file.disabled = busy || filing || inPreStep();
     els.composer.classList.toggle("is-over", over);
@@ -2840,7 +2741,7 @@
   // thông tin thiệp — cùng bộ đọc với "Nhập bằng AI" ở trang Khách mời
   // (core/helpers/ai-files.js). Chỉ ở chế độ tạo thiệp; chọn, dán (Ctrl+V) hay kéo thả.
 
-  const canAttach = () => !!window.CXAiFiles && mode === "create";
+  const canAttach = () => !!window.CXAiFiles;
 
   // Menu Camera / Ảnh / Tệp của nút 📎 — cùng menu với "Nhập bằng AI". Thẻ nổi gắn vào
   // <body> chứ không vào bảng chat: x-popover là position fixed, nằm trong bảng (kéo đi
@@ -3131,7 +3032,7 @@
   // dở bị xoá trước (không hỏi lại), rồi mới đặt mẫu — clearChat dọn cả mẫu cũ.
   window.cxOpenAiChat = function (opt) {
     if (opt?.theme?.theme && window.CXChatMedia?.setTheme) {
-      if (history.length || mode) clearChat();
+      if (history.length || mode === "create") clearChat();
       window.CXChatMedia.setTheme(opt.theme.theme, opt.theme.name, opt.theme.pal);
       // Đánh dấu đã qua ô mẫu, không thì luồng dẫn (CXChatMedia.next) mời chọn mẫu lại
       // sau khi khách kể xong thông tin.
@@ -3140,16 +3041,12 @@
     }
     // Có sẵn câu hỏi thì khách đã biết mình muốn gì — đừng dội lời mở đầu lên trước.
     open({ noIntro: !!(opt && opt.ask) });
-    // `pick`: cửa chọn chế độ còn đang hiện thì để khách thấy hai thẻ rồi tự bấm hộ
-    // (đợi thẻ hiện xong), diễn đúng cú bay như khách tự chọn. Hết cửa thì rơi về `mode`.
-    const gate = opt && opt.pick && els.body.querySelector(".aichat-gate");
-    if (gate) {
-      setTimeout(() => {
-        if (gate.isConnected && !els.panel.hidden) pickMode(opt.pick);
-      }, GATE_AUTOPICK_MS);
-    } else if (opt && (opt.mode || opt.pick) === "create" && !busy) {
+    // `pick` / `mode` = "create" (nút "Tạo thiệp với AI" ở trang khác): vào thẳng chế độ Tạo
+    // thiệp. Có sẵn câu hỏi thì khỏi diễn màn mở đầu — câu đó gửi đi ngay bên dưới.
+    if (opt && (opt.mode || opt.pick) === "create" && !busy && mode !== "create") {
       setMode("create");
-      paintHistory(); // qua cửa chọn chế độ luôn: vẽ lại để đầu đoạn chat có tag
+      paintHistory();
+      if (!opt.ask) ensureIntro();
     }
     // Nút micro ẩn khi trình duyệt không hỗ trợ SpeechRecognition — lúc đó bỏ qua,
     // khách vẫn gõ được như thường. toggleMic chỉ bật vì bảng vừa mở, chưa nghe gì.

@@ -4,6 +4,33 @@ Bản thiết kế chuyển `supabase/functions/ai-chat` từ "nhét sẵn mọi
 JSON lớn" sang "mỗi node một prompt gọn + bộ tool riêng, cần gì gọi nấy". Chưa code; làm theo
 giai đoạn ở mục 9, có cổng đo ở mỗi bước.
 
+## 0. Đã triển khai (02/12/2026) — khác bản thiết kế ở đâu
+
+Code nằm sau secret **`CHAT_AGENT_NODES`** (vd `qa` · `qa,edit` · `qa,edit,collect`; trống = đường
+cũ). Node agent hỏng hẳn (hết key, quá trần vòng, hết giờ, không ra câu trả lời) thì tự chạy lại
+node đó bằng đường cũ trong cùng lượt — `chat.agent_fallback`.
+
+| File | Vai trò |
+|---|---|
+| `_shared/gemini-tools.ts` | vòng lặp function calling (stream, xoay key, trần vòng, chặn gọi lặp, giữ `thoughtSignature`) |
+| `ai-chat/tools.ts` | 6 tool đọc + `get_guest_list` (chỉ node qa) + kiểm quyền chủ / thành viên |
+| `ai-chat/catalog.ts` | danh mục mẫu + giá (tách từ index.ts) |
+| `ai-chat/index.ts` | `buildAgentPrompt`, `agentStage`, tool kết thúc `start_card_creation` / `reply` |
+| `_shared/wedding-status.ts` | thêm `sideCap` (trần khách mời) — `guest-handler` dùng chung |
+| `core/dal/ai-chat-dal.js` | gửi `wedding_id` (thiệp đang mở ở trang Thiết lập) |
+
+**Khác thiết kế (cố ý, để giảm rủi ro):**
+- Collect / Edit **không** tách `save_fields` / `mark_ready` / `request_build` / `set_*` / `open_picker`.
+  Thay vào đó model kết thúc mọi lượt bằng MỘT tool **`reply`** có tham số y hệt JSON cũ
+  (`COLLECT_SCHEMA` / `EDIT_SCHEMA`, chế độ `ANY`). Lý do: giữ nguyên bộ luật + `readResult()` (mọi
+  lưới kiểm của server), và lượt không cần tra cứu vẫn chỉ MỘT lần gọi model → không chậm gấp đôi
+  như rủi ro ở mục 8. Đổi lại: chữ của Collect / Edit **không chạy dần** (hiện cả câu một lúc).
+- QA trả lời bằng chữ thường, chạy dần như cũ; chuyển sang tạo thiệp bằng `start_card_creation`.
+- Build giữ nguyên đường cũ.
+- GĐ 5 (gỡ đường cũ) CHƯA làm — chỉ làm khi đã bật hết node trên production ≥ 1 tuần.
+
+Bộ thử cục bộ (chạy được bằng `npx deno@2`): vòng lặp tool 15/15, tool đọc + phân quyền 22/22.
+
 ## 1. Mục tiêu / không làm
 
 **Mục tiêu**
@@ -259,10 +286,10 @@ Mỗi giai đoạn: làm trên staging → đo → đạt cổng mới sang prod
 | 0 | Lấy số mốc từ Axiom (`chat.stage` theo `kind`: `tok_prompt`, `tok_cached`, thời gian). Thử nhỏ: `gemini-2.5-flash` + stream + function calling + thinking (gửi lại `thoughtSignature`), model có trả text cùng call không | Gọi tool chạy được qua stream |
 | 1 ✅ | Việc rẻ, độc lập với agent: gộp giá trùng ở `catalogText`, đưa `FORMAT`/`BUILD_BLOCK` lên trước khối động | `tok_cached` tăng, không đổi hành vi — **đạt trên staging 12/2026** |
 | 2a ✅ | Tách `_shared/wedding-status.ts`; `my-weddings`, `?slug=`, `resource=view`, `wishes-list` dùng chung (chưa đụng chat) | thẻ thiệp + màn khoá + lượt xem + lời chúc y như trước — **đạt trên staging 12/2026** |
-| 2b | Vòng lặp tool dùng chung (`_shared/ai-tools.ts`) + QA node với `list_my_weddings`, `get_wedding_status` + 3 tool đọc sản phẩm (`PRODUCT_TOPICS`) | hỏi trạng thái trả đúng số thẻ thiệp đang hiện; QA không chậm quá 30%; `price_without_tool` < 5% |
-| 3 | Edit node (`save_fields`, `set_*`, `open_picker` + tool trạng thái) · trang Thiết lập gửi `wedding_id` | `field_dropped` giảm, không có thiệp hỏng; hỏi "thiệp này" ra đúng thiệp đang mở |
-| 4 | Collect node (`save_fields`, `mark_ready`, `request_build`, `open_picker`) + rút vòng thừa | thời gian trung vị/lượt không tăng quá 30% so với GĐ 0 |
-| 5 | Gỡ đường cũ của node đã chuyển (schema, `FORMAT`, parse JSON) · `get_upgrade_quote` | chạy ổn trên production ≥ 1 tuần |
+| 2b 🧪 | Vòng lặp tool dùng chung (`_shared/gemini-tools.ts`) + QA node với `list_my_weddings`, `get_wedding_status` + 3 tool đọc sản phẩm (`PRODUCT_TOPICS`) | hỏi trạng thái trả đúng số thẻ thiệp đang hiện; QA không chậm quá 30%; `price_without_tool` < 5% |
+| 3 🧪 | Edit node (tool `reply` + tool trạng thái) · trang Thiết lập gửi `wedding_id` | `field_dropped` giảm, không có thiệp hỏng; hỏi "thiệp này" ra đúng thiệp đang mở |
+| 4 🧪 | Collect node (tool `reply`) | thời gian trung vị/lượt không tăng quá 30% so với GĐ 0 |
+| 5 | Gỡ đường cũ của node đã chuyển (schema, `FORMAT`, parse JSON) · `get_upgrade_quote` ✅ đã có | chạy ổn trên production ≥ 1 tuần |
 
 Trước khi lên production ở GĐ 2b: thêm dòng vào `docs/security-checklist.md` (tool AI đọc dữ
 liệu theo chủ — chốt ở `wedding-status.ts` + điều kiện `user_id` trong truy vấn; không đưa chữ
