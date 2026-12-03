@@ -276,8 +276,8 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  font-family: "Pinyon Script", "PinyonScript", cursive;
-  font-size: 44px;
+  font-family: "Italianno", cursive;
+  font-size: 56px;
   line-height: 1.3;
 }
 
@@ -457,8 +457,8 @@ body {
 .dl-hero-names {
   align-self: stretch;
   margin-top: 16px;
-  font-family: "Pinyon Script", "PinyonScript", cursive;
-  font-size: 36px;
+  font-family: "Italianno", cursive;
+  font-size: 48px;
   font-weight: 400;
   line-height: 1.3;
   white-space: nowrap;
@@ -655,7 +655,7 @@ body {
   }
 
   .dl-hero-names {
-    font-size: 30px;
+    font-size: 40px;
   }
 
   .dl-hero-when {
@@ -682,7 +682,7 @@ body {
 
   .dl-hero-names {
     margin-top: 8px;
-    font-size: 26px;
+    font-size: 34px;
   }
 
   .dl-hero-mid {
@@ -796,8 +796,8 @@ body {
 }
 
 .dl-person.cx-h {
-  font-family: "Pinyon Script", "PinyonScript", cursive;
-  font-size: 48px;
+  font-family: "Italianno", cursive;
+  font-size: 64px;
   font-weight: 400;
   line-height: 1.3;
   color: rgb(var(--dl-wine-ink-rgb));
@@ -841,7 +841,7 @@ body {
   border-bottom: 1px solid rgb(var(--cx-deco-rgb));
 }
 
-/* Câu mời viết PinyonScript — cùng họ chữ với tên đôi phía trên. */
+/* Câu mời viết PinyonScript — cùng kiểu nét thanh nét đậm nhưng KHÁC Italianno của tên đôi phía trên. */
 .dl-invite-script.cx-h {
   font-family: "PinyonScript", cursive;
   font-size: 40px;
