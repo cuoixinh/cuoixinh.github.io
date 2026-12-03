@@ -503,6 +503,15 @@ danh sách này, đừng chờ đợt rà sau.
 - [ ] **Gửi dữ liệu người dùng cho AI** → kiểm ở server TRƯỚC khi trừ lượt: kích thước, loại
       (byte đầu, không tin `mime`), và thứ quyết định số token (số trang, số tệp) — tính hạn mức
       theo đúng chi phí (`cost`), không theo số request (A24–A26).
+- [ ] **Thêm tool cho XuXi đọc dữ liệu của khách** (`supabase/functions/ai-chat/tools.ts`) →
+      quyền phải nằm TRONG truy vấn (chủ: `user_id`; thành viên: `wedding_members` theo email,
+      chỉ bên được giao — qua `access()`), không nhận id/slug tuỳ ý từ model (chỉ mã `w1`… hoặc
+      `current` đã kiểm), lọc theo vai trò ở SERVER trước khi tới model. Chữ do khách mời viết
+      (tên, lời nhắn, lời chúc) là đường prompt injection: CHỈ `get_guest_list` trả nó, chỉ khai ở
+      node `qa` (không có tool ghi), đã gỡ ký tự điều khiển + cắt ngắn + gắn nhãn "DỮ LIỆU", và lượt
+      đã đọc nó không chuyển node được (`chat.switch_after_guest_list`). Đừng khai tool này cho
+      collect/edit — ở đó `reply` ghi thẳng vào thiệp. Đã rà 2026-12-02: `list_my_weddings`,
+      `get_wedding_status`, `get_upgrade_quote`, `get_guest_list`.
 - [ ] **Thêm host/miền mới** → khai vào `ALLOWED_ORIGINS` của **ba** function
       (`_shared/ai-provider.ts`, `wedding-admin`, `guest-handler`), `ALLOWED_BASE_URLS` của
       `payment-handler`, `ALLOWED_IMAGE_HOSTS` của `wedding-admin`, và `connect-src` của CSP

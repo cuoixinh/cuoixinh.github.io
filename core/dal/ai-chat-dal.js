@@ -37,6 +37,8 @@ class AiChatDAL {
    *   có nó là lượt SỬA thiệp, server chỉ trả phần thay đổi.
    * opts.storyLen — CX_THEME.loveStory của mẫu đang chọn ("short" | "medium" | "long"):
    *   server viết mỗi mốc chuyện tình dài ngắn theo đó; rỗng = mặc định.
+   * opts.form — `card`/`current` là ảnh chụp form của thiệp đang mở (trang Thiết lập): lượt
+   *   này SỬA thẳng thiệp đó, không thu thập lại.
    * opts.files — tệp khách đính kèm TIN CUỐI (bản đọc của CXAiFiles.read): ảnh/PDF gửi
    *   base64 cho model đọc, Word/Excel/.txt gửi chữ đã trích. Chỉ đi cùng lượt này.
    *
@@ -48,7 +50,7 @@ class AiChatDAL {
    * chọn), `mode` là chế độ server đã chạy ("create" khi vừa tự chuyển từ hỏi đáp).
    */
   async ask(messages, card, opts = {}) {
-    const { onDelta, onPhase, signal, media, build, ready, mode, current, storyLen, files } = opts;
+    const { onDelta, onPhase, signal, media, build, ready, mode, current, storyLen, files, form } = opts;
     const res = await fetch(this._url, {
       method: "POST",
       headers: await this._headers(),
@@ -65,6 +67,13 @@ class AiChatDAL {
         mode: mode || "qa",
         current: current || null,
         story_len: storyLen || "",
+        // Thiệp đang mở ở trang Thiết lập (WEDDING_ID của invitation-setup/js/01-state.js) —
+        // XuXi tra trạng thái "thiệp này"; server tự kiểm người hỏi là chủ / thành viên.
+        wedding_id: (typeof WEDDING_ID === "string" && WEDDING_ID) || "",
+        // Trang khách đang đứng — XuXi trả lời theo đúng màn đó. `form` = `card`/`current` là
+        // ảnh chụp thiệp đang mở ở trang Thiết lập (sửa thẳng thiệp đó).
+        page: location.pathname,
+        form: form === true,
         ...(files?.length && window.CXAiFiles.payload(files)),
         stream: true,
       }),
