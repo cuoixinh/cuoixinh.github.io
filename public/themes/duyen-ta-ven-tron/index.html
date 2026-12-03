@@ -42,7 +42,7 @@
     <!-- Trình phát nhạc: con ĐẦU TIÊN của <body> (bong bóng thu gọn là position:fixed). -->
     <div id="cx-music-mount"></div>
 
-    <!-- ═══ Màn bìa: ảnh phong bì niêm sáp kèm hoa, lời mời in trên thân phong bì ═══ -->
+    <!-- ═══ Màn bìa: ảnh phong bì niêm sáp kèm hoa, lời mời bên dưới ═══ -->
     <div id="cover-screen" class="fixed inset-0 z-50 flex justify-center items-center md:py-5">
       <!-- Bấm vào đâu trên bìa cũng mở thiệp: phong bì nhấc lên rồi openInvitation(). -->
       <div
@@ -67,13 +67,13 @@
             fetchpriority="high"
           />
           <span class="dv-cv-mono" data-dv-mono></span>
-          <div class="dv-cv-text">
-            <div data-cx-invite class="cx-h dv-caps">Trân trọng kính mời</div>
-            <div class="dv-cover-guest dv-s cx-h" id="cover-guest-name">Quý Khách</div>
-            <div data-cx-invite-to class="cx-t dv-caps">đến dự lễ cưới của chúng tôi</div>
-            <div class="dv-open-hint cx-h">Chạm vào thiệp để mở</div>
-          </div>
         </div>
+
+        <div data-cx-invite class="cx-t dv-caps text-[12px]">Trân trọng kính mời</div>
+        <div class="dv-cover-guest dv-s cx-h" id="cover-guest-name">Quý Khách</div>
+        <div data-cx-invite-to class="cx-t dv-caps text-[11px]">đến dự lễ cưới của chúng tôi</div>
+
+        <div class="dv-open-hint cx-t">Chạm vào thiệp để mở</div>
       </div>
     </div>
 
