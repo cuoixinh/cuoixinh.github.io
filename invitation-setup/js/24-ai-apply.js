@@ -378,6 +378,45 @@ function _resolveBankName(codeOrName) {
 
 window.cxApplyAiCard = cxApplyAiCard;
 
+// Ảnh chụp thiệp đang mở cho khung chat XuXi: form là nguồn sự thật, nên khách nhờ "sửa giờ lễ"
+// là XuXi SỬA thẳng thiệp này (node edit) chứ không thu thập lại từ đầu. null = thiệp chưa có
+// thông tin thật (tên / ngày cưới) — dữ liệu mẫu đổ sẵn không tính (DEMO_FILL_FIELDS không có
+// mấy ô đó) → XuXi coi là tạo mới. Không gửi ảnh / URL; server lọc lại theo FIELD_SPECS.
+window.cxAiFormSnapshot = function () {
+  const form = document.getElementById("wedding-form");
+  if (!form) return null;
+  const fields = {};
+  const json = (v) => {
+    try {
+      const a = JSON.parse(v || "[]");
+      return Array.isArray(a) ? a : [];
+    } catch {
+      return [];
+    }
+  };
+  let loveStory = [];
+  let timeline = [];
+  new FormData(form).forEach((v, k) => {
+    if (typeof v !== "string") return;
+    if (k === "love_story") return void (loveStory = json(v));
+    if (k === "timeline") return void (timeline = json(v));
+    if (/_url$|_raw$|embed|^enable_|_lunar$/.test(k)) return;
+    if (v.trim()) fields[k] = v.trim();
+  });
+  const share = document.getElementById("share-message-template")?.value?.trim();
+  if (share) fields.share_message_template = share;
+  if (!fields.groom_name && !fields.bride_name && !fields.ceremony_date) return null;
+  return {
+    fields,
+    current: {
+      story_quote: fields.story_quote || "",
+      love_story: loveStory.map((it) => ({ date: it.date || "", title: it.title || "", content: it.content || "" })),
+      // Lịch trình nhiều ngày (v2) → dạng phẳng model đọc được (server chỉ nhận time/title/type).
+      timeline: timeline.map((it) => ({ time: it.time || "", title: it.title || "", type: it.type || "ceremony" })),
+    },
+  };
+};
+
 // ── Thiệp bàn giao từ khung chat ở TRANG CHỦ ────────────────────────────────
 // Object vài KB nên đi qua localStorage chứ không qua URL. Bên ghi: js/ai-assistant.js.
 // Đọc MỘT LẦN rồi xoá — còn nằm lại thì lần mở thiệp sau bị đổ đè nội dung của

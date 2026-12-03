@@ -1,8 +1,9 @@
 import type { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { createDbClient } from '../_shared/db-client.ts'
 import { withAxiom } from '../_shared/axiom.ts'
-import { addonBuyableSides, addonSides, countsViews, currentPlan, FREE_PLAN, freeSide, GUEST_ADDON, isFreePlan, isOneSide, isPlanExpired, openSide } from '../_shared/plans.ts'
-import { extraGuests, type ExtraGuests } from '../_shared/guest-addons.ts'
+import { addonBuyableSides, currentPlan, freeSide, GUEST_ADDON, isFreePlan, isOneSide, openSide } from '../_shared/plans.ts'
+import { type CapRow, lockReason, MAX_PER_SIDE, sideCap } from '../_shared/wedding-status.ts'
+import { extraGuests } from '../_shared/guest-addons.ts'
 
 // ── CORS ─────────────────────────────────────────────────────────────────────
 // Allowlist origin thay cho '*' (danh sách giống ai-invitation). CORS chỉ ràng
@@ -44,25 +45,9 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0
 }
 
-// Trần khách mỗi bên: đã thanh toán 100 (gói 1 bên: 0 ở bên không mở); gói Miễn phí
-// FREE_PLAN.guests ở bên đã chọn, 0 ở bên kia; chưa chọn gói (nháp, dùng thử) 5. Bản sao ở CONFIG.guestImport
-// (maxPerSide / maxPerSideUnpaid) — đổi phải đổi cả hai. Bên mua thêm được (addonSides)
-// cộng thêm số chỗ đã mua (extraGuests).
-const MAX_PER_SIDE = 100
-const MAX_PER_SIDE_UNPAID = 5
+// Trần khách mỗi bên: baseCap/sideCap ở _shared/wedding-status.ts (XuXi đọc cùng con số).
 // Số dòng tối đa của MỘT lần import (khác trần khách: mua thêm thì trần vượt số này).
 const MAX_IMPORT_ROWS = 100
-type CapRow = { payment_status?: string | null; free_side?: string | null; plan?: string | null; plan_side?: string | null }
-function baseCap(row: CapRow, side: string): number {
-  const open = openSide(row)
-  if (row.payment_status === 'completed') return !open || side === open ? MAX_PER_SIDE : 0
-  if (!open) return MAX_PER_SIDE_UNPAID
-  return side === open ? FREE_PLAN.guests : 0
-}
-function sideCap(row: CapRow, side: string, extra: ExtraGuests): number {
-  const base = baseCap(row, side)
-  return addonSides(row).includes(side as 'groom' | 'bride') ? base + extra[side as 'groom' | 'bride'] : base
-}
 function capMessage(row: CapRow, side: string, cap: number): string {
   const open = openSide(row)
   if (row.payment_status === 'completed') {
@@ -394,14 +379,11 @@ Deno.serve(withAxiom('guest-handler', async (req, log) => {
 
     // Cùng luật khoá với GET ?slug= của wedding-admin — thiệp khách không mở được thì
     // tên + lời chúc của khách cũng không được lộ qua đường này.
-    const trialOver = !!wedding.expires_at && new Date(wedding.expires_at).getTime() < Date.now()
     const st = Array.isArray(wedding.wedding_stats) ? wedding.wedding_stats[0] : wedding.wedding_stats
-    const viewLocked = countsViews(wedding) && (st?.view_count ?? 0) >= FREE_PLAN.views
     const closed =
       !wedding.is_published || wedding.is_active === false ||
       wedding.enable_wishes === false || wedding.enable_wishes === 'false' ||
-      (trialOver && wedding.payment_status !== 'completed') ||
-      isPlanExpired(wedding) || viewLocked
+      lockReason(wedding, st?.view_count) != null
     if (closed) return ok([])
 
     // Chỉ kéo hàng CÓ lời chúc — thiệp vài trăm khách mà ít người chúc thì khỏi đọc cả danh sách.

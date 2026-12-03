@@ -19,6 +19,7 @@ import { handleSupportWeddings } from './support-weddings.ts'
 import { supportStaffEmail } from '../_shared/support-staff.ts'
 import { findSlugHold, getUniqueSlug } from '../_shared/slug-holds.ts'
 import { applyFreeLimits, countsViews, currentPlan, FREE_PLAN, freeSide, isPlanExpired, openSide, startingPrice } from '../_shared/plans.ts'
+import { isTrialOver, isViewLocked, listOwnerWeddings } from '../_shared/wedding-status.ts'
 import {
   checkWeddingLimit,
   FREE_LIMIT_MESSAGE,
@@ -620,8 +621,7 @@ Deno.serve(withAxiom('wedding-admin', async (req, log) => {
       log.error('wedding.view_lookup_failed', { slug, code: error.code, message: error.message })
       return new Response(JSON.stringify({ error: 'Không ghi được lượt xem' }), { status: 500, headers: jsonHeaders })
     }
-    const trialOver = !!w?.expires_at && new Date(w.expires_at).getTime() < Date.now()
-    const closed = !w || !countsViews(w) || !w.is_published || w.is_active === false || trialOver
+    const closed = !w || !countsViews(w) || !w.is_published || w.is_active === false || isTrialOver(w)
     if (closed) return new Response(JSON.stringify({ counted: false }), { headers: jsonHeaders })
 
     const { data: r, error: rpcError } = await supabase.rpc('cx_wedding_view', { p_wedding_id: w.id, p_limit: FREE_PLAN.views })
@@ -1425,51 +1425,12 @@ Deno.serve(withAxiom('wedding-admin', async (req, log) => {
         })
       }
 
-      // cover_image_url + gallery_images chỉ là TÊN FILE (vài chục byte/hàng) —
-      // trang "Quản lý thiệp cưới" dựng thumbnail bằng ảnh thật của khách, thiếu
-      // hai cột này là mọi thiệp cùng mẫu trông giống hệt nhau.
-      const { data, error } = await supabase
-        .from('weddings')
-        .select('id, slug, groom_name, bride_name, theme, is_published, created_at, expires_at, payment_status, plan, plan_side, plan_expires_at, cover_image_url, gallery_images, free_side')
-        .eq('user_id', userId)
-        .eq('is_active', true)
-        .order('created_at', { ascending: false })
-
-      if (error) {
-        log.error('wedding.my_list_failed', { user_id: userId, code: error.code, message: error.message })
-        return new Response(JSON.stringify({ error }), { status: 500, headers: corsHeaders })
+      const list = await listOwnerWeddings(supabase, userId, log)
+      if (!list) {
+        return new Response(JSON.stringify({ error: 'Không tải được danh sách thiệp' }), { status: 500, headers: corsHeaders })
       }
 
-      // Gói của chính chủ thiệp là TRẠNG THÁI để vẽ nhãn hạn; payment_status chỉ lấy
-      // để suy ra gói (thiệp mua trước khi có gói = vĩnh viễn) rồi bỏ.
-      const rows = (data ?? []).map(({ payment_status, plan, plan_side, plan_expires_at, free_side, ...w }: Record<string, unknown>) => {
-        const row = { payment_status: payment_status as string, plan: plan as string, plan_side: plan_side as string, free_side: free_side as string }
-        const cur = currentPlan(row)
-        return { ...w, plan: cur, plan_expires_at: cur ? plan_expires_at : null, free_side: freeSide(row), open_side: openSide(row) }
-      })
-
-      // Lượt xem chỉ thiệp chưa thanh toán có (view_limit = trần, countsViews); thiệp đã
-      // thanh toán không đọc bảng này. Đọc hỏng thì thẻ chỉ thiếu con số (view_count null),
-      // danh sách vẫn trả.
-      const capped = new Set((data ?? []).filter((w) => countsViews(w)).map((w) => w.id as string))
-      const cappedIds = [...capped]
-      let views = new Map<string, number>()
-      let viewsFailed = false
-      if (cappedIds.length) {
-        const { data: st, error: stErr } = await supabase
-          .from('wedding_stats').select('wedding_id, view_count').in('wedding_id', cappedIds)
-        if (stErr) {
-          viewsFailed = true
-          log.error('wedding.my_views_failed', { user_id: userId, code: stErr.code, message: stErr.message })
-        } else views = new Map((st ?? []).map((x) => [x.wedding_id, x.view_count]))
-      }
-      for (const w of rows as Record<string, unknown>[]) {
-        const c = capped.has(w.id as string)
-        w.view_count = c && !viewsFailed ? views.get(w.id as string) ?? 0 : null
-        w.view_limit = c ? FREE_PLAN.views : null
-      }
-
-      return new Response(JSON.stringify(rows), {
+      return new Response(JSON.stringify(list.rows), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
@@ -1609,8 +1570,7 @@ Deno.serve(withAxiom('wedding-admin', async (req, log) => {
     // sửa nạp được thiệp: khách vẫn sửa và xuất bản bình thường, chỉ là xuất bản
     // xong vẫn khoá cho tới khi thanh toán (thanh toán xong expires_at = null).
     if (!isAdmin) {
-      const trialOver = !!data.expires_at && new Date(data.expires_at).getTime() < Date.now()
-      const locked = data.is_published && trialOver && data.payment_status !== 'completed'
+      const locked = data.is_published && isTrialOver(data)
       const themeLocked = data.payment_status === 'completed'
       // Hết hạn gói có thời hạn đã thanh toán: khoá y như hết dùng thử, mã riêng để
       // màn khoá nói đúng lý do (khách mời cần chủ thiệp NÂNG gói, không phải kích hoạt).
@@ -1631,7 +1591,7 @@ Deno.serve(withAxiom('wedding-admin', async (req, log) => {
       const st = Array.isArray(data.wedding_stats) ? data.wedding_stats[0] : data.wedding_stats
       delete data.wedding_stats
       const viewCount: number | null = capped ? (st?.view_count ?? 0) : null
-      const viewLocked = capped && viewCount != null && viewCount >= FREE_PLAN.views
+      const viewLocked = isViewLocked(data, viewCount)
       delete data.expires_at
       delete data.payment_status
       delete data.plan

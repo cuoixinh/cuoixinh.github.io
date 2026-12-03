@@ -71,6 +71,7 @@
     setText("dv-hero-date", _dmy(w.ceremony_date), "--.--.----");
 
     _monogram(w);
+    _setPhoto("dv-cv-photo", null, gfp, w);
     setupMusic(w.music_url, w.enable_music);
 
     // --- Ảnh tràn khổ + lịch ---
@@ -139,6 +140,20 @@
   }
 
   window.renderWedding = renderWedding;
+
+  // Bấm bìa: nhạc mượn NGAY cú chạm này (iOS chỉ cho phát khi có cú chạm), rồi chạy cảnh nắp lật,
+  // ảnh rút ra khỏi phong bì; xong mới openInvitation() (gọi lại không bật nhạc lần hai).
+  const _OPEN_MS = 1900;
+  let _opening = false;
+  window.dvOpenCover = function (cover) {
+    // Tab "Ảnh bìa" của trang Thiết lập: bìa đứng yên để chỉnh, bấm không được mở.
+    if (_opening || (typeof _cxCoverEditing !== "undefined" && _cxCoverEditing)) return;
+    _opening = true;
+    window.cxMusicOnOpen?.();
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return window.openInvitation();
+    cover.classList.add("is-opening");
+    setTimeout(() => window.openInvitation(), _OPEN_MS);
+  };
 
   // Hiệu ứng khi cuộn tới — chỉ hai kiểu đan xen: dòng chữ in ngắn giãn khoảng cách chữ ("track"),
   // còn lại (chữ viết tay, địa chỉ, đoạn văn, thẻ, ảnh) hiện dần từ dưới lên ("rise"). Dòng "track"

@@ -3,7 +3,8 @@
 //
 // Chỉ có kỹ thuật ở đây; DỮ KIỆN + LUẬT trả lời nằm trong knowledge.ts, hợp đồng
 // dữ liệu thiệp nằm trong _shared/card-schema.ts. Danh sách mẫu và GIÁ không viết
-// cứng — xem buildCatalog().
+// cứng — xem catalog.ts. Chế độ agent (tool đọc ở tools.ts) bật theo node bằng secret
+// CHAT_AGENT_NODES — xem mục "Chế độ agent" bên dưới.
 //
 // Bốn loại prompt (Kind), server chọn theo trạng thái client gửi lên — xem pickKind():
 //   qa      — hỏi đáp; model đặt "switch" khi khách muốn làm thiệp → chạy tiếp collect
@@ -18,7 +19,6 @@
 // chỉ khai hai con số. Hạn mức RIÊNG của chat (tiền tố "chat:"), không ăn chung lượt
 // với ai-invitation vì một cuộc trò chuyện tiêu nhiều lượt hơn hẳn.
 
-import type { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { createDbClient } from '../_shared/db-client.ts'
 import { withAxiom, type Logger } from '../_shared/axiom.ts'
 import {
@@ -28,7 +28,6 @@ import {
   ProviderError,
   corsHeaders,
   errFields,
-  errMsg,
   geminiGenConfig,
   generateWithGemini,
   getGeminiKeys,
@@ -51,10 +50,14 @@ import {
   type AiFile,
 } from '../_shared/ai-files.ts'
 import { enforceRateLimit, sanitizeDevice } from '../_shared/ai-rate-limit.ts'
-import { PLAN_IDS, PLANS, planOriginalPrice, planPrice } from '../_shared/plans.ts'
+import { runToolLoop, type ToolCall, type ToolDecl, type ToolResult } from '../_shared/gemini-tools.ts'
+import { buildCatalog, type Catalog } from './catalog.ts'
+import { execReadTool, GUEST_LIST_TOOL, READ_TOOL_NAMES, READ_TOOLS, STATUS_TOOL_NAMES, type ToolEnv } from './tools.ts'
 import {
   FIELD_KEYS,
   FIELD_KEYS_TEXT,
+  REGION_LABEL,
+  TONE_LABEL,
   VALID_REGIONS,
   VALID_TONES,
   clampStr,
@@ -72,10 +75,12 @@ import {
   MEDIA_RULES,
   PRODUCT_KB,
   QA_RULES,
+  QA_TOOL_RULES,
   ROLE_BUILD,
   ROLE_COLLECT,
   ROLE_EDIT,
   ROLE_QA,
+  TOOL_RULES,
 } from './knowledge.ts'
 // ── Cấu hình ────────────────────────────────────────────────────────────────
 
@@ -88,6 +93,9 @@ const MAX_TURNS = 20         // số tin nhắn gần nhất được đưa vào
 // sinh chuyện tình + lịch trình + gần 30 field, đo thực tế ~45s. Cắt ở 25s là
 // JSON đứt giữa chừng và mất trắng cả lượt.
 const CHAT_TIMEOUT_MS = 75000
+// Thời gian tối đa cả request được dùng cho vòng lặp tool (Edge Function bị cắt ở ~150s).
+const REQUEST_BUDGET_MS = 140000
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Thiếu một trong số này thì KHÔNG ra thiệp, cũng không báo "ready": thiệp không có
 // tên hay không có ngày giờ thì mở trang thiết lập ra cũng chỉ là cái vỏ rỗng.
@@ -116,21 +124,6 @@ const SIDE_LABEL: Record<string, string> = {
 }
 const PHOTO_LABEL: Record<string, string> = { cover: 'ảnh bìa', groom: 'chú rể', bride: 'cô dâu' }
 const QR_LABEL: Record<string, string> = { groom: 'nhà trai', bride: 'nhà gái' }
-
-const CATALOG_TTL_MS = 5 * 60 * 1000 // giữ danh sách mẫu trong bộ nhớ bấy nhiêu
-const CATALOG_TIMEOUT_MS = 4000 // Worker treo thì bỏ, đừng bắt khách chờ theo
-
-// Danh mục mẫu lấy qua Cloudflare Worker `templates-cache` — CÙNG nguồn trang
-// chủ dùng để vẽ thẻ mẫu, nên chatbot không bao giờ báo một giá khác với giá
-// khách đang nhìn thấy. Worker cache 7 NGÀY và chỉ mới lại khi có người bấm
-// purge ở admin → sửa giá trong Supabase mà quên purge thì cả trang chủ lẫn
-// chatbot đều còn giá cũ.
-//
-// KHÔNG có giá trị mặc định: cùng mã này chạy trên CẢ HAI project, mà worker
-// cache chỉ có ở production (CONFIG.cloudflare = null ở staging). Viết cứng URL
-// worker vào đây là chatbot staging đi đọc bảng giá production. Thiếu biến thì
-// bỏ qua worker, đọc thẳng DB của CHÍNH project — chậm hơn, nhưng đúng giá.
-const TEMPLATES_CACHE_URL = Deno.env.get('TEMPLATES_CACHE_URL') ?? ''
 
 // Bốn loại prompt — xem đầu file.
 type Kind = 'qa' | 'collect' | 'build' | 'edit'
@@ -307,113 +300,6 @@ const GEN_CFG: Record<Kind, Record<string, unknown>> = {
   build: { ...GEN_BASE, maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS, responseSchema: BUILD_SCHEMA },
   edit: { ...GEN_BASE, maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS, responseSchema: EDIT_SCHEMA },
 }
-// ── Danh mục mẫu thiệp ──────────────────────────────────────────────────────
-// Ba tầng, tầng sau chỉ chạy khi tầng trước hỏng:
-//   1. bộ nhớ instance (CATALOG_TTL_MS) — khỏi đi mạng giữa các câu hỏi liền nhau
-//   2. Worker templates-cache            — nguồn chính, cache ở CDN
-//   3. truy vấn thẳng DB                 — đường lui khi Worker chết
-// Tầng 1 vẫn giữ dù đã có CDN: nó chặn một lượt đi mạng cho MỖI tin nhắn, và
-// bấy nhiêu phút cũng là mức lệch tối đa sau khi admin purge CDN.
-
-interface CatalogItem {
-  name: string
-  price: number | null
-  originalPrice: number | null
-  description: string
-}
-
-let _catalog = { at: 0, text: '' }
-
-function catalogText(items: CatalogItem[]): string {
-  const lines = items.map((it) => {
-    // `price` là giá mẫu chưa cộng phần của gói — báo theo từng gói, không thì XuXi nói
-    // một giá mà màn thanh toán đòi giá khác.
-    const vnd = (n: number) => `${n.toLocaleString('vi-VN')}đ`
-    const base = Number(it.price)
-    const price = it.price && Number.isFinite(base)
-      ? PLAN_IDS.map((id) => `${PLANS[id].label} ${vnd(planPrice(base, id))}`).join(', ')
-      : 'liên hệ'
-    const original = it.originalPrice && it.originalPrice > base
-      ? ` (giá gốc ${PLAN_IDS.map((id) => vnd(planOriginalPrice(Number(it.originalPrice), id))).join(' / ')})`
-      : ''
-    const desc = it.description ? ` — ${it.description.slice(0, 120)}` : ''
-    return `- ${it.name}: ${price}${original}${desc}`
-  })
-  return lines.length
-    ? `# Các mẫu thiệp đang bán và giá (cập nhật từ hệ thống)\n${lines.join('\n')}`
-    : ''
-}
-
-// Worker trả sẵn mảng đã ghép giá — cùng payload trang chủ dùng để vẽ thẻ mẫu.
-async function catalogFromCdn(): Promise<CatalogItem[]> {
-  const t = withTimeout(CATALOG_TIMEOUT_MS)
-  try {
-    const res = await fetch(TEMPLATES_CACHE_URL, { signal: t.signal })
-    if (!res.ok) throw new Error(`templates-cache ${res.status}`)
-    const data = await res.json()
-    if (!Array.isArray(data)) throw new Error('templates-cache shape')
-    return data.map((t: any) => ({
-      name: String(t?.name ?? t?.theme ?? ''),
-      price: t?.price ?? null,
-      originalPrice: t?.originalPrice ?? null,
-      description: String(t?.description ?? ''),
-    })).filter((it) => it.name)
-  } finally {
-    t.clear()
-  }
-}
-
-async function catalogFromDb(admin: ReturnType<typeof createClient>): Promise<CatalogItem[]> {
-  const [tRes, pRes] = await Promise.all([
-    admin.from('templates').select('template_name, display_name, description')
-      .eq('is_active', true).order('sort_order', { ascending: true }),
-    admin.from('template_pricing').select('template_name, price, original_price')
-      .eq('is_active', true),
-  ])
-  // Ném ra để buildCatalog rơi vào nhánh catch (có log) và GIỮ bản danh mục cũ.
-  // Bỏ qua lỗi ở đây thì danh mục vẫn dựng được nhưng mọi mẫu mất giá, và
-  // chatbot đi báo giá theo bản thiếu đó.
-  if (tRes.error || pRes.error) {
-    throw new Error(`catalog: ${(tRes.error ?? pRes.error)?.message}`)
-  }
-
-  const priceOf = Object.fromEntries(
-    (pRes.data ?? []).map((p: any) => [p.template_name, p]),
-  )
-  return (tRes.data ?? []).map((t: any) => ({
-    name: String(t.display_name || t.template_name),
-    price: priceOf[t.template_name]?.price ?? null,
-    originalPrice: priceOf[t.template_name]?.original_price ?? null,
-    description: String(t.description ?? ''),
-  }))
-}
-
-async function buildCatalog(
-  admin: ReturnType<typeof createClient>,
-  log: Logger,
-): Promise<string> {
-  if (_catalog.text && Date.now() - _catalog.at < CATALOG_TTL_MS) return _catalog.text
-
-  let items: CatalogItem[] = []
-  try {
-    if (!TEMPLATES_CACHE_URL) throw new Error('TEMPLATES_CACHE_URL chua khai')
-    items = await catalogFromCdn()
-  } catch (e) {
-    log.warn('chat.catalog_cdn_failed', { error: errMsg(e) })
-    try {
-      items = await catalogFromDb(admin)
-    } catch (e2) {
-      log.warn('chat.catalog_db_failed', { error: errMsg(e2) })
-    }
-  }
-
-  const text = catalogText(items)
-  // Rỗng thì GIỮ bản cũ: thà báo giá của mấy phút trước còn hơn bỏ trắng phần
-  // giá và để model tự bịa.
-  if (text) _catalog = { at: Date.now(), text }
-  return _catalog.text
-}
-
 // ── Chuẩn hoá input ─────────────────────────────────────────────────────────
 
 interface Msg { role: 'user' | 'assistant'; content: string }
@@ -450,16 +336,20 @@ function sanitizeMessages(raw: unknown): Msg[] | null {
 
 // Thông tin thiệp client gửi lại từ lượt trước. Đi qua đúng tầng validate của
 // output nên dù client có bịa thêm khoá lạ cũng không lọt vào prompt.
+// tone/region '' = khách CHƯA chọn — giữ rỗng, đừng điền mặc định: model thấy giá trị là in vào
+// bảng chốt như thể khách đã chọn. Lúc VIẾT nội dung mới lấy mặc định (writeTone).
 interface KnownCard { tone: string; region: string; fields: Record<string, unknown> }
+
+const writeTone = (tone: string) => pickTone(tone)
 
 function sanitizeKnown(raw: unknown): KnownCard | null {
   if (!raw || typeof raw !== 'object') return null
   const o = raw as Record<string, unknown>
-  const tone = pickTone(o.tone)
+  const tone = VALID_TONES.includes(String(o.tone)) ? String(o.tone) : ''
   const region = pickRegion(o.region)
   const clean = cleanCardObject(
     { fields: fieldsToObject(o.fields) },
-    tone,
+    writeTone(tone),
   ) as { fields: Record<string, unknown> }
   const fields = clean.fields ?? {}
   if (!Object.keys(fields).length) return null
@@ -538,7 +428,9 @@ function sanitizeCurrent(raw: unknown, tone: string): Creative | null {
 
 interface Ctx {
   msgs: Msg[]
-  catalog: string
+  catalog: Catalog
+  // Ngữ cảnh của tool đọc (chế độ agent) — người hỏi, thiệp đang mở, danh mục mẫu.
+  tools: ToolEnv
   known: KnownCard | null
   media: MediaState | null
   current: Creative | null
@@ -551,6 +443,14 @@ interface Ctx {
   // sống trong lượt này; thông tin đọc được đi tiếp ở các lượt sau qua `known`.
   files: AiFile[]
   docs: AiDoc[]
+  // Mốc (epoch ms) cả request phải xong — vòng lặp tool không gọi model quá mốc này.
+  deadline: number
+  // Node qa đang trả lời HỘ node collect/edit (tool answer_question): không được chuyển chế độ.
+  handoff?: boolean
+  // Trang khách đang đứng (nhãn tiếng Việt, xem PAGE_LABEL) — '' = không rõ.
+  page: string
+  // `card`/`current` là ảnh chụp form của thiệp đang mở ở trang Thiết lập: SỬA thẳng thiệp đó.
+  form: boolean
 }
 
 // Loại prompt của lượt này. Không có `mode` (client cũ còn trong cache) = create, chạy
@@ -618,8 +518,14 @@ ${catalog ? `\n${catalog}\n` : ''}
 
 function knownBlock(known: KnownCard | null): string {
   if (!known) return ''
+  const tone = known.tone
+    ? `${known.tone} — ${TONE_LABEL[known.tone]}`
+    : `CHƯA CHỌN (khách chưa nói; khi phải viết chuyện tình thì dùng ${TONE_LABEL.romantic})`
+  const region = known.region ? `${known.region} — ${REGION_LABEL[known.region]}` : 'CHƯA BIẾT (khách chưa nói)'
   return `===== THÔNG TIN THIỆP ĐÃ THU ĐƯỢC Ở CÁC LƯỢT TRƯỚC =====
-${JSON.stringify({ tone: known.tone, region: known.region, fields: known.fields }, null, 1)}
+Văn phong: ${tone}
+Miền: ${region}
+${JSON.stringify(known.fields, null, 1)}
 ===== HẾT =====
 Hệ thống đã NHỚ các field trên — lượt này chỉ trả field MỚI hoặc vừa SỬA, đừng chép lại field
 đã có, và KHÔNG hỏi lại những mục đã có ở đây.`
@@ -695,27 +601,259 @@ ${transcript}
 XuXi:`
 }
 
-// Mỗi loại chỉ ghép khối nó cần. Phần tĩnh (vai trò, luật, tri thức) đứng TRƯỚC phần
-// đổi theo lượt để đầu prompt giống nhau giữa các lượt cùng loại.
+// Mỗi loại chỉ ghép khối nó cần, xếp theo thứ tự tĩnh (vai trò, luật, FORMAT) → ít đổi (danh
+// mục mẫu, độ dài chuyện tình) → đổi theo lượt (known, media, hội thoại). Gemini chỉ cache
+// được phần ĐẦU giống hệt nhau: một khối động đứng trước là mọi khối tĩnh sau nó mất cache.
 function buildPrompt(kind: Kind, c: Ctx): string {
   const parts: string[] = {
-    qa: () => [ROLE_QA, CHAT_RULES, QA_RULES, knowledgeBlock(c.catalog)],
+    qa: () => [ROLE_QA, CHAT_RULES, QA_RULES, FORMAT.qa, knowledgeBlock(c.catalog.text)],
     collect: () => [
-      ROLE_COLLECT, CHAT_RULES, COLLECT_RULES, MEDIA_RULES, MEDIA_GUIDE_RULES,
-      knowledgeBlock(c.catalog), knownBlock(c.known), missingBlock(c.known), mediaBlock(c.media),
+      ROLE_COLLECT, CHAT_RULES, COLLECT_RULES, MEDIA_RULES, MEDIA_GUIDE_RULES, FORMAT.collect,
+      knowledgeBlock(c.catalog.text), knownBlock(c.known), missingBlock(c.known), mediaBlock(c.media),
     ],
     build: () => [
-      ROLE_BUILD, CHAT_RULES, CARD_RULES, loveLenBlock(c.storyLen), knownBlock(c.known), BUILD_BLOCK,
+      ROLE_BUILD, CHAT_RULES, CARD_RULES, BUILD_BLOCK, FORMAT.build,
+      loveLenBlock(c.storyLen), knownBlock(c.known),
     ],
     edit: () => [
-      ROLE_EDIT, CHAT_RULES, EDIT_RULES, CARD_RULES, loveLenBlock(c.storyLen), MEDIA_RULES,
-      knowledgeBlock(c.catalog), knownBlock(c.known), currentBlock(c.current), mediaBlock(c.media),
+      ROLE_EDIT, CHAT_RULES, EDIT_RULES, CARD_RULES, MEDIA_RULES, FORMAT.edit,
+      knowledgeBlock(c.catalog.text), loveLenBlock(c.storyLen), knownBlock(c.known), currentBlock(c.current),
+      mediaBlock(c.media),
     ],
   }[kind]()
-  return [...parts, FORMAT[kind], filesBlock(kind, c.files, c.docs), transcriptBlock(c.msgs)]
+  return [...parts, pageBlock(c), filesBlock(kind, c.files, c.docs), transcriptBlock(c.msgs)]
     .map((s) => s.trim())
     .filter(Boolean)
     .join('\n\n')
+}
+
+// ── Chế độ agent: node gọi tool (docs/PLAN-xuxi-agent.md) ─────────────────────
+// Bật từng node bằng secret CHAT_AGENT_NODES (vd "qa" / "qa,edit,collect"); trống = đường cũ.
+// build luôn chạy đường cũ (một lần gọi, ép BUILD_SCHEMA). Node agent hỏng hẳn → tự lùi về
+// đường cũ trong cùng lượt (chat.agent_fallback), nên tắt/bật không cần deploy lại.
+type AgentKind = 'qa' | 'collect' | 'edit'
+const AGENT_NODES = new Set<string>(
+  (Deno.env.get('CHAT_AGENT_NODES') ?? '').split(/[,\s]+/).filter((k) => k === 'qa' || k === 'collect' || k === 'edit'),
+)
+const AGENT_MAX_ROUNDS = 4
+
+// Gemini không nhận `propertyOrdering` trong tham số tool như ở responseSchema → gỡ đệ quy.
+function toolParams(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(toolParams)
+  if (!schema || typeof schema !== 'object') return schema
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(schema)) if (k !== 'propertyOrdering') out[k] = toolParams(v)
+  return out
+}
+
+// Tool KẾT THÚC: qa chuyển sang tạo thiệp; collect/edit trả lời bằng `reply` — tham số giống
+// hệt JSON của đường cũ nên readResult và toàn bộ luật giữ nguyên.
+const START_TOOL: ToolDecl = {
+  name: 'start_card_creation',
+  description: 'Chuyển sang phần tạo thiệp khi khách muốn bắt đầu làm thiệp ngay (LUẬT CHUYỂN SANG TẠO THIỆP).',
+}
+const REPLY_TOOL: Record<'collect' | 'edit', ToolDecl> = {
+  collect: {
+    name: 'reply',
+    description: 'Câu trả lời của lượt này cho khách kèm dữ liệu thiệp. Gọi ĐÚNG MỘT LẦN, sau cùng.',
+    parameters: toolParams(COLLECT_SCHEMA) as Record<string, unknown>,
+  },
+  edit: {
+    name: 'reply',
+    description: 'Câu trả lời của lượt này cho khách kèm BẢN VÁ thiệp. Gọi ĐÚNG MỘT LẦN, sau cùng.',
+    parameters: toolParams(EDIT_SCHEMA) as Record<string, unknown>,
+  },
+}
+
+// collect/edit → qa: câu hỏi thuần (không kèm thông tin thiệp) giao cho node hỏi đáp, nơi có đủ
+// tool (kể cả get_guest_list). Chỉ khai khi qa cũng đang chạy agent — đường cũ của qa không
+// biết mình đang trả lời hộ nên có thể tự chuyển chế độ lần nữa.
+const ANSWER_TOOL: ToolDecl = {
+  name: 'answer_question',
+  description:
+    'Giao lượt này cho phần hỏi đáp trả lời. CHỈ gọi khi tin nhắn cuối của khách là câu hỏi ' +
+    '(dịch vụ, giá, mẫu, trạng thái thiệp, danh sách khách mời, lời chúc…) và KHÔNG kèm thông tin ' +
+    'nào để điền / sửa thiệp. Gọi tool này thì KHÔNG gọi reply.',
+}
+const HANDOFF_RULE = `
+CÂU HỎI CHEN NGANG: tin nhắn cuối CHỈ là câu hỏi, không kèm thông tin thiệp → gọi answer_question
+(không gọi reply, không tự trả lời). Vừa hỏi vừa khai / nhờ sửa thiệp → gọi reply như thường, trả
+lời ngắn câu hỏi trong "text" nếu tra được bằng tool.`
+
+const REPLY_FORMAT_HEAD =
+  'ĐỊNH DẠNG TRẢ LỜI: kết thúc lượt bằng ĐÚNG MỘT lần gọi tool `reply` (tra tool khác trước nếu ' +
+  'cần); tham số của reply'
+const FORMAT_TOOL: Record<AgentKind, string> = {
+  qa: `
+ĐỊNH DẠNG TRẢ LỜI: tra tool cần thiết xong thì trả lời khách bằng chữ thường (KHÔNG JSON), viết như
+đang nhắn tin; không nhắc tên tool hay cấu trúc dữ liệu.`,
+  collect: FORMAT.collect.replace('ĐỊNH DẠNG TRẢ LỜI: một object JSON duy nhất', REPLY_FORMAT_HEAD),
+  edit: FORMAT.edit.replace('ĐỊNH DẠNG TRẢ LỜI: một object JSON duy nhất', REPLY_FORMAT_HEAD),
+}
+
+function handoffBlock(c: Ctx): string {
+  if (!c.handoff) return ''
+  return `===== KHÁCH ĐANG TẠO / SỬA THIỆP DỞ =====
+Khách vừa hỏi chen giữa lúc làm thiệp. Chỉ trả lời câu hỏi; cuối câu thêm MỘT câu ngắn mời khách
+quay lại phần đang làm. KHÔNG chuyển chế độ.
+===== HẾT =====`
+}
+
+// pathname client gửi → nhãn cho model. Ngoài danh sách thì bỏ (không đưa chuỗi lạ vào prompt).
+const PAGE_LABEL: Array<[RegExp, string]> = [
+  [/^\/(index\.html)?$/, 'Trang chủ'],
+  [/^\/invitation-setup\//, 'Trang Thiết lập thiệp (đang mở MỘT thiệp của khách, có form chỉnh sửa)'],
+  [/^\/my-invitations\//, 'Trang "Quản lý thiệp cưới" (danh sách thiệp của khách)'],
+  [/^\/guest-list\//, 'Trang Khách mời'],
+  [/^\/checkout\//, 'Trang Thanh toán'],
+  [/^\/theme-template\//, 'Trang Mẫu thiệp'],
+  [/^\/mau-slide\//, 'Trang Mẫu Slide'],
+]
+
+function pageLabel(raw: unknown): string {
+  const p = String(raw ?? '').slice(0, 200)
+  return PAGE_LABEL.find(([re]) => re.test(p))?.[1] ?? ''
+}
+
+function pageBlock(c: Ctx): string {
+  if (!c.page && !c.form) return ''
+  const lines = [c.page ? `Khách đang ở: ${c.page}.` : '']
+  if (c.form) {
+    lines.push(
+      'Khối THÔNG TIN ĐÃ THU + NỘI DUNG THIỆP HIỆN TẠI là thiệp khách ĐANG MỞ trong form. Khách nhờ sửa / ' +
+        'đổi / thêm / bỏ thông tin → SỬA thẳng thiệp này, chỉ đúng phần được nhờ; KHÔNG hỏi lại để khai đủ ' +
+        'từ đầu, KHÔNG in bảng chốt. Thay đổi được đổ thẳng vào form — "text" nói gọn đã sửa gì, đừng nhắc ' +
+        '"bảng thông tin bên dưới" hay nút áp dụng.',
+    )
+  }
+  return `===== TRANG HIỆN TẠI =====
+${lines.filter(Boolean).join(' ')}
+===== HẾT =====`
+}
+
+function openWeddingBlock(c: Ctx): string {
+  if (!c.tools.weddingId) return ''
+  return `===== THIỆP ĐANG MỞ =====
+Khách đang mở một thiệp trong trang Thiết lập — "thiệp này" là ref "current" của get_wedding_status.
+===== HẾT =====`
+}
+
+const canHandoff = () => AGENT_NODES.has('qa')
+const handoffRule = () => (canHandoff() ? HANDOFF_RULE : '')
+
+// Như buildPrompt nhưng KHÔNG nhét PRODUCT_KB + danh mục mẫu (tra qua tool), cùng thứ tự tĩnh → động.
+function buildAgentPrompt(kind: AgentKind, c: Ctx): string {
+  const parts: string[] = {
+    qa: () => [ROLE_QA, CHAT_RULES, TOOL_RULES, QA_TOOL_RULES, FORMAT_TOOL.qa, openWeddingBlock(c), handoffBlock(c)],
+    collect: () => [
+      ROLE_COLLECT, CHAT_RULES, TOOL_RULES, COLLECT_RULES, MEDIA_RULES, MEDIA_GUIDE_RULES, handoffRule(),
+      FORMAT_TOOL.collect, openWeddingBlock(c), knownBlock(c.known), missingBlock(c.known), mediaBlock(c.media),
+    ],
+    edit: () => [
+      ROLE_EDIT, CHAT_RULES, TOOL_RULES, EDIT_RULES, CARD_RULES, MEDIA_RULES, handoffRule(), FORMAT_TOOL.edit,
+      loveLenBlock(c.storyLen), openWeddingBlock(c), knownBlock(c.known), currentBlock(c.current), mediaBlock(c.media),
+    ],
+  }[kind]()
+  return [...parts, pageBlock(c), filesBlock(kind, c.files, c.docs), transcriptBlock(c.msgs)]
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+// Dò "trả lời từ trí nhớ": có con số tiền mà không tra giá; khách hỏi trạng thái thiệp mà không
+// tra tool trạng thái. Chỉ để đếm trên Axiom, không chặn câu trả lời.
+const PRICE_RE = /\d{1,3}(?:[.,]\d{3})+\s*(?:đ|đồng|vnđ|vnd)\b|\d+\s*k\b/i
+const STATUS_ASK_RE = /lượt xem|thanh toán chưa|đã thanh toán|hết hạn chưa|bị khoá|bị khóa|bao nhiêu khách|xác nhận tham dự|link thiệp/i
+
+function auditAnswer(kind: AgentKind, text: string, used: string[], c: Ctx, log: Logger): void {
+  if (PRICE_RE.test(text) && !used.some((n) => n === 'get_template_price' || n === 'get_upgrade_quote')) {
+    log.warn('chat.price_without_tool', { kind, tools: used })
+  }
+  const last = c.msgs[c.msgs.length - 1]?.content ?? ''
+  if (c.tools.user && STATUS_ASK_RE.test(last) && !used.some((n) => STATUS_TOOL_NAMES.has(n))) {
+    log.warn('chat.status_without_tool', { kind, tools: used })
+  }
+}
+
+// Một node agent. null = hỏng hẳn → answer() chạy lại node đó bằng đường cũ.
+async function agentStage(
+  kind: AgentKind,
+  prompt: string,
+  ctx: Ctx,
+  log: Logger,
+  send: Send | null,
+): Promise<StageOut | null> {
+  const keys = getGeminiKeys()
+  if (!keys.length) return null
+  const used: string[] = []
+  // Tool kết thúc ghi vào đây (closure) — để trong object cho TS khỏi thu hẹp kiểu về null/false.
+  const end: { reply: Record<string, unknown> | null; switchTo: boolean; handoff: boolean } = {
+    reply: null,
+    switchTo: false,
+    handoff: false,
+  }
+
+  const exec = async (call: ToolCall, round: number): Promise<ToolResult> => {
+    if (kind === 'qa' && call.name === 'start_card_creation') {
+      // Đã đọc chữ của khách mời trong lượt này → không cho nó đẩy cuộc chat sang chế độ khác.
+      if (used.includes(GUEST_LIST_TOOL.name)) {
+        log.warn('chat.switch_after_guest_list', {})
+        return { response: { ok: false, error: 'Lượt này không chuyển được — trả lời câu hỏi của khách.' } }
+      }
+      end.switchTo = true
+      return { response: { ok: true }, stop: true }
+    }
+    if (kind !== 'qa' && call.name === 'answer_question') {
+      end.handoff = true
+      return { response: { ok: true }, stop: true }
+    }
+    if (kind !== 'qa' && call.name === 'reply') {
+      end.reply = call.args
+      // Xin dựng thiệp ngay sau lượt "ready": báo client đổi hiệu ứng chờ (lượt dựng còn lâu).
+      if (send && kind === 'collect' && call.args.build === true && ctx.readyBefore) send({ phase: 'card' })
+      return { response: { ok: true }, stop: true }
+    }
+    if (!READ_TOOL_NAMES.has(call.name)) return { response: { ok: false, error: `Không có tool "${call.name}".` } }
+    used.push(call.name)
+    const t0 = Date.now()
+    const response = await execReadTool(ctx.tools, call)
+    log.info('chat.tool', { node: kind, tool: call.name, round, ok: response.ok === true, ms: Date.now() - t0 })
+    return { response }
+  }
+
+  const parts = withFiles(prompt, ctx)
+  const res = await runToolLoop({
+    parts: typeof parts === 'string' ? [{ text: parts }] : parts,
+    tools: kind === 'qa'
+      ? [...READ_TOOLS, GUEST_LIST_TOOL, ...(ctx.handoff ? [] : [START_TOOL])]
+      : [...READ_TOOLS, REPLY_TOOL[kind], ...(canHandoff() ? [ANSWER_TOOL] : [])],
+    mode: kind === 'qa' ? 'AUTO' : 'ANY',
+    genCfg: { temperature: GEN_BASE.temperature, maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS },
+    keys,
+    log,
+    tag: 'chat',
+    maxRounds: AGENT_MAX_ROUNDS,
+    deadline: ctx.deadline,
+    roundTimeoutMs: CHAT_TIMEOUT_MS,
+    onText: kind === 'qa' && send ? (d) => send({ delta: d }) : undefined,
+    exec,
+  })
+  if (res.failed) return null
+
+  const base = { provider: 'gemini', finishReason: res.finishReason, usage: res.usage, rounds: res.rounds, tools: res.calls }
+  if (kind === 'qa') {
+    if (end.switchTo) return { ...base, result: { ...blankResult(''), switchTo: true }, chars: 0 }
+    const text = cleanAnswer(res.text)
+    if (!text) return null
+    auditAnswer(kind, text, used, ctx, log)
+    return { ...base, result: blankResult(text), chars: res.text.length }
+  }
+  if (end.handoff) return { ...base, result: { ...blankResult(''), handoff: true }, chars: 0 }
+  if (!end.reply) return null
+  const result = readResult(kind, end.reply, log, ctx)
+  if (!result) return null
+  auditAnswer(kind, result.text, used, ctx, log)
+  return { ...base, result, chars: JSON.stringify(end.reply).length }
 }
 // Dọn nhãn "XuXi:" và thứ model lỡ chèn thừa, rồi clamp. GIỮ LẠI markdown nhẹ
 // (**đậm**, "- ", "1.") — client tự render lấy, xem js/ai-assistant.js. Chỉ gạt hai
@@ -765,6 +903,8 @@ interface ChatResult {
   ask: string
   // Cờ chuyển tiếp: qa → collect, collect → build.
   switchTo: boolean
+  // collect/edit giao lượt này cho qa trả lời (answer_question) — cuộc chat vẫn ở tạo thiệp.
+  handoff: boolean
   build: boolean
   // Mục bắt buộc còn thiếu (lượt collect).
   missing: string[]
@@ -773,7 +913,7 @@ interface ChatResult {
 function blankResult(text: string): ChatResult {
   return {
     text, wantedCard: false, known: null, card: null, patch: null,
-    ready: false, ask: '', switchTo: false, build: false, missing: [],
+    ready: false, ask: '', switchTo: false, handoff: false, build: false, missing: [],
   }
 }
 
@@ -988,7 +1128,8 @@ function readResult(
 
   const prev = ctx.known
   // Không nêu lại tone/region thì giữ giá trị đã biết.
-  const tone = VALID_TONES.includes(String(obj.tone)) ? String(obj.tone) : prev?.tone ?? pickTone(obj.tone)
+  // Chưa ai chọn văn phong thì GIỮ rỗng (xem KnownCard); viết nội dung thì qua writeTone.
+  const tone = VALID_TONES.includes(String(obj.tone)) ? String(obj.tone) : prev?.tone ?? ''
   const region = VALID_REGIONS.includes(String(obj.region)) ? String(obj.region) : prev?.region ?? ''
   const delta = fieldsToObject(obj.fields)
   const merged = mergeFields(prev, delta)
@@ -996,7 +1137,7 @@ function readResult(
   out.ask = ASK_KINDS.includes(String(obj.ask ?? '')) ? String(obj.ask) : ''
 
   if (kind === 'collect') {
-    const clean = cleanCardObject({ fields: merged }, tone) as { fields?: Record<string, unknown> }
+    const clean = cleanCardObject({ fields: merged }, writeTone(tone)) as { fields?: Record<string, unknown> }
     const fields = clean.fields ?? {}
     const dropped = droppedKeys(delta, fields)
     if (dropped.length) log.warn('chat.field_dropped', { kind, keys: dropped })
@@ -1018,7 +1159,7 @@ function readResult(
   }
 
   if (kind === 'build') {
-    const clean = cleanCardObject({ ...obj, fields: merged }, tone)
+    const clean = cleanCardObject({ ...obj, fields: merged }, writeTone(tone))
     const fields = (clean.fields ?? {}) as Record<string, unknown>
     const dropped = droppedKeys(delta, fields)
     if (dropped.length) log.warn('chat.field_dropped', { kind, keys: dropped })
@@ -1029,7 +1170,7 @@ function readResult(
       log.warn('chat.card_incomplete', { missing, rawLen: JSON.stringify(obj).length })
       return out
     }
-    out.card = finishCard(clean, tone, region, log)
+    out.card = finishCard(clean, writeTone(tone), region, log)
     return out
   }
 
@@ -1043,7 +1184,7 @@ function readResult(
       timeline: pick('timeline'),
       fields: merged,
     },
-    tone,
+    writeTone(tone),
   )
   const fields = (clean.fields ?? {}) as Record<string, unknown>
   out.known = Object.keys(fields).length ? { tone, region, fields } : null
@@ -1055,16 +1196,18 @@ function readResult(
   if (hasValue(obj.story_quote)) patch.story_quote = true
   if (hasValue(obj.love_story)) patch.love_story = true
   if (hasValue(obj.timeline)) patch.timeline = true
-  else if (changed.some((k) => TIMELINE_KEYS.includes(k))) {
+  else if (changed.some((k) => TIMELINE_KEYS.includes(k)) && !ctx.form) {
     // Luật phụ thuộc (EDIT_RULES mục 3) bị bỏ qua: bảng thông tin một giờ, lịch trình
-    // một giờ. Dựng lại từ giờ đã thu — mất tiêu đề tự đặt nhưng không sai giờ.
+    // một giờ. Dựng lại từ giờ đã thu — mất tiêu đề tự đặt nhưng không sai giờ. KHÔNG làm vậy
+    // với thiệp đang mở ở form (ctx.form): khách có thể đã tự soạn lịch trình nhiều ngày,
+    // dựng lại từ mấy giờ lễ/tiệc là xoá mất phần đó.
     log.warn('chat.edit_timeline_missing', { changed })
     clean.timeline = timelineFromFields(fields, region)
     patch.timeline = true
   }
   // Chỉ hỏi chứ không sửa gì → không có thiệp mới.
   if (!changed.length && !patch.story_quote && !patch.love_story && !patch.timeline) return out
-  out.card = finishCard(clean, tone, region, log)
+  out.card = finishCard(clean, writeTone(tone), region, log)
   out.patch = patch
   return out
 }
@@ -1204,6 +1347,9 @@ interface StageOut {
   chars: number
   finishReason: string
   usage?: GeminiUsage
+  // Chỉ có ở node agent: số lượt gọi model + tool đã gọi.
+  rounds?: number
+  tools?: string[]
 }
 
 // Một lượt gọi model, stream chữ của "text" ra client. Lượt mang cờ chuyển tiếp thì
@@ -1380,6 +1526,8 @@ interface Answer {
   kind: Kind
   provider: string
   hops: number
+  // qa trả lời hộ collect/edit → client vẫn ở chế độ tạo thiệp.
+  handoff?: boolean
 }
 
 // Chạy loại prompt đầu tiên rồi đi tiếp theo cờ chuyển tiếp: qa → collect → build, chỉ
@@ -1388,16 +1536,32 @@ async function answer(first: Kind, ctx: Ctx, log: Logger, send: Send | null): Pr
   let kind = first
   let c = ctx
   for (let hop = 0; ; hop++) {
-    const prompt = buildPrompt(kind, c)
-    const out = send
-      ? await streamStage(kind, withFiles(prompt, c), c, getGeminiKeys(), log, send)
-      : await plainStage(kind, withFiles(prompt, c), c, log)
-    // Số token từng chặng — để so chi phí giữa các loại prompt.
+    const t0 = Date.now()
+    let out: StageOut | null = null
+    let promptChars = 0
+    if (AGENT_NODES.has(kind)) {
+      const ap = buildAgentPrompt(kind as AgentKind, c)
+      promptChars = ap.length
+      out = await agentStage(kind as AgentKind, ap, c, log, send)
+      if (!out) log.warn('chat.agent_fallback', { kind, hop })
+    }
+    if (!out) {
+      const prompt = buildPrompt(kind, c)
+      promptChars = prompt.length
+      out = send
+        ? await streamStage(kind, withFiles(prompt, c), c, getGeminiKeys(), log, send)
+        : await plainStage(kind, withFiles(prompt, c), c, log)
+    }
+    // Số token + thời gian từng chặng — để so chi phí giữa các loại prompt / đường cũ và agent.
     log.info('chat.stage', {
       kind,
       hop,
+      agent: out.rounds != null || undefined,
+      rounds: out.rounds,
+      tools: out.tools?.length ? out.tools : undefined,
+      ms: Date.now() - t0,
       provider: out.provider || undefined,
-      prompt_chars: prompt.length,
+      prompt_chars: promptChars,
       files: c.files.length || undefined,
       chars: out.chars,
       finish_reason: out.finishReason || undefined,
@@ -1406,10 +1570,21 @@ async function answer(first: Kind, ctx: Ctx, log: Logger, send: Send | null): Pr
       tok_output: out.usage?.output,
     })
     const r = out.result
-    const done = { result: r, kind, provider: out.provider, hops: hop }
+    const done: Answer = { result: r, kind, provider: out.provider, hops: hop, handoff: c.handoff }
     if (!r || hop >= 2) return done
+    // Trả lời hộ mà vẫn xin chuyển (đường cũ của qa không biết đang trả lời hộ) → đừng chuyển.
+    if (c.handoff && r.switchTo) {
+      r.switchTo = false
+      r.text = 'Mình đang cùng bạn làm thiệp đây — bạn cứ kể tiếp thông tin nhé.'
+      return done
+    }
     let next: Kind | null = null
-    if (kind === 'qa' && r.switchTo) next = 'collect'
+    // Đã có thiệp dựng trong cuộc chat (current + known) thì nhờ sửa là sang edit, không thu lại.
+    if (kind === 'qa' && r.switchTo) next = c.current && c.known ? 'edit' : 'collect'
+    if ((kind === 'collect' || kind === 'edit') && r.handoff) {
+      c = { ...c, handoff: true }
+      next = 'qa'
+    }
     if (kind === 'collect' && r.build) {
       if (r.missing.length) {
         log.warn('chat.build_incomplete', { missing: r.missing })
@@ -1436,7 +1611,7 @@ async function answer(first: Kind, ctx: Ctx, log: Logger, send: Send | null): Pr
     log.info('[Monitor] chat.chained', {
       from: kind,
       to: next,
-      reason: kind === 'qa' ? 'switch' : 'build',
+      reason: kind === 'qa' ? 'switch' : r.handoff ? 'answer_question' : 'build',
       first,
       hop: hop + 1,
       model_calls: hop + 2,
@@ -1452,7 +1627,7 @@ function metaOf(a: Answer): Record<string, unknown> {
   const text = r.wantedCard && !r.card ? CARD_FAILED_TEXT : r.text
   return {
     text,
-    mode: a.kind === 'qa' ? 'qa' : 'create',
+    mode: a.kind === 'qa' && !a.handoff ? 'qa' : 'create',
     known: r.known,
     card: r.card,
     patch: r.patch || undefined,
@@ -1510,6 +1685,7 @@ function buildStreamResponse(first: Kind, ctx: Ctx, origin: string | null, log: 
 // ── Handler ─────────────────────────────────────────────────────────────────
 
 Deno.serve(withAxiom('ai-chat', async (req, log) => {
+  const startedAt = Date.now()
   const origin = req.headers.get('origin')
 
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(origin) })
@@ -1529,10 +1705,11 @@ Deno.serve(withAxiom('ai-chat', async (req, log) => {
 
   // Xác thực TUỲ CHỌN: chỉ để chọn hạn mức, khách vãng lai vẫn hỏi được.
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-  let user: { id: string } | null = null
+  let user: { id: string; email: string | null } | null = null
   if (token) {
     const { data } = await admin.auth.getUser(token)
-    user = data?.user ?? null // anon key không trả user → coi như ẩn danh
+    // anon key không trả user → coi như ẩn danh
+    if (data?.user) user = { id: data.user.id, email: data.user.email ?? null }
   }
 
   let body: Record<string, unknown>
@@ -1560,12 +1737,23 @@ Deno.serve(withAxiom('ai-chat', async (req, log) => {
   })
   if (limited) return limited
 
+  const catalog = await catalogP
   const known = sanitizeKnown(body.card)
-  const current = sanitizeCurrent(body.current, known?.tone ?? pickTone(''))
+  const current = sanitizeCurrent(body.current, writeTone(known?.tone ?? ''))
   const first = pickKind(String(body.mode ?? ''), body.build === true, known, current)
   const ctx: Ctx = {
     msgs,
-    catalog: await catalogP,
+    catalog,
+    tools: {
+      db: admin,
+      user,
+      log,
+      catalog,
+      origin,
+      // Thiệp đang mở ở trang Thiết lập — CHƯA kiểm quyền, tool tự kiểm (tools.ts access()).
+      weddingId: UUID_RE.test(String(body.wedding_id ?? '')) ? String(body.wedding_id) : '',
+      refs: new Map(),
+    },
     known,
     media: sanitizeMedia(body.media),
     current,
@@ -1578,6 +1766,9 @@ Deno.serve(withAxiom('ai-chat', async (req, log) => {
       : msgs.some((m) => GUIDE_NOTE_RE.test(m.content.trim())),
     files: att.files,
     docs: att.docs,
+    deadline: startedAt + REQUEST_BUDGET_MS,
+    page: pageLabel(body.page),
+    form: body.form === true && !!known && !!current,
   }
 
   if (body.stream === true && getGeminiKeys().length) {
