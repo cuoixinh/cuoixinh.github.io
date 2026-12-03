@@ -28,6 +28,8 @@ const TEMPLATES_CACHE_URL = Deno.env.get('TEMPLATES_CACHE_URL') ?? ''
 
 export interface CatalogItem {
   name: string
+  // Tên thư mục mẫu (weddings.theme) — để đổi mẫu của một thiệp ra tên hiển thị.
+  theme: string
   price: number | null
   originalPrice: number | null
   description: string
@@ -86,6 +88,7 @@ async function catalogFromCdn(): Promise<CatalogItem[]> {
     if (!Array.isArray(data)) throw new Error('templates-cache shape')
     return data.map((t: any) => ({
       name: String(t?.name ?? t?.theme ?? ''),
+      theme: String(t?.theme ?? ''),
       price: t?.price ?? null,
       originalPrice: t?.originalPrice ?? null,
       description: String(t?.description ?? ''),
@@ -114,6 +117,7 @@ async function catalogFromDb(admin: ReturnType<typeof createDbClient>): Promise<
   )
   return (tRes.data ?? []).map((t: any) => ({
     name: String(t.display_name || t.template_name),
+    theme: String(t.template_name ?? ''),
     price: priceOf[t.template_name]?.price ?? null,
     originalPrice: priceOf[t.template_name]?.original_price ?? null,
     description: String(t.description ?? ''),

@@ -815,6 +815,10 @@ Pill cố định; khác nhau ở `variant` (`fill` · `outline` · `soft` · `g
   (mặc định hỏi đáp, tự chuyển sang tạo/sửa thiệp; collect/edit giao câu hỏi chen ngang cho qa qua
   tool `answer_question`). Bong bóng có ở mọi trang ứng dụng: trang mới thêm MỘT thẻ
   `js/xuxi-loader.js` sau `config.js` + `auth.js` — không thêm vào trang thiệp `public/themes/*`.
+  Tool HÀNH ĐỘNG (`show_button`, `propose_guests`, `set_palette`) không ghi DB, chỉ trả cho client
+  (meta `actions` / `guest_plan` / `palette`); thêm khách chỉ ghi khi khách bấm Xác nhận trên thẻ
+  (`js/ai-chat-guests.js` → `guest-handler`). **Trong chat không sửa / xoá khách và không xoá gì
+  cả** (khách trùng tên → AI dễ sửa nhầm người) — chỉ dẫn sang trang bằng `show_button`.
 - **Xưng hô đối lại theo khách:** `core/helpers/xung-ho-helper.js` (`CXXungHo`) tra danh xưng
   của link mời (Cô ↔ cháu, Anh ↔ em…) rồi điền câu khuôn `[data-cx-say="{Chao} ơi, {ta}…"]`.
   Mẫu nào dùng thì tự nạp + gọi `CXXungHo.apply()` trong `renderWedding`; thêm danh xưng

@@ -511,7 +511,13 @@ danh sách này, đừng chờ đợt rà sau.
       node `qa` (không có tool ghi), đã gỡ ký tự điều khiển + cắt ngắn + gắn nhãn "DỮ LIỆU", và lượt
       đã đọc nó không chuyển node được (`chat.switch_after_guest_list`). Đừng khai tool này cho
       collect/edit — ở đó `reply` ghi thẳng vào thiệp. Đã rà 2026-12-02: `list_my_weddings`,
-      `get_wedding_status`, `get_upgrade_quote`, `get_guest_list`.
+      `get_wedding_status`, `get_upgrade_quote`, `get_guest_list`. 2026-12-03: `get_wedding_info`
+      (chỉ chủ, số tài khoản chỉ 4 số cuối) + tool HÀNH ĐỘNG không ghi DB, chỉ để lại `env.out`
+      cho client: `show_button` (đường dẫn dựng ở server, client lọc lại bằng `safeHref` — chỉ
+      đường dẫn trong site, cấm `//` và `/\`), `propose_guests` (thẻ nháp; ghi CHỈ khi khách bấm
+      Xác nhận, qua `guest-handler` import nên quyền + trần + bỏ trùng giữ nguyên), `set_palette`
+      (chỉ trang Thiết lập, bị chặn trong lượt đã đọc `get_guest_list`). Trong chat KHÔNG có sửa /
+      xoá khách hay xoá gì khác — đừng thêm tool đó.
 - [ ] **Thêm host/miền mới** → khai vào `ALLOWED_ORIGINS` của **ba** function
       (`_shared/ai-provider.ts`, `wedding-admin`, `guest-handler`), `ALLOWED_BASE_URLS` của
       `payment-handler`, `ALLOWED_IMAGE_HOSTS` của `wedding-admin`, và `connect-src` của CSP

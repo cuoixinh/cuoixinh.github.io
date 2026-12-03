@@ -80,7 +80,7 @@
       { text: "Tạo thiệp với AI", act: "create" },
       "Thiệp có giá bao nhiêu vậy?",
       "Thiệp của mình đã thanh toán chưa?",
-      "Mình có thể dùng thử được không?",
+      "Thêm khách mời vào thiệp của mình",
     ],
   };
 
@@ -1572,6 +1572,150 @@
     scrollToEnd();
   }
 
+  // ── Nút dẫn đường · thẻ thêm khách · nhắc hạn (tool hành động của XuXi) ─────
+  // Server chỉ trả đường dẫn TƯƠNG ĐỐI trong site — lọc lại ở đây trước khi gắn vào nút.
+  // Cấm "//" và "/\" ở đầu — trình duyệt hiểu cả hai là link sang miền khác.
+  const safeHref = (h) => typeof h === "string" && /^\/(?![\/\\])[^\s\\]*$/.test(h);
+
+  function cleanActions(list) {
+    if (!Array.isArray(list)) return null;
+    const out = list
+      .filter((a) => a && safeHref(a.href) && typeof a.label === "string")
+      .slice(0, 3)
+      .map((a) => ({ label: a.label.slice(0, 40), href: a.href }));
+    return out.length ? out : null;
+  }
+
+  function addLinkButtons(col, actions) {
+    if (!col || !actions?.length) return;
+    const box = mk("div", "aichat-links");
+    actions.forEach((a) => {
+      const b = document.createElement("x-button");
+      b.setAttribute("variant", "soft");
+      b.setAttribute("size", "sm");
+      b.setAttribute("icon", "arrow-up-right");
+      b.setAttribute("data-href", a.href);
+      b.textContent = a.label;
+      box.appendChild(b);
+    });
+    colInsert(col, box);
+    scrollToEnd();
+  }
+
+  // Nạp một file của site đúng một lần (kèm ?v= như các loader) — thẻ thêm khách chỉ cần lúc có thẻ.
+  const loaded = {};
+  function loadScript(path) {
+    if (!loaded[path]) {
+      loaded[path] = new Promise((done, fail) => {
+        const s = document.createElement("script");
+        const v = typeof CX_VERSION === "string" ? "?v=" + encodeURIComponent(CX_VERSION) : "";
+        s.src = "/" + path + v;
+        s.onload = done;
+        s.onerror = () => {
+          delete loaded[path];
+          fail(new Error("Không tải được " + path));
+        };
+        document.body.appendChild(s);
+      });
+    }
+    return loaded[path];
+  }
+
+  // Thẻ xác nhận thêm khách (js/ai-chat-guests.js). `m` = lượt lịch sử mang thẻ — trạng thái
+  // (đã thêm / đã huỷ) ghi vào m.guestPlan.state để F5 vẽ lại đúng.
+  async function addGuestPlan(col, m) {
+    if (!col || !m?.guestPlan) return;
+    col.classList.add("is-wide");
+    const slot = mk("div");
+    colInsert(col, slot);
+    try {
+      if (!window.CXChatGuests) await loadScript("js/ai-chat-guests.js");
+      window.CXChatGuests.render(slot, m.guestPlan, {
+        save: saveHistory,
+        // Thêm xong: để lại dòng ghi chú cho XuXi biết ở lượt sau (khách hỏi tiếp "gửi link…").
+        done: (text) => {
+          history.push({ role: "user", content: text, at: Date.now(), note: true });
+          saveHistory();
+          addNote(text);
+        },
+        scroll: scrollToEnd,
+      });
+    } catch {
+      slot.replaceWith(mk("p", "aichat-note", "Chưa tải được thẻ thêm khách — bạn thử tải lại trang nhé."));
+    }
+    scrollToEnd();
+  }
+
+  // Danh mục bộ màu cho XuXi — chỉ trang Thiết lập (CX_PALETTES của card-palette-helper.js).
+  function paletteCatalog() {
+    if (!inSetup() || typeof CX_PALETTES === "undefined" || !Array.isArray(CX_PALETTES)) return null;
+    return CX_PALETTES.filter((p) => p && p.id && !p.hidden).map((p) => ({ id: p.id, name: p.name || p.id, tone: p.tone || "" }));
+  }
+
+  function currentPaletteId() {
+    return (typeof _themeSetting !== "undefined" && _themeSetting?.palette?.id) || "";
+  }
+
+  // Đổi bộ màu theo lời XuXi: đi đúng đường của ô chọn ở tab Giao diện (tự đánh dấu chưa lưu).
+  function applyPalette(id) {
+    if (!id || typeof window.onCardPaletteChange !== "function") return;
+    if (id !== "default" && !paletteCatalog()?.some((p) => p.id === id)) return;
+    window.onCardPaletteChange(id === "default" ? null : id);
+  }
+
+  // Nhắc hạn MỘT lần mỗi phiên khi mở chat: dùng thử / gói sắp hết, lượt xem miễn phí sắp hết.
+  // Không vào lịch sử (không gửi cho model), làm mới cuộc chat là mất — chỉ là lời nhắc.
+  const NUDGE_KEY = "cx_aichat_nudged";
+  const NUDGE_SOON_MS = 24 * 3600 * 1000;
+  const NUDGE_PLAN_DAYS = 7;
+  const NUDGE_VIEW_RATIO = 0.8;
+
+  function nudgeOf(w) {
+    const now = Date.now();
+    const name = [w.groom_name, w.bride_name].filter(Boolean).join(" & ") || "của bạn";
+    const left = (iso) => (iso ? new Date(iso).getTime() - now : NaN);
+    const date = (iso) => new Date(iso).toLocaleDateString("vi-VN");
+    let why = "";
+    if (!w.is_published) return null;
+    if (!w.plan) {
+      const t = left(w.expires_at);
+      const kind = w.free_side ? "gói Free" : "dùng thử";
+      if (t <= 0) why = `đã hết hạn ${kind}, khách mời không mở được nữa`;
+      else if (t < NUDGE_SOON_MS) why = `chỉ còn dưới 1 ngày ${kind}`;
+      else if (w.view_limit && w.view_count != null && w.view_count >= w.view_limit * NUDGE_VIEW_RATIO)
+        why = `đã dùng ${w.view_count}/${w.view_limit} lượt xem miễn phí`;
+    } else if (w.plan_expires_at) {
+      const t = left(w.plan_expires_at);
+      if (t <= 0) why = "đã hết hạn gói, khách mời không mở được nữa";
+      else if (t < NUDGE_PLAN_DAYS * 24 * 3600 * 1000) why = `gói sẽ hết hạn ngày ${date(w.plan_expires_at)}`;
+    }
+    if (!why) return null;
+    const href = typeof window.cxCheckoutUrl === "function"
+      ? window.cxCheckoutUrl({ id: w.id, theme: w.theme })
+      : `/checkout/?id=${encodeURIComponent(w.id)}&theme=${encodeURIComponent(w.theme || "")}`;
+    return { text: `Thiệp **${name}** ${why}.`, href };
+  }
+
+  async function nudge() {
+    if (sessionStorage.getItem(NUDGE_KEY) || !window.CXAuth?.isLoggedIn?.()) return;
+    sessionStorage.setItem(NUDGE_KEY, "1");
+    let list = [];
+    try {
+      list = await window.aiChatDAL.myWeddings();
+    } catch {
+      return; // chỉ là lời nhắc — hỏng thì thôi
+    }
+    const items = list.map(nudgeOf).filter(Boolean).slice(0, 2);
+    if (!items.length || !els || els.panel.hidden) return;
+    const text = "Nhắc nhẹ nè:\n" + items.map((n) => "- " + n.text).join("\n") +
+      "\nBạn thanh toán / gia hạn để khách mời vẫn mở được thiệp nhé.";
+    const bubble = addBubble("bot", text);
+    addLinkButtons(
+      bubble.parentElement,
+      items.map((n, i) => ({ label: items.length > 1 ? `Thanh toán thiệp ${i + 1}` : "Thanh toán", href: n.href })),
+    );
+  }
+
   // ── Ô chọn ảnh / nhạc / bản đồ / mẫu (js/ai-chat-media.js) ────────────────
   // Ba đường mở: model đặt `ask` ở câu trả lời, luồng dẫn sau khi thiệp dựng xong
   // (Tiếp tục / Bỏ qua mở ô kế tiếp, KHÔNG tốn lượt AI), và khách tự mở ở nút "+".
@@ -2170,6 +2314,8 @@
           ? addUserBubble(m.files ? m.text : m.content, m.files, m.at)
           : addBubble("bot", m.content, m.at);
         if (m.card) addCardAction(bubble.parentElement, m.card, m);
+        if (m.guestPlan) addGuestPlan(bubble.parentElement, m);
+        if (m.actions) addLinkButtons(bubble.parentElement, cleanActions(m.actions));
         if (showAsk(m, i)) addWidget(m.ask, bubble.parentElement, m.guided);
       }
       if (m.failed) addFailure(m, i === lastIdx);
@@ -2485,6 +2631,8 @@
         build: opts.build === true,
         mode,
         form: !!snap,
+        palettes: paletteCatalog(),
+        palette: currentPaletteId(),
         // Gửi cả ở hỏi đáp: khách đã có thiệp mà nói "sửa giờ lễ" thì server chuyển thẳng
         // sang sửa thiệp (edit) chứ không thu thập lại từ đầu.
         current: snap ? snap.current : currentCard(),
@@ -2563,12 +2711,18 @@
         window.cxApplyAiCard(res.card, res.patch);
         entry.applied = true;
       }
+      if (res.palette) applyPalette(res.palette);
+      const actions = cleanActions(res.actions);
+      if (actions) entry.actions = actions;
+      if (res.guestPlan?.rows?.length) entry.guestPlan = res.guestPlan;
       history.push(entry);
       saveHistory();
       if (res.card && !autoApply) {
         addCardAction(bubble.parentElement, res.card, entry);
         if (!inSetup()) stashDraft(res.card);
       }
+      if (entry.guestPlan) addGuestPlan(bubble.parentElement, entry);
+      if (actions) addLinkButtons(bubble.parentElement, actions);
       if (kind) addWidget(kind, bubble.parentElement, true);
     } catch (e) {
       typing.remove();
@@ -2616,6 +2770,7 @@
     syncViewport();
     scrollToEnd();
     if (!o?.noIntro) ensureIntro();
+    nudge();
   }
 
   function close() {
@@ -2955,6 +3110,8 @@
       if (speak) toggleSpeak(speak);
       const copy = e.target.closest("[data-copy]");
       if (copy) copyMsg(copy);
+      const go = e.target.closest("[data-href]");
+      if (go && safeHref(go.dataset.href)) location.href = go.dataset.href;
       const btn = e.target.closest("[data-card-open]");
       const holder = btn?.closest(".aichat-col, .aichat-row");
       if (btn && !btn.disabled) useCard(holder?._cxCard, holder?._cxEntry);
