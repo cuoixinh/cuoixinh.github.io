@@ -44,12 +44,12 @@
 
     <!-- ═══ Màn bìa: ảnh phong bì niêm sáp kèm hoa, lời mời bên dưới ═══ -->
     <div id="cover-screen" class="fixed inset-0 z-50 flex justify-center items-center md:py-5">
-      <!-- Bấm vào đâu trên bìa cũng mở thiệp: phong bì nhấc lên rồi openInvitation(). -->
+      <!-- Bấm vào đâu trên bìa cũng mở thiệp: dvOpenCover (index.js) chạy cảnh mở phong bì rồi openInvitation(). -->
       <div
         class="dv-cover relative w-full max-w-[430px] cx-screen-h md:min-h-[932px] overflow-hidden md:rounded-[40px]"
         role="button"
         aria-label="Mở thiệp"
-        onclick="this.classList.add('is-opening'); openInvitation()"
+        onclick="dvOpenCover(this)"
       >
         <div class="dv-kicker cx-h">We're getting married!</div>
         <div class="dv-names dv-s cx-h">
@@ -66,7 +66,18 @@
             height="912"
             fetchpriority="high"
           />
-          <span class="dv-cv-mono" data-dv-mono></span>
+          <!-- Lớp mở phong bì (theme.css): thân không dấu sáp · lòng phong bì · mặt trong nắp đã lật · ảnh rút ra · nắp kèm dấu sáp. -->
+          <div class="dv-cv-body" aria-hidden="true"></div>
+          <div class="dv-cv-in" aria-hidden="true"></div>
+          <div class="dv-cv-back" aria-hidden="true"></div>
+          <div class="dv-cv-card" aria-hidden="true">
+            <div class="dv-cv-pola">
+              <img id="dv-cv-photo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />
+            </div>
+          </div>
+          <div class="dv-cv-flap" aria-hidden="true">
+            <span class="dv-cv-mono" data-dv-mono></span>
+          </div>
         </div>
 
         <div data-cx-invite class="cx-t dv-caps text-[12px]">Trân trọng kính mời</div>
