@@ -1008,7 +1008,7 @@ body {
 /* ── Album cắt dán ─────────────────────────────────────────────────────────
    Hàng đầu: lời dẫn chiếm nửa trái, ảnh đầu đứng nghiêng ở nửa phải. Dưới đó ảnh to ảnh bé chồng chéo,
    toạ độ do renderGallery (index.js) đặt theo cqw — .rl-album là container nên 1cqw = 1% bề ngang album.
-   Mép ảnh mờ dần (mask chỉ dùng kênh alpha) để chỗ chồng hoà vào nhau; ảnh sau đè ảnh trước. */
+   Ảnh sau đè ảnh trước. */
 .rl-album {
   container-type: inline-size;
   padding: 48px 16px 24px;
@@ -1059,17 +1059,14 @@ body {
 .rl-gallery .rl-gal {
   position: absolute;
 }
+/* Ảnh in: viền trắng mỏng + bóng đổ để chỗ chồng tách lớp rõ. */
 .rl-gal {
+  padding: 5px;
+  background: rgb(var(--cx-panel-rgb));
+  box-shadow:
+    0 1px 2px rgb(var(--cx-shadow-rgb) / 0.18),
+    0 12px 24px -8px rgb(var(--cx-shadow-rgb) / 0.38);
   cursor: pointer;
-  /* Mờ đều bốn cạnh: dải ngang giao dải dọc (intersect; WebKit gọi là source-in). */
-  -webkit-mask-image:
-    linear-gradient(90deg, transparent 0, #000 12%, #000 88%, transparent 100%),
-    linear-gradient(180deg, transparent 0, #000 11%, #000 89%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(90deg, transparent 0, #000 12%, #000 88%, transparent 100%),
-    linear-gradient(180deg, transparent 0, #000 11%, #000 89%, transparent 100%);
-  mask-composite: intersect;
 }
 .rl-gal img {
   display: block;
