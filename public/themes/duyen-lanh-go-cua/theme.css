@@ -1793,9 +1793,15 @@ body {
   transition-delay: 0.15s;
 }
 
-/* Hàng hai bên vào lệch nhịp: nhà gái sau nhà trai; giờ → ngày giữa → năm. */
-#section-family .dl-house + .dl-house.dl-uv {
+/* Hàng hai bên vào lệch nhịp: nhà đứng sau vào sau (thiệp nhà gái đảo order → cờ .dl-bride-first);
+   giờ → ngày giữa → năm. */
+#section-family .dl-house + .dl-house.dl-uv,
+#section-family .dl-bride-first .dl-house.dl-uv {
   transition-delay: 0.15s;
+}
+
+#section-family .dl-bride-first .dl-house + .dl-house.dl-uv {
+  transition-delay: 0s;
 }
 
 .dl-when3-mid.dl-uv {
