@@ -708,7 +708,7 @@ body {
 .rl-duo-role {
   margin-top: 8px;
   font-family: "WaitingOnTheBridge", cursive;
-  font-size: 30px;
+  font-size: 24px;
   line-height: 1.1;
   color: rgb(var(--cx-body-rgb));
 }
