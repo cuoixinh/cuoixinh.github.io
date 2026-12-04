@@ -279,10 +279,6 @@ body {
 .rl-pp {
   fill: rgb(var(--rl-wine-rgb));
 }
-.rl-pp-grain {
-  fill: rgb(var(--rl-wine-rgb));
-  opacity: 0.22;
-}
 .rl-pp-edge {
   fill: none;
   stroke: rgb(var(--cx-on-image-rgb) / 0.22);
