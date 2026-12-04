@@ -704,11 +704,11 @@ body {
   height: 100%;
   object-fit: cover;
 }
-/* Nhãn chú rể / cô dâu: nét bút ký mảnh (Ephesis), khác chữ viết tay của tên đôi. */
+/* Nhãn chú rể / cô dâu: nét bút ký mảnh (WaitingOnTheBridge), khác chữ viết tay của tên đôi. */
 .rl-duo-role {
   margin-top: 8px;
-  font-family: "Ephesis", cursive;
-  font-size: 28px;
+  font-family: "WaitingOnTheBridge", cursive;
+  font-size: 30px;
   line-height: 1.1;
   color: rgb(var(--cx-body-rgb));
 }
