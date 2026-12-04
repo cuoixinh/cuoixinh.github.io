@@ -758,9 +758,13 @@ body {
   min-width: 0;
 }
 
+/* "Chú rể · <tên>": tên bị styles/_common.css ép font hệ thống (thông tin chuyển khoản), nên nhãn
+   theo đúng font đó để cả dòng một kiểu chữ. */
 .dl-label {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 15px;
-  font-style: italic;
+  font-style: normal;
+  font-weight: 300;
   color: rgb(var(--dl-wine-ink-rgb));
 }
 

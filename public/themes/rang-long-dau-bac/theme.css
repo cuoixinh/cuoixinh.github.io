@@ -279,10 +279,6 @@ body {
 .rl-pp {
   fill: rgb(var(--rl-wine-rgb));
 }
-.rl-pp-grain {
-  fill: rgb(var(--rl-wine-rgb));
-  opacity: 0.22;
-}
 .rl-pp-edge {
   fill: none;
   stroke: rgb(var(--cx-on-image-rgb) / 0.22);
@@ -418,11 +414,13 @@ body {
   inset: 0;
 }
 /* Các lớp giấy là SVG (index.js _PAPER): thân sau có lót hoa văn, túi trước bốn mảnh gấp, nắp hai mặt. */
+/* Bóng phong bì: một lớp sát mép (giấy nằm trên mặt bàn) + một lớp loang rộng lệch xuống dưới. */
 .rl-cv-back {
   border-radius: 2px;
   box-shadow:
-    0 2px 3px rgb(var(--cx-shadow-rgb) / 0.18),
-    0 18px 36px -8px rgb(var(--cx-shadow-rgb) / 0.32);
+    0 1px 2px rgb(var(--cx-shadow-rgb) / 0.3),
+    0 8px 14px -4px rgb(var(--cx-shadow-rgb) / 0.3),
+    0 28px 44px -10px rgb(var(--cx-shadow-rgb) / 0.48);
 }
 .rl-cv-front {
   z-index: 2;
@@ -441,6 +439,7 @@ body {
 }
 .rl-cv-face--in {
   transform: rotateX(180deg);
+  filter: drop-shadow(0 6px 8px rgb(var(--cx-shadow-rgb) / 0.3));
 }
 .rl-cv-mono {
   z-index: 4;
@@ -661,8 +660,9 @@ body {
 }
 
 /* ── Phong bì mở nắp + hai polaroid ───────────────────────────────────── */
+/* overflow: hidden để hoa tràn mép không đẩy ngang trang — lề đáy phải đủ cho bóng phong bì loang hết. */
 .rl-envsec {
-  padding: 64px 0 24px;
+  padding: 64px 0 64px;
   overflow: hidden;
 }
 .rl-env {
@@ -678,6 +678,7 @@ body {
   right: 0;
   top: 40px;
   height: 140px;
+  filter: drop-shadow(0 6px 12px rgb(var(--cx-shadow-rgb) / 0.32)) drop-shadow(0 1px 2px rgb(var(--cx-shadow-rgb) / 0.25));
 }
 .rl-env-back {
   position: absolute;
@@ -687,8 +688,9 @@ body {
   bottom: 0;
   border-radius: 0 0 2px 2px;
   box-shadow:
-    0 2px 3px rgb(var(--cx-shadow-rgb) / 0.18),
-    0 20px 40px -10px rgb(var(--cx-shadow-rgb) / 0.34);
+    0 1px 2px rgb(var(--cx-shadow-rgb) / 0.3),
+    0 8px 14px -4px rgb(var(--cx-shadow-rgb) / 0.3),
+    0 30px 46px -10px rgb(var(--cx-shadow-rgb) / 0.48);
 }
 .rl-env-polas {
   position: absolute;
@@ -766,7 +768,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 24px 24px 40px;
+  padding: 8px 24px 40px;
 }
 .rl-count-title {
   font-size: 17px;
