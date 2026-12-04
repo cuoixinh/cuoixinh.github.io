@@ -976,6 +976,13 @@ body {
   gap: 16px;
   padding: 40px 16px 48px;
 }
+/* Gấp: chờ khách bấm nút "Gửi quà mừng cưới" (index.js rlGoGift); mở ra thì hiện dần tại chỗ. */
+.rl-gift.is-closed {
+  display: none;
+}
+.rl-gift {
+  animation: cx-rl-rise 0.8s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
 .rl-gift-title {
   font-size: 36px;
   line-height: 1.3;

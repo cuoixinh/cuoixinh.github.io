@@ -135,6 +135,8 @@
     // --- Quà mừng cưới ---
     renderQRCodes(w);
     cxToggle("section-gift", giftOn);
+    // QR chỉ lộ khi khách bấm nút quà; khung xem của trang Thiết lập (bỏ qua bìa) thì mở sẵn để chủ thiệp thấy.
+    _giftOpen(_cxSkipCover());
 
     // --- Lời cảm ơn ---
     const [fa, fb] = cxCouple(w.groom_name, w.bride_name);
@@ -163,9 +165,17 @@
     setTimeout(() => window.openInvitation(), _OPEN_MS);
   };
 
-  // Nút "Gửi quà mừng cưới": cuộn tới mục quà (trang thiệp cuộn ở window, khung lồng thì tự tìm).
+  // Nút "Gửi quà mừng cưới": bấm lần đầu mở mục QR (ngay chỗ cũ) rồi cuộn tới, bấm lại thì gấp vào.
+  function _giftOpen(on) {
+    document.getElementById("section-gift")?.classList.toggle("is-closed", !on);
+    document.getElementById("rl-gift-cta")?.setAttribute("aria-expanded", String(on));
+  }
   window.rlGoGift = function () {
-    document.getElementById("section-gift")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const sec = document.getElementById("section-gift");
+    if (!sec) return;
+    const open = sec.classList.contains("is-closed");
+    _giftOpen(open);
+    if (open) requestAnimationFrame(() => sec.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
   // Xác nhận tham dự qua helper chung, rồi đổi lời cảm ơn của helper sang xưng "mình / tụi mình" — "bạn" cho hợp giọng mẫu.
