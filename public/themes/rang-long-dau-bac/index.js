@@ -216,8 +216,8 @@
   // Hiệu ứng khi cuộn tới, phối nhiều kiểu để không lặp: tiêu đề/nhãn NGẮN giãn chữ từ khít ra chuẩn
   // ("track" — chỉ dùng cho dòng không tự xuống hàng, giãn chữ ở đoạn dài làm số dòng đổi giữa chừng);
   // đoạn văn bay từ mép trái/phải vào ("fly-l"/"fly-r", hai cột nhà trai–nhà gái bay ngược chiều, thẻ tiệc
-  // đảo chiều so với thẻ lễ); chữ viết tay hiện từ nhoè ("blur"); khối trồi lên ("rise"); album: ảnh vòm
-  // nở ra, cặp ảnh nhỏ bay từ hai bên; phong bì gắn is-on để hai polaroid rút lên khỏi túi.
+  // đảo chiều so với thẻ lễ); chữ viết tay hiện từ nhoè ("blur"); khối trồi lên ("rise"); album: ảnh cắt
+  // dán bay vào theo phía nó nằm, ảnh nhỏ bên phải nở ra; phong bì gắn is-on để hai polaroid rút lên khỏi túi.
   // Phần tử vào khung nhìn cùng lượt chạy nối tiếp theo thứ tự trên thiệp.
   const _MOTION = [
     [
@@ -227,16 +227,17 @@
     [
       "fly-l",
       ".rl-invite-lead, .rl-parent-col:first-child .rl-parent, .rl-ev-time, .rl-ev-addr, .rl-rsvp-lead, .rl-foot-names, " +
-        "#gallery-grid .rl-gal:nth-child(3n+2)",
+        "#gallery-grid .rl-gal:nth-child(2n)",
     ],
     [
       "fly-r",
-      ".rl-parent-col:last-child .rl-parent, .rl-ev-lunar, .rl-album-lead, .rl-foot-text, #gallery-grid .rl-gal:nth-child(3n)",
+      ".rl-parent-col:last-child .rl-parent, .rl-ev-lunar, .rl-foot-text, .rl-album-pic .rl-gal, " +
+        "#gallery-grid .rl-gal:nth-child(4n+1)",
     ],
-    ["blur", ".rl-ev-venue, .rl-album-title, .rl-foot-thanks"],
+    ["blur", ".rl-ev-venue, .rl-album-title, .rl-album-lead, .rl-foot-thanks"],
     // Hai nút xác nhận KHÔNG vào đây: theme-boot gắn .btn-idle (animation lặp vô hạn) lên chúng.
     ["rise", ".rl-count-cell, .rl-duo-card, .rl-card, .rl-ev-map, #rl-gift-cta, .rl-gift-card, .rl-foot-calla"],
-    ["zoom", "#gallery-grid .rl-gal:nth-child(3n+1), #section-save"],
+    ["zoom", "#gallery-grid .rl-gal:nth-child(4n+3), #section-save"],
     ["on", ".rl-env"],
   ];
   let _motionOn = false;
@@ -377,9 +378,20 @@
   }
 
   // Album hai cột ảnh đứng; số ảnh lẻ thì tấm cuối nằm giữa. Chỉ số lightbox giữ đúng thứ tự album.
+  // Album cắt dán: ảnh đầu đứng cạnh lời dẫn (nửa phải), còn lại xếp chồng chéo theo khuôn 4 ảnh lặp lại
+  // (phải – trái to – phải nhỏ – trái), mỗi tấm nghiêng nhẹ. Toạ độ tính theo bề ngang album (cqw — .rl-album
+  // là container) nên mọi khổ màn giữ đúng bố cục: [trái %, trên cqw, rộng %, cao/rộng, góc nghiêng].
+  const _COLLAGE = [
+    [48, 0, 52, 1.25, 2.5],
+    [0, 28, 60, 1.25, -2],
+    [42, 62, 50, 1, 3],
+    [4, 84, 54, 1.333, -1.5],
+  ];
+  const _COLLAGE_STEP = 124;
   function renderGallery(images, focalPoints) {
     const grid = document.getElementById("gallery-grid");
-    if (!grid) return;
+    const pic = document.getElementById("rl-album-pic");
+    if (!grid || !pic) return;
     const urls = images?.length
       ? images.map(getImageUrl)
       : Array(6)
@@ -387,15 +399,27 @@
           .map(() => createPlaceholderSVG("Chưa có ảnh"));
     lightboxImages.length = 0;
     lightboxImages.push(...urls);
-    grid.innerHTML = "";
-    urls.forEach((url, i) => {
+    const cell = (url, i) => {
       const fp = focalPoints?.[images?.[i]];
-      const cell = document.createElement("div");
-      cell.className = "rl-gal";
-      cell.innerHTML = `<img src="${cxImgSrc(url)}" alt="" loading="lazy" style="object-position:${cxFocal(fp)}">`;
-      cell.addEventListener("click", () => openLightbox(i));
-      grid.appendChild(cell);
+      const el = document.createElement("div");
+      el.className = "rl-gal";
+      el.innerHTML = `<img src="${cxImgSrc(url)}" alt="" loading="lazy" style="object-position:${cxFocal(fp)}">`;
+      el.addEventListener("click", () => openLightbox(i));
+      return el;
+    };
+    pic.innerHTML = "";
+    grid.innerHTML = "";
+    if (urls[0]) pic.appendChild(cell(urls[0], 0));
+    let bottom = 0;
+    urls.slice(1).forEach((url, k) => {
+      const [x, y, w, r, rot] = _COLLAGE[k % _COLLAGE.length];
+      const top = Math.floor(k / _COLLAGE.length) * _COLLAGE_STEP + y;
+      const el = cell(url, k + 1);
+      el.style.cssText = `left:${x}%;top:${top}cqw;width:${w}%;aspect-ratio:1/${r};rotate:${rot}deg`;
+      grid.appendChild(el);
+      bottom = Math.max(bottom, top + w * r);
     });
+    grid.style.height = bottom ? `${f(bottom + 4)}cqw` : "0";
   }
 
   // ── Khung hoa văn của thẻ lễ/tiệc: bốn góc dây leo mảnh, màu qua token --cx-line ──
