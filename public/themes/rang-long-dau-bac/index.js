@@ -417,18 +417,19 @@
     };
   }
 
-  // ── Giấy phong bì: thân, túi bốn mảnh gấp, nắp — giấy đỏ rượu (--rl-wine) giấy mỹ thuật sần, sáng chéo từ
+  // ── Giấy phong bì: thân, túi bốn mảnh gấp, nắp — giấy đỏ rượu (--rl-wine) vân lanh, sáng chéo từ
   // trên trái, mép giấy bắt sáng, bóng đổ mềm; mặt trong lót giấy hoa văn. Lớp nào vẽ vào [data-rl-paper].
   function _paperDefs() {
     return (
       "<defs>" +
-      // Giấy sần: mặt gồ ghề ngẫu nhiên chiếu sáng nghiêng (trên-trái), nhân vào màu giấy — chỗ gồ sáng,
-      // chỗ lõm tối; ánh sáng phẳng ≈ 1 nên tông giấy giữ nguyên.
+      // Giấy vân lanh: hai lớp sợi mảnh (ngang + dọc) dệt chéo nhau, nhân nhẹ vào màu giấy (trung bình ≈ 1
+      // nên tông giấy giữ nguyên) — chỉ thấy rõ khi nhìn gần, như giấy phong bì linen.
       `<filter id="${P}tx" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">` +
-      `<feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="3" seed="3" stitchTiles="stitch" result="n"/>` +
-      `<feDiffuseLighting in="n" surfaceScale="1.1" diffuseConstant="1" lighting-color="#fff" result="l">` +
-      `<feDistantLight azimuth="225" elevation="58"/></feDiffuseLighting>` +
-      `<feComposite in="SourceGraphic" in2="l" operator="arithmetic" k1="1.18" k2="0" k3="0" k4="0" result="m"/>` +
+      `<feTurbulence type="fractalNoise" baseFrequency="0.012 0.9" numOctaves="2" seed="3" stitchTiles="stitch" result="h"/>` +
+      `<feTurbulence type="fractalNoise" baseFrequency="0.9 0.012" numOctaves="2" seed="7" stitchTiles="stitch" result="v"/>` +
+      `<feComposite in="h" in2="v" operator="arithmetic" k2="0.5" k3="0.5" result="w"/>` +
+      `<feColorMatrix in="w" values="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1" result="g"/>` +
+      `<feComposite in="SourceGraphic" in2="g" operator="arithmetic" k1="0.36" k2="0.82" result="m"/>` +
       `<feComposite in="m" in2="SourceAlpha" operator="in"/></filter>` +
       `<filter id="${P}sd" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow class="rl-pp-sd" dx="0" dy="2" stdDeviation="2.2"/></filter>` +
       `<filter id="${P}su" x="-10%" y="-30%" width="120%" height="140%"><feDropShadow class="rl-pp-su" dx="0" dy="-1.2" stdDeviation="1.6"/></filter>` +
