@@ -168,6 +168,17 @@
     document.getElementById("section-gift")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  // Xác nhận tham dự qua helper chung, rồi đổi lời cảm ơn của helper sang xưng "mình" — "bạn" cho hợp giọng mẫu.
+  const _RL_ATTEND_MSG = {
+    "Cảm ơn bạn! Chúng tôi rất mong được gặp bạn 🌸": "Cảm ơn bạn! Mình rất mong được gặp bạn 🌸",
+    "Cảm ơn bạn đã phản hồi. Chúc bạn nhiều sức khỏe!": "Cảm ơn bạn đã báo cho mình. Chúc bạn thật nhiều sức khỏe!",
+  };
+  window.rlAttend = async function (yes) {
+    await confirmAttend(yes);
+    const m = document.getElementById("attend-msg");
+    if (m && _RL_ATTEND_MSG[m.textContent]) m.textContent = _RL_ATTEND_MSG[m.textContent];
+  };
+
   // Đếm ngược tới giờ lễ; qua giờ thì đứng ở 00. Một đồng hồ duy nhất dù renderWedding chạy lại.
   let _cdTimer = 0;
   function _countdown(dateStr, timeStr) {
