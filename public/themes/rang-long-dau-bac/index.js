@@ -379,15 +379,15 @@
 
   // Album hai cột ảnh đứng; số ảnh lẻ thì tấm cuối nằm giữa. Chỉ số lightbox giữ đúng thứ tự album.
   // Album cắt dán: ảnh đầu đứng cạnh lời dẫn (nửa phải), còn lại xếp chồng chéo theo khuôn 4 ảnh lặp lại
-  // (phải – trái to – phải nhỏ – trái), mỗi tấm nghiêng nhẹ. Toạ độ tính theo bề ngang album (cqw — .rl-album
+  // (phải – trái to – phải nhỏ – trái), mỗi tấm chỉ gối lên tấm cạnh một góc. Toạ độ tính theo bề ngang album (cqw — .rl-album
   // là container) nên mọi khổ màn giữ đúng bố cục: [trái %, trên cqw, rộng %, cao/rộng, góc nghiêng].
   const _COLLAGE = [
-    [48, 0, 52, 1.25, 2.5],
-    [0, 28, 60, 1.25, -2],
-    [42, 62, 50, 1, 3],
-    [4, 84, 54, 1.333, -1.5],
+    [48, 0, 52, 1.25, 0],
+    [0, 40, 58, 1.25, 0],
+    [52, 76, 48, 1, 0],
+    [6, 118, 54, 1.25, 0],
   ];
-  const _COLLAGE_STEP = 124;
+  const _COLLAGE_STEP = 172;
   function renderGallery(images, focalPoints) {
     const grid = document.getElementById("gallery-grid");
     const pic = document.getElementById("rl-album-pic");

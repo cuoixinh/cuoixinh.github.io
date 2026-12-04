@@ -1006,7 +1006,7 @@ body {
 }
 
 /* ── Album cắt dán ─────────────────────────────────────────────────────────
-   Hàng đầu: lời dẫn chiếm nửa trái, ảnh đầu đứng nghiêng ở nửa phải. Dưới đó ảnh to ảnh bé chồng chéo,
+   Hàng đầu: lời dẫn chiếm nửa trái, ảnh đầu đứng ở nửa phải. Dưới đó ảnh to ảnh bé so le, gối nhau một góc,
    toạ độ do renderGallery (index.js) đặt theo cqw — .rl-album là container nên 1cqw = 1% bề ngang album.
    Ảnh sau đè ảnh trước. */
 .rl-album {
@@ -1049,12 +1049,11 @@ body {
 }
 .rl-album-pic .rl-gal {
   aspect-ratio: 2 / 3;
-  rotate: 3deg;
 }
 /* Kéo lên gối vào ảnh đầu ở nửa phải (ảnh đầu khuôn cắt dán nằm từ 48% sang phải, không đè chữ). */
 .rl-gallery {
   position: relative;
-  margin-top: -72px;
+  margin-top: -48px;
 }
 .rl-gallery .rl-gal {
   position: absolute;
