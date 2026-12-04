@@ -382,12 +382,12 @@
   // (phải – trái to – phải nhỏ – trái), mỗi tấm chỉ gối lên tấm cạnh một góc. Toạ độ tính theo bề ngang album (cqw — .rl-album
   // là container) nên mọi khổ màn giữ đúng bố cục: [trái %, trên cqw, rộng %, cao/rộng, góc nghiêng].
   const _COLLAGE = [
-    [48, 0, 52, 1.25, 0],
-    [0, 40, 58, 1.25, 0],
-    [52, 76, 48, 1, 0],
-    [6, 118, 54, 1.25, 0],
+    [50, 0, 50, 1.25, 0],
+    [0, 22, 54, 1.25, 0],
+    [48, 58, 52, 1.25, 0],
+    [0, 86, 52, 1.25, 0],
   ];
-  const _COLLAGE_STEP = 172;
+  const _COLLAGE_STEP = 120;
   function renderGallery(images, focalPoints) {
     const grid = document.getElementById("gallery-grid");
     const pic = document.getElementById("rl-album-pic");
@@ -419,7 +419,7 @@
       grid.appendChild(el);
       bottom = Math.max(bottom, top + w * r);
     });
-    grid.style.height = bottom ? `${f(bottom + 4)}cqw` : "0";
+    grid.style.height = bottom ? `${f(bottom + 2)}cqw` : "0";
   }
 
   // ── Khung hoa văn của thẻ lễ/tiệc: bốn góc dây leo mảnh, màu qua token --cx-line ──
