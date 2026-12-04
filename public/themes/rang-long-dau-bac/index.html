@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Cưới Xinh — Răng Long Đầu Bạc</title>
+    <!-- Thiệp THẬT (URL có ?slug=) không lên kết quả tìm kiếm; bản MẪU (không slug) thì vẫn cho. -->
+    <script>
+      (function () {
+        if (!new URLSearchParams(location.search).has("slug")) return;
+        const m = document.createElement("meta");
+        m.name = "robots";
+        m.content = "noindex,nofollow";
+        document.head.appendChild(m);
+      })();
+    </script>
+    <link rel="icon" type="image/png" href="../../../assets/icons/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+Display:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../../styles/themes.css" />
+    <link rel="stylesheet" href="theme.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js" integrity="sha384-S3wQ/l0OsbJoFeJC81UIr3JOlx/OzNJpRt1bV+yhpWQxPAahfpQtpxBSfn+Isslc" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/lucide@1.26.0/dist/umd/lucide.min.js" integrity="sha384-8/6sFI5UzGbr1Dgef7WSZvE4UemcVc/jyaQNsM+MilmnHQ9sce/pRv86XXj5Cg5m" crossorigin="anonymous"></script>
+    <!-- lucide không tự chạy: quét một lượt khi DOM sẵn sàng; markup chèn sau phải tự gọi createIcons. -->
+    <script>
+      document.addEventListener("DOMContentLoaded", () => window.lucide?.createIcons());
+    </script>
+    <script src="../../../core/x-button.js"></script>
+    <script src="../../../core/components/music-player.js"></script>
+    <script src="../../../core/helpers/no-zoom.js"></script>
+    <script src="../../../core/helpers/no-inspect.js"></script>
+  </head>
+
+  <body class="cx-screen-h flex justify-center items-start md:py-5">
+    <!-- Trình phát nhạc: con ĐẦU TIÊN của <body> (bong bóng thu gọn là position:fixed). -->
+    <div id="cx-music-mount"></div>
+
+    <!-- ═══ Màn bìa: tên viết tay, ngày cưới, phong bì đỏ rượu niêm chữ lồng, cành loa kèn tím ═══ -->
+    <div id="cover-screen" class="fixed inset-0 z-50 flex justify-center items-center md:py-5">
+      <!-- Bấm vào đâu trên bìa cũng mở thiệp: rlOpenCover (index.js) chạy cảnh mở phong bì rồi openInvitation(). -->
+      <div
+        class="rl-cover relative w-full max-w-[430px] cx-screen-h md:min-h-[932px] overflow-hidden md:rounded-[40px]"
+        role="button"
+        aria-label="Mở thiệp"
+        onclick="rlOpenCover(this)"
+      >
+        <div class="rl-cv-names rl-s cx-h">
+          <span id="cover-groom-name">----------</span>
+          <span class="rl-amp">&amp;</span>
+          <span id="cover-bride-name">----------</span>
+        </div>
+        <div class="rl-cv-date cx-t" id="rl-cover-date">--.--.----</div>
+
+        <div class="rl-cv-env">
+          <div class="rl-cv-back" data-rl-paper="cv-back" aria-hidden="true"></div>
+          <div class="rl-cv-card" aria-hidden="true">
+            <img id="rl-cv-photo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />
+          </div>
+          <div class="rl-cv-front" data-rl-paper="cv-front" aria-hidden="true"></div>
+          <div class="rl-cv-flap" aria-hidden="true">
+            <div class="rl-cv-face" data-rl-paper="cv-flap"></div>
+            <div class="rl-cv-face rl-cv-face--in" data-rl-paper="cv-flap-in"></div>
+          </div>
+          <div class="rl-mono rl-cv-mono" data-rl-mono aria-hidden="true"></div>
+          <div class="rl-flower rl-cv-calla" data-rl-flower="calla"></div>
+        </div>
+
+        <!-- Lời mời đích danh: chỉ hiện khi mở bằng link riêng của khách. -->
+        <div class="rl-cv-guest">
+          <div data-cx-invite class="cx-t rl-caps">Thân mời</div>
+          <div class="rl-s cx-h" id="cover-guest-name">Bạn</div>
+        </div>
+
+        <div class="rl-cv-hint cx-t">Nhấp để mở thiệp...</div>
+      </div>
+    </div>
+
+    <!-- ═══ THÂN THIỆP — #main-card + ĐÚNG MỘT thẻ con flex-column ═══ -->
+    <div
+      id="main-card"
+      class="relative w-full max-w-[430px] cx-screen-h md:min-h-[932px] md:rounded-[40px] md:shadow-2xl overflow-hidden"
+      style="display: none"
+    >
+      <div class="rl-body">
+        <!-- ═══ MỤC: Mở đầu — ảnh bìa tràn màn, tên đôi chữ in trắng ═══ -->
+        <section id="section-hero" class="rl-hero">
+          <div class="rl-hero-photo">
+            <img id="main-photo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Ảnh cưới" fetchpriority="high" />
+          </div>
+          <div class="rl-hero-veil"></div>
+          <div class="rl-hero-kicker rl-s cx-h">We're getting married!</div>
+          <div class="rl-hero-foot">
+            <div class="rl-hero-names cx-h">
+              <span id="couple-names-groom">----------</span>
+              <span class="rl-hero-amp">&amp;</span>
+              <span id="couple-names-bride">----------</span>
+            </div>
+            <div class="rl-hero-date cx-t" id="rl-hero-date">--.--.----</div>
+          </div>
+        </section>
+
+        <!-- ═══ MỤC: Phong bì mở nắp, hai ảnh polaroid nhô ra, hoa tím hai bên ═══ -->
+        <section id="section-envelope" class="rl-envsec">
+          <div class="rl-env">
+            <div class="rl-env-flap" data-rl-paper="env-flap"></div>
+            <div class="rl-env-back" data-rl-paper="env-back"></div>
+            <div class="rl-env-polas">
+              <div class="rl-pola rl-pola--a">
+                <img id="rl-env-photo-1" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />
+              </div>
+              <div class="rl-pola rl-pola--b">
+                <img id="rl-env-photo-2" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />
+              </div>
+            </div>
+            <div class="rl-env-front" data-rl-paper="env-front"></div>
+            <div class="rl-mono rl-env-mono" data-rl-mono aria-hidden="true"></div>
+            <div class="rl-flower rl-env-fl-l" data-rl-flower="corner"></div>
+            <div class="rl-flower rl-env-fl-r" data-rl-flower="side"></div>
+            <div class="rl-flower rl-env-fl-b" data-rl-flower="posy"></div>
+          </div>
+        </section>
+
+        <!-- ═══ MỤC: Đếm ngược tới ngày cưới ═══ -->
+        <section id="section-countdown" class="rl-count">
+          <div class="rl-count-title cx-h rl-caps">Counting down<br />to our wedding day</div>
+          <div class="rl-count-row">
+            <div class="rl-count-cell">
+              <div class="rl-count-num cx-h" id="rl-cd-d">00</div>
+              <div class="rl-count-lbl cx-t">Ngày</div>
+            </div>
+            <div class="rl-count-cell">
+              <div class="rl-count-num cx-h" id="rl-cd-h">00</div>
+              <div class="rl-count-lbl cx-t">Giờ</div>
+            </div>
+            <div class="rl-count-cell">
+              <div class="rl-count-num cx-h" id="rl-cd-m">00</div>
+              <div class="rl-count-lbl cx-t">Phút</div>
+            </div>
+            <div class="rl-count-cell">
+              <div class="rl-count-num cx-h" id="rl-cd-s">00</div>
+              <div class="rl-count-lbl cx-t">Giây</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ═══ MỤC: Ảnh tràn khổ ═══ -->
+        <section id="section-save" class="rl-save">
+          <img id="rl-save-photo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />
+        </section>
+
+        <!-- ═══ MỤC: Lời mời + hai polaroid chú rể / cô dâu ═══ -->
+        <section id="section-invite" class="rl-invite">
+          <div class="rl-invite-lead cx-h rl-caps">
+            Thân mời bạn dành chút thời gian<br />đến chung vui trong lễ cưới của
+          </div>
+          <div class="rl-duo">
+            <div class="rl-duo-card rl-duo-g">
+              <div class="rl-duo-photo">
+                <img id="groom-photo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Chú Rể" />
+              </div>
+              <div class="rl-duo-role rl-s cx-h">Chú rể</div>
+              <div class="rl-duo-name cx-h rl-caps" id="invite-groom">----------</div>
+            </div>
+            <div class="rl-duo-card rl-duo-b">
+              <div class="rl-duo-photo">
+                <img id="bride-photo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Cô Dâu" />
+              </div>
+              <div class="rl-duo-role rl-s cx-h">Cô dâu</div>
+              <div class="rl-duo-name cx-h rl-caps" id="invite-bride">----------</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ═══ MỤC: Gia đình (enable_family) — bố mẹ hai bên ═══ -->
+        <section id="section-family" class="rl-family">
+          <div class="rl-parents">
+            <div class="rl-parent-col">
+              <div class="rl-side-label cx-h rl-caps">Nhà Trai</div>
+              <div class="rl-parent cx-t" id="groom-father">--------------------</div>
+              <div class="rl-parent cx-t" id="groom-mother">--------------------</div>
+            </div>
+            <div class="rl-parent-col">
+              <div class="rl-side-label cx-h rl-caps">Nhà Gái</div>
+              <div class="rl-parent cx-t" id="bride-father">--------------------</div>
+              <div class="rl-parent cx-t" id="bride-mother">--------------------</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ═══ MỤC: Thẻ lễ + thẻ tiệc (khung hoa văn chìm, index.js vẽ góc vào [data-rl-orn]) ═══ -->
+        <div class="rl-events">
+          <section id="section-ceremony" class="rl-card">
+            <div class="rl-orn" data-rl-orn></div>
+            <div class="rl-ev-name cx-h rl-caps" id="ceremony-event-name">Lễ Thành Hôn</div>
+            <div class="rl-ev-time cx-t rl-caps">Vào lúc <span id="invite-time">--:--</span> - <span id="invite-weekday">------</span></div>
+            <div class="rl-ev-date cx-h" id="rl-cer-date">--.--.----</div>
+            <div class="rl-ev-lunar cx-t rl-caps" id="invite-lunar"></div>
+            <div id="ceremony-location-wrap" class="hidden">
+              <div class="rl-ev-venue rl-s cx-h" id="rl-cer-venue"></div>
+              <div class="rl-ev-addr cx-t rl-caps" id="ceremony-location-text"></div>
+            </div>
+            <a id="rl-cer-map" class="rl-ev-map cx-t rl-caps hidden" href="#" target="_blank" rel="noopener">Xem bản đồ</a>
+          </section>
+
+          <section id="section-party" class="rl-card">
+            <div class="rl-orn" data-rl-orn></div>
+            <div class="rl-ev-name cx-h rl-caps" id="party-section-label">Bữa Cơm Thân Mật</div>
+            <div class="rl-ev-time cx-t rl-caps">Vào lúc <span id="party-time">--:--</span> - <span id="party-weekday">------</span></div>
+            <div class="rl-ev-date cx-h" id="rl-party-date">--.--.----</div>
+            <div class="rl-ev-lunar cx-t rl-caps" id="party-lunar"></div>
+            <div id="rl-party-loc-wrap" class="hidden">
+              <div class="rl-ev-venue rl-s cx-h" id="rl-party-venue"></div>
+              <div class="rl-ev-addr cx-t rl-caps" id="party-location"></div>
+            </div>
+            <a id="rl-party-map" class="rl-ev-map cx-t rl-caps hidden" href="#" target="_blank" rel="noopener">Xem bản đồ</a>
+          </section>
+        </div>
+
+        <!-- ═══ MỤC: Album ảnh (enable_photos) ═══ -->
+        <section id="section-photos" class="rl-album">
+          <div class="rl-album-head">
+            <h2 class="rl-album-title rl-s cx-h">Album Hình Cưới</h2>
+            <span class="rl-album-rule"></span>
+          </div>
+          <div class="rl-album-lead cx-t">
+            Cuốn album nhỏ này giữ lại những khoảnh khắc tụi mình yêu nhất trên chặng đường đi tới ngày hôm nay. Mỗi tấm ảnh là
+            một lời cảm ơn gửi tới gia đình, bạn bè — những người đã luôn ở bên và chứng kiến tình yêu của tụi mình lớn lên.
+          </div>
+          <div id="gallery-grid" class="rl-gallery"></div>
+        </section>
+
+        <!-- ═══ MỤC: Xác nhận tham dự (rsvp_enabled) + nút tới quà mừng cưới ═══ -->
+        <section id="section-rsvp" class="rl-rsvp">
+          <!-- Khách vãn lai (link chung) không xác nhận được → theme-boot ẩn khối này. -->
+          <div class="rl-rsvp-box" data-cx-guest-only>
+            <div id="rsvp-section" class="rl-rsvp-form" style="display: none">
+              <div id="rsvp-custom-message" class="rl-rsvp-lead cx-h rl-caps">
+                Bạn xác nhận giúp mình có đến được không nhé, để tụi mình chuẩn bị đón bạn thật chu đáo!
+              </div>
+              <div class="rl-rsvp-btns">
+                <x-button variant="bare" id="btn-attend" onclick="rlAttend(true)" class="rl-pill rl-pill--fill cx-t rl-caps">
+                  Tôi sẽ tham dự
+                </x-button>
+                <x-button variant="bare" id="btn-decline" onclick="rlAttend(false)" class="rl-pill rl-pill--line cx-t rl-caps">
+                  Rất tiếc, tôi không thể tham dự
+                </x-button>
+              </div>
+              <div id="attend-msg" class="rl-rsvp-msg cx-t hidden"></div>
+            </div>
+          </div>
+          <x-button variant="bare" id="rl-gift-cta" onclick="rlGoGift()" class="rl-pill rl-pill--fill cx-t rl-caps">
+            Gửi quà mừng cưới
+          </x-button>
+        </section>
+
+        <!-- ═══ MỤC: Quà mừng cưới (enable_gift) — data-cx-gift="qr" là khối hộp quà che ═══ -->
+        <section id="section-gift" class="rl-gift">
+          <h2 class="rl-gift-title rl-s cx-h">Quà Mừng Cưới</h2>
+          <div data-cx-gift="qr" class="rl-gift-list">
+            <div class="rl-gift-card">
+              <div class="rl-gift-side cx-h rl-caps">Chú rể · <span id="groom-bank-label">----------</span></div>
+              <div class="rl-gift-qr" onclick="saveQR('groom-qr-img')">
+                <img id="groom-qr-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="QR Chú Rể" loading="lazy" />
+              </div>
+              <div class="rl-gift-bank cx-t rl-caps" id="groom-bank-name">----------------</div>
+              <div class="rl-gift-num cx-h" id="groom-bank-number">------------</div>
+              <div class="rl-gift-owner cx-t rl-caps" id="groom-bank-owner">--------------------</div>
+            </div>
+            <div class="rl-gift-card">
+              <div class="rl-gift-side cx-h rl-caps">Cô dâu · <span id="bride-bank-label">----------</span></div>
+              <div class="rl-gift-qr" onclick="saveQR('bride-qr-img')">
+                <img id="bride-qr-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="QR Cô Dâu" loading="lazy" />
+              </div>
+              <div class="rl-gift-bank cx-t rl-caps" id="bride-bank-name">----------------</div>
+              <div class="rl-gift-num cx-h" id="bride-bank-number">------------</div>
+              <div class="rl-gift-owner cx-t rl-caps" id="bride-bank-owner">--------------------</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ═══ MỤC: Lời cảm ơn (enable_footer) — dải đỏ rượu, cành loa kèn trắng, chữ viết tay ═══ -->
+        <section id="section-footer" class="rl-foot">
+          <div class="rl-foot-names cx-h rl-caps">
+            <span id="rl-foot-groom">----------</span> &amp; <span id="rl-foot-bride">----------</span>
+          </div>
+          <div class="rl-foot-date cx-t" id="rl-foot-date">--.--.----</div>
+          <div class="rl-flower rl-foot-calla" data-rl-flower="whitecalla"></div>
+          <div id="footer-text" class="rl-foot-text cx-t rl-caps">
+            Cảm ơn bạn đã dành tình cảm cho tụi mình. Sự có mặt của bạn là món quà ý nghĩa nhất trong ngày vui này.
+          </div>
+          <div class="rl-foot-thanks rl-s cx-h">Thank you!</div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ═══ Phóng to ảnh (đi kèm Album) ═══ -->
+    <div id="lightbox" class="fixed inset-0 z-[100] cx-lightbox hidden flex-col items-center justify-center">
+      <x-button variant="bare" onclick="closeLightbox()" class="absolute top-6 right-6 w-10 h-10 cx-lightbox-btn z-10">
+        <i data-lucide="x" class="cx-ic cx-on-lightbox text-lg"></i>
+      </x-button>
+      <div id="lb-counter" class="absolute top-6 left-6 cx-on-lightbox-60 text-sm font-inter"></div>
+      <div class="w-full h-full flex items-center justify-center px-[8px]">
+        <img id="lb-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" class="max-w-full max-h-full object-contain rounded-xl transition-opacity duration-200" />
+      </div>
+      <x-button variant="bare" onclick="lightboxPrev()" class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 cx-lightbox-btn">
+        <i data-lucide="chevron-left" class="cx-ic cx-on-lightbox"></i>
+      </x-button>
+      <x-button variant="bare" onclick="lightboxNext()" class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 cx-lightbox-btn">
+        <i data-lucide="chevron-right" class="cx-ic cx-on-lightbox"></i>
+      </x-button>
+    </div>
+
+    <!-- ═══ Thứ tự nạp script — giữ như base-theme ═══ -->
+    <script src="../preview-data.js"></script>
+    <script src="../../../core/cache-util.js"></script>
+    <script src="../../../core/dal/templates-dal.js"></script>
+    <script src="../../../core/config.js"></script>
+
+    <script
+      src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.8"
+      integrity="sha384-Tve8O+C6PBzsIMK/IRCwHbi8fyEzXIlIs6OfVBZHubplwYhaQF/4Mzxqgg+pp/oy"
+      crossorigin="anonymous"
+    ></script>
+
+    <script src="../../../core/dal/wedding-dal.js"></script>
+    <script src="../../../core/dal/guest-dal.js"></script>
+    <script src="../../../core/dal/storage-dal.js"></script>
+    <script src="../../../core/bl/wedding-bl.js"></script>
+    <script src="../../../core/bl/image-bl.js"></script>
+    <script src="../../../core/supabase.js"></script>
+    <script src="../../../core/helpers/alert.js"></script>
+    <script src="../../../core/helpers/draft-start.js"></script>
+    <script src="../../../core/helpers/vh-lock.js"></script>
+    <script src="../../../core/utils.js"></script>
+
+    <script src="../../../core/helpers/youtube-helper.js"></script>
+    <script src="../../../core/helpers/music-player-helper.js"></script>
+    <script src="../../../core/helpers/element-color-enum.js"></script>
+    <script src="../../../core/helpers/element-helper.js"></script>
+    <script src="../../../core/helpers/lightbox-helper.js"></script>
+    <script src="../../../core/helpers/calendar-helper.js"></script>
+    <script src="../../../core/helpers/wedding-helper.js"></script>
+    <script src="../../../core/helpers/render-helper.js"></script>
+    <script src="../../../core/helpers/text-preset-helper.js"></script>
+    <script src="../../../core/helpers/theme-setting-helper.js"></script>
+    <script src="../../../core/helpers/gift-box-helper.js"></script>
+    <script src="../../../core/helpers/wishes-helper.js"></script>
+    <script src="../../../core/helpers/qr-mobile-helper.js"></script>
+    <script src="../../../core/helpers/preview-focus-helper.js"></script>
+
+    <script src="index.js"></script>
+    <script src="../../../core/helpers/phone-chrome.js"></script>
+    <script src="../../../core/helpers/theme-boot.js"></script>
+  </body>
+</html>

@@ -1,0 +1,123 @@
+{
+  "image_focal_points": {
+    "gallery_images": {
+      "gallery-01.jpg": {
+        "x": 53,
+        "y": 9
+      },
+      "gallery-02.jpg": {
+        "x": 48,
+        "y": 19
+      },
+      "gallery-03.jpg": {
+        "x": 60,
+        "y": 46
+      },
+      "gallery-04.jpg": {
+        "x": 46,
+        "y": 37
+      },
+      "gallery-05.jpg": {
+        "x": 46,
+        "y": 16
+      },
+      "gallery-06.jpg": {
+        "x": 52,
+        "y": 34
+      },
+      "gallery-07.jpg": {
+        "x": 57,
+        "y": 51
+      },
+      "gallery-08.jpg": {
+        "x": 57,
+        "y": 25
+      },
+      "gallery-09.jpg": {
+        "x": 60,
+        "y": 35
+      }
+    },
+    "cover_image_url": {
+      "x": 60,
+      "y": 9
+    },
+    "groom_image_url": {
+      "x": 48,
+      "y": 20
+    },
+    "bride_image_url": {
+      "x": 52,
+      "y": 20
+    }
+  },
+  "cover_image_url": "cover.jpg",
+  "groom_image_url": "groom.jpg",
+  "bride_image_url": "bride.jpg",
+  "groom_qr_url": "groom-qr.png",
+  "bride_qr_url": "bride-qr.png",
+  "gallery_images": [
+    "gallery-01.jpg",
+    "gallery-02.jpg",
+    "gallery-03.jpg",
+    "gallery-04.jpg",
+    "gallery-05.jpg",
+    "gallery-06.jpg",
+    "gallery-07.jpg",
+    "gallery-08.jpg",
+    "gallery-09.jpg"
+  ],
+  "content": {
+    "groom_name": "Hoàng Long",
+    "bride_name": "Ngọc Diệp",
+    "groom_father": "Nguyễn Văn Thịnh",
+    "groom_mother": "Trần Thị Thu Hằng",
+    "groom_address": "Số 18 Ngõ 42 Phố Kim Mã, Phường Ngọc Hà, Thành phố Hà Nội",
+    "bride_father": "Lê Quang Đạo",
+    "bride_mother": "Phạm Thị Ngọc Lan",
+    "bride_address": "Số 7 Đường Nguyễn Trãi, Phường Hà Đông, Thành phố Hà Nội",
+    "ceremony_name": "Lễ Thành Hôn",
+    "ceremony_date": "2027-02-21",
+    "ceremony_time": "09:00",
+    "ceremony_lunar": "Tức ngày 15 tháng 1 năm Đinh Mùi",
+    "ceremony_location": "Tư gia nhà trai — Số 18 Ngõ 42 Phố Kim Mã, Phường Ngọc Hà, Hà Nội",
+    "ceremony_map_embed_url": "https://maps.google.com/maps?q=21.0318,105.8236&output=embed&hl=vi",
+    "vu_quy_enabled": true,
+    "vu_quy_time": "07:00",
+    "vu_quy_location": "Tư gia nhà gái — Số 7 Đường Nguyễn Trãi, Phường Hà Đông, Hà Nội",
+    "vu_quy_map_embed_url": "https://maps.google.com/maps?q=20.9850,105.7930&output=embed&hl=vi",
+    "groom_party_date": "2027-02-21",
+    "groom_party_time": "10:30",
+    "groom_party_lunar": "Tức ngày 15 tháng 1 năm Đinh Mùi",
+    "groom_party_show_location": true,
+    "groom_party_location": "Tư gia nhà trai — Số 18 Ngõ 42 Phố Kim Mã, Phường Ngọc Hà, Hà Nội",
+    "groom_party_map_embed_url": "https://maps.google.com/maps?q=21.0318,105.8236&output=embed&hl=vi",
+    "bride_party_date": "2027-02-20",
+    "bride_party_time": "17:30",
+    "bride_party_lunar": "Tức ngày 14 tháng 1 năm Đinh Mùi",
+    "bride_party_show_location": true,
+    "bride_party_location": "Tư gia nhà gái — Số 7 Đường Nguyễn Trãi, Phường Hà Đông, Hà Nội",
+    "bride_party_map_embed_url": "https://maps.google.com/maps?q=20.9850,105.7930&output=embed&hl=vi",
+    "groom_bank_name": "Techcombank",
+    "groom_bank_number": "19036218845012",
+    "groom_bank_owner": "NGUYEN HOANG LONG",
+    "bride_bank_name": "MB Bank",
+    "bride_bank_number": "0368245917",
+    "bride_bank_owner": "LE NGOC DIEP",
+    "story_quote": "Thương nhau từ thuở tóc xanh, nắm tay đi trọn đến khi bạc đầu.",
+    "rsvp_enabled": true,
+    "rsvp_message": "Bạn báo trước giúp tụi mình nhé, để ngày vui có sẵn một chỗ ngồi ấm áp dành riêng cho bạn.",
+    "footer_text": "Cảm ơn bạn đã luôn thương yêu và đồng hành cùng tụi mình. Được đón bạn trong ngày vui là niềm hạnh phúc trọn vẹn nhất.",
+    "enable_music": true,
+    "music_url": "lib:songs/hon-ca-yeu-duc-phuc.mp3?t=118",
+    "enable_family": true,
+    "enable_party": true,
+    "enable_photos": true,
+    "enable_timeline": false,
+    "enable_love_story": false,
+    "enable_gift": true,
+    "enable_footer": true,
+    "demo_fill_love_story": false
+  },
+  "updated_at": "2026-12-04T09:00:00.000Z"
+}

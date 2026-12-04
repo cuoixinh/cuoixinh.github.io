@@ -443,6 +443,8 @@ Không sửa file dùng chung nào khác — chèn tên theme vào helper là l�
 (bình luận, sổ lưu bút…) thêm vào mẫu nền + helper dùng chung; mẫu đã phát hành không phải
 sửa gì vì không phải thiệp nào cũng cần. Tên thư mục **không được bắt đầu bằng `_`**:
 GitHub Pages chạy Jekyll nên đường dẫn kiểu đó không được publish.
+Xem thử/chụp màn hình mẫu thì mở `?preview=true&shell=0&nosug=1` — `nosug=1` tắt bảng đề xuất
+mẫu khác (không thì nó trượt lên che thiệp lúc cuộn), `shell=0` bỏ khung máy trên màn rộng.
 
 **Đặt tên mẫu mới bằng tiếng Việt:** `display_name` là cụm 2–4 chữ có dấu, mang ý nghĩa
 tình yêu/hôn nhân, KHÔNG tả phong cách thiệp và không trùng tên bài hát (vd "Trọn Đời Bên
