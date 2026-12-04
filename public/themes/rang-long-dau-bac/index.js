@@ -417,15 +417,20 @@
     };
   }
 
-  // ── Giấy phong bì: thân, túi bốn mảnh gấp, nắp — giấy đỏ rượu (--rl-wine) có vân nhiễu, sáng chéo từ
+  // ── Giấy phong bì: thân, túi bốn mảnh gấp, nắp — giấy đỏ rượu (--rl-wine) vân lanh, sáng chéo từ
   // trên trái, mép giấy bắt sáng, bóng đổ mềm; mặt trong lót giấy hoa văn. Lớp nào vẽ vào [data-rl-paper].
   function _paperDefs() {
     return (
       "<defs>" +
-      `<filter id="${P}gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.95" numOctaves="2" seed="5" stitchTiles="stitch"/>` +
-      `<feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -0.78"/><feComposite in2="SourceGraphic" operator="in"/></filter>` +
-      `<filter id="${P}gl" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="9" stitchTiles="stitch"/>` +
-      `<feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 1.6 0 0 -0.82"/><feComposite in2="SourceGraphic" operator="in"/></filter>` +
+      // Giấy vân lanh: hai lớp sợi mảnh (ngang + dọc) dệt chéo nhau, nhân nhẹ vào màu giấy (trung bình ≈ 1
+      // nên tông giấy giữ nguyên) — chỉ thấy rõ khi nhìn gần, như giấy phong bì linen.
+      `<filter id="${P}tx" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">` +
+      `<feTurbulence type="fractalNoise" baseFrequency="0.012 0.9" numOctaves="2" seed="3" stitchTiles="stitch" result="h"/>` +
+      `<feTurbulence type="fractalNoise" baseFrequency="0.9 0.012" numOctaves="2" seed="7" stitchTiles="stitch" result="v"/>` +
+      `<feComposite in="h" in2="v" operator="arithmetic" k2="0.5" k3="0.5" result="w"/>` +
+      `<feColorMatrix in="w" values="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1" result="g"/>` +
+      `<feComposite in="SourceGraphic" in2="g" operator="arithmetic" k1="0.36" k2="0.82" result="m"/>` +
+      `<feComposite in="m" in2="SourceAlpha" operator="in"/></filter>` +
       `<filter id="${P}sd" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow class="rl-pp-sd" dx="0" dy="2" stdDeviation="2.2"/></filter>` +
       `<filter id="${P}su" x="-10%" y="-30%" width="120%" height="140%"><feDropShadow class="rl-pp-su" dx="0" dy="-1.2" stdDeviation="1.6"/></filter>` +
       _lg("lit", 0, 0, 1, 1, [[0, "hi", 0.16], [0.45, "hi", 0], [0.55, "ink", 0], [1, "ink", 0.24]]) +
@@ -444,11 +449,9 @@
       "</defs>"
     );
   }
-  // Một mảnh giấy: màu nền + lớp ánh sáng + hai lớp vân (sẫm, sáng).
-  const _sheet = (d, light, extra = "") =>
-    `<path class="rl-pp" d="${d}"${extra}/>` +
-    (light ? `<path fill="${u(light)}" d="${d}"/>` : "") +
-    `<path filter="${u("gr")}" class="rl-pp-grain" d="${d}"/><path filter="${u("gl")}" class="rl-pp-grain" d="${d}"/>`;
+  // Một mảnh giấy: màu nền có vân sần + lớp ánh sáng.
+  const _sheet = (d, light) =>
+    `<path class="rl-pp" filter="${u("tx")}" d="${d}"/>` + (light ? `<path fill="${u(light)}" d="${d}"/>` : "");
 
   // Thân sau (nhìn vào lòng phong bì): giấy sẫm vì nằm trong bóng, lót giấy hoa văn cách mép.
   function _pBack(W, H, inset) {
