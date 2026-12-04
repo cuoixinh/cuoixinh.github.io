@@ -78,6 +78,10 @@
 
     // --- Báo tin + hai họ ---
     renderCoupleInfo(w);
+    // Thiệp nhà gái: nhà gái + tên cô dâu đứng trước (đảo order/tráo chữ, DOM giữ nguyên).
+    cxCoupleOrder("groom-father", "bride-father");
+    cxCoupleOrder("groom-name-label", "bride-name-label");
+    document.querySelector("#section-family .dl-family")?.classList.toggle("dl-bride-first", !_isGroom);
     _fitParents();
     cxToggle("groom-address", !!w.groom_address);
     cxToggle("bride-address", !!w.bride_address);
@@ -89,6 +93,10 @@
     const ceremonyTime = isVuQuy ? w.vu_quy_time : w.ceremony_time;
     const ceremonyLoc = isVuQuy ? w.vu_quy_location : w.ceremony_location || "";
     setText("ceremony-event-name", ceremonyName);
+    // Dòng báo tin theo đúng lễ của bên đang xem. Không qua setText: khách vẫn sửa tay được dòng
+    // này (text_overrides áp sau renderWedding nên bản sửa vẫn thắng).
+    const announce = document.querySelector("#section-family .dl-announce");
+    if (announce) announce.textContent = `Trân Trọng Báo Tin ${ceremonyName} Của`;
     renderCeremonyDate(w.ceremony_date, ceremonyTime, w.ceremony_lunar);
     cxToggle("invite-lunar", !!w.ceremony_lunar);
     if (ceremonyLoc) {
