@@ -213,19 +213,30 @@
     _cdTimer = setInterval(tick, 1000);
   }
 
-  // Hiệu ứng khi cuộn tới: chữ hiện dần từ nhoè sang nét ("blur"), khối/ảnh trồi lên ("rise"),
-  // ảnh album nở ra ("zoom"); phong bì thì gắn is-on để hai polaroid rút lên khỏi túi.
+  // Hiệu ứng khi cuộn tới, phối nhiều kiểu để không lặp: tiêu đề/nhãn NGẮN giãn chữ từ khít ra chuẩn
+  // ("track" — chỉ dùng cho dòng không tự xuống hàng, giãn chữ ở đoạn dài làm số dòng đổi giữa chừng);
+  // đoạn văn bay từ mép trái/phải vào ("fly-l"/"fly-r", hai cột nhà trai–nhà gái bay ngược chiều, thẻ tiệc
+  // đảo chiều so với thẻ lễ); chữ viết tay hiện từ nhoè ("blur"); khối trồi lên ("rise"); album: ảnh vòm
+  // nở ra, cặp ảnh nhỏ bay từ hai bên; phong bì gắn is-on để hai polaroid rút lên khỏi túi.
   // Phần tử vào khung nhìn cùng lượt chạy nối tiếp theo thứ tự trên thiệp.
   const _MOTION = [
     [
-      "blur",
-      ".rl-count-title, .rl-invite-lead, .rl-side-label, .rl-parent, .rl-ev-name, .rl-ev-time, .rl-ev-date, .rl-ev-lunar, " +
-        ".rl-ev-venue, .rl-ev-addr, .rl-album-title, .rl-album-lead, .rl-rsvp-lead, .rl-gift-title, .rl-foot-names, .rl-foot-date, " +
-        ".rl-foot-text, .rl-foot-thanks",
+      "track",
+      ".rl-count-title, .rl-side-label, .rl-duo-name, .rl-ev-name, .rl-ev-date, .rl-gift-title, .rl-gift-side, .rl-foot-date",
     ],
+    [
+      "fly-l",
+      ".rl-invite-lead, .rl-parent-col:first-child .rl-parent, .rl-ev-time, .rl-ev-addr, .rl-rsvp-lead, .rl-foot-names, " +
+        "#gallery-grid .rl-gal:nth-child(3n+2)",
+    ],
+    [
+      "fly-r",
+      ".rl-parent-col:last-child .rl-parent, .rl-ev-lunar, .rl-album-lead, .rl-foot-text, #gallery-grid .rl-gal:nth-child(3n)",
+    ],
+    ["blur", ".rl-ev-venue, .rl-album-title, .rl-foot-thanks"],
     // Hai nút xác nhận KHÔNG vào đây: theme-boot gắn .btn-idle (animation lặp vô hạn) lên chúng.
     ["rise", ".rl-count-cell, .rl-duo-card, .rl-card, .rl-ev-map, #rl-gift-cta, .rl-gift-card, .rl-foot-calla"],
-    ["zoom", "#gallery-grid .rl-gal, #section-save"],
+    ["zoom", "#gallery-grid .rl-gal:nth-child(3n+1), #section-save"],
     ["on", ".rl-env"],
   ];
   let _motionOn = false;
@@ -237,8 +248,11 @@
     }
     _motionOn = true;
     const kindOf = new Map();
+    const flip = { "fly-l": "fly-r", "fly-r": "fly-l" };
     _MOTION.forEach(([k, sel]) =>
-      document.querySelectorAll(sel.replace(/(^|,\s*)/g, "$1#main-card ")).forEach((el) => kindOf.set(el, k)),
+      document.querySelectorAll(sel.replace(/(^|,\s*)/g, "$1#main-card ")).forEach((el) => {
+        if (!kindOf.has(el)) kindOf.set(el, flip[k] && el.closest("#section-party") ? flip[k] : k);
+      }),
     );
     const wait = new Set(kindOf.keys());
     const run = (list) => {
