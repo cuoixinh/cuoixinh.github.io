@@ -59,12 +59,15 @@
         <div class="rl-cv-date cx-t" id="rl-cover-date">--.--.----</div>
 
         <div class="rl-cv-env">
-          <div class="rl-cv-back" aria-hidden="true"></div>
+          <div class="rl-cv-back" data-rl-paper="cv-back" aria-hidden="true"></div>
           <div class="rl-cv-card" aria-hidden="true">
             <img id="rl-cv-photo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />
           </div>
-          <div class="rl-cv-front" aria-hidden="true"></div>
-          <div class="rl-cv-flap" aria-hidden="true"></div>
+          <div class="rl-cv-front" data-rl-paper="cv-front" aria-hidden="true"></div>
+          <div class="rl-cv-flap" aria-hidden="true">
+            <div class="rl-cv-face" data-rl-paper="cv-flap"></div>
+            <div class="rl-cv-face rl-cv-face--in" data-rl-paper="cv-flap-in"></div>
+          </div>
           <div class="rl-mono rl-cv-mono" data-rl-mono aria-hidden="true"></div>
           <div class="rl-flower rl-cv-calla" data-rl-flower="calla"></div>
         </div>
@@ -106,8 +109,8 @@
         <!-- ═══ MỤC: Phong bì mở nắp, hai ảnh polaroid nhô ra, hoa tím hai bên ═══ -->
         <section id="section-envelope" class="rl-envsec">
           <div class="rl-env">
-            <div class="rl-env-flap"></div>
-            <div class="rl-env-back"></div>
+            <div class="rl-env-flap" data-rl-paper="env-flap"></div>
+            <div class="rl-env-back" data-rl-paper="env-back"></div>
             <div class="rl-env-polas">
               <div class="rl-pola rl-pola--a">
                 <img id="rl-env-photo-1" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />
@@ -116,7 +119,7 @@
                 <img id="rl-env-photo-2" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />
               </div>
             </div>
-            <div class="rl-env-front"></div>
+            <div class="rl-env-front" data-rl-paper="env-front"></div>
             <div class="rl-mono rl-env-mono" data-rl-mono aria-hidden="true"></div>
             <div class="rl-flower rl-env-fl-l" data-rl-flower="corner"></div>
             <div class="rl-flower rl-env-fl-r" data-rl-flower="side"></div>
@@ -226,7 +229,7 @@
             <h2 class="rl-album-title rl-s cx-h">Album Hình Cưới</h2>
             <span class="rl-album-rule"></span>
           </div>
-          <div class="rl-album-lead cx-t rl-caps">
+          <div class="rl-album-lead cx-t">
             Cuốn album nhỏ này giữ lại những khoảnh khắc tụi mình yêu nhất trên chặng đường đi tới ngày hôm nay. Mỗi tấm ảnh là
             một lời cảm ơn gửi tới gia đình, bạn bè — những người đã luôn ở bên và chứng kiến tình yêu của tụi mình lớn lên.
           </div>

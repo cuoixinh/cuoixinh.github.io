@@ -92,84 +92,227 @@ body {
   width: 100%;
   height: auto;
   overflow: visible;
-  filter: drop-shadow(0 3px 4px rgb(var(--cx-shadow-rgb) / 0.18));
+  filter: drop-shadow(0 2px 3px rgb(var(--cx-shadow-rgb) / 0.22));
 }
-.rl-gs-a {
-  stop-color: rgb(var(--cx-deco-rgb));
+
+/* Sắc độ cho hoa + giấy: pha từ token của bộ màu (trình duyệt cũ không có color-mix thì dùng thẳng token). */
+.rl-flower,
+[data-rl-paper],
+.rl-mono {
+  --rl-plum: rgb(var(--cx-deco-rgb));
+  --rl-plum-dk: rgb(var(--cx-deco-rgb));
+  --rl-lav: rgb(var(--cx-deco-soft-rgb));
+  --rl-lav-hi: rgb(var(--cx-deco-soft-rgb));
+  --rl-sage: rgb(var(--cx-deco-2-soft-rgb));
+  --rl-sage-dk: rgb(var(--cx-deco-2-soft-rgb));
+  --rl-sage-hi: rgb(var(--cx-deco-2-soft-rgb));
+  --rl-cream: rgb(var(--cx-deco-2-rgb));
+  --rl-gold: rgb(var(--cx-deco-2-rgb));
+  --rl-pearl: rgb(var(--rl-wine-ink-rgb));
+  --rl-pearl-dk: rgb(var(--rl-wine-ink-rgb));
 }
-.rl-gs-b {
-  stop-color: rgb(var(--cx-deco-soft-rgb));
+@supports (color: color-mix(in srgb, red, blue)) {
+  .rl-flower,
+  [data-rl-paper],
+  .rl-mono {
+    --rl-plum-dk: color-mix(in srgb, rgb(var(--cx-deco-rgb)) 62%, rgb(var(--cx-shadow-rgb)));
+    --rl-lav-hi: color-mix(in srgb, rgb(var(--cx-deco-soft-rgb)) 52%, rgb(var(--cx-deco-2-rgb)));
+    --rl-sage-dk: color-mix(in srgb, rgb(var(--cx-deco-2-soft-rgb)) 70%, rgb(var(--cx-shadow-rgb)));
+    --rl-sage-hi: color-mix(in srgb, rgb(var(--cx-deco-2-soft-rgb)) 55%, rgb(var(--cx-deco-2-rgb)));
+    --rl-gold: color-mix(in srgb, rgb(var(--cx-deco-2-rgb)) 72%, rgb(var(--cx-deco-2-soft-rgb)));
+    --rl-pearl-dk: color-mix(in srgb, rgb(var(--rl-wine-ink-rgb)) 62%, rgb(var(--rl-wine-rgb)));
+  }
 }
-.rl-fcal {
-  fill: var(--rl-cal, rgb(var(--cx-deco-rgb)));
+.rl-s-plum {
+  stop-color: var(--rl-plum);
 }
-.rl-fcal-lip {
-  fill: rgb(var(--cx-deco-soft-rgb));
+.rl-s-plumdk {
+  stop-color: var(--rl-plum-dk);
 }
-.rl-fcal-throat {
-  fill: rgb(var(--cx-shadow-rgb) / 0.55);
+.rl-s-lav {
+  stop-color: var(--rl-lav);
 }
-.rl-fcalw {
-  fill: rgb(var(--rl-wine-ink-rgb));
+.rl-s-lavhi {
+  stop-color: var(--rl-lav-hi);
 }
-.rl-fcalw-lip {
-  fill: rgb(var(--rl-wine-ink-rgb) / 0.75);
+.rl-s-sage {
+  stop-color: var(--rl-sage);
 }
-.rl-fcalw-throat {
-  fill: rgb(var(--cx-deco-2-soft-rgb) / 0.6);
+.rl-s-sagedk {
+  stop-color: var(--rl-sage-dk);
 }
-.rl-fspx {
+.rl-s-sagehi {
+  stop-color: var(--rl-sage-hi);
+}
+.rl-s-cream {
+  stop-color: var(--rl-cream);
+}
+.rl-s-hi {
+  stop-color: rgb(var(--cx-on-image-rgb));
+}
+.rl-s-ink {
+  stop-color: rgb(var(--cx-shadow-rgb));
+}
+.rl-s-pearl {
+  stop-color: var(--rl-pearl);
+}
+.rl-s-pearldk {
+  stop-color: var(--rl-pearl-dk);
+}
+.rl-fthroat {
+  fill: var(--rl-plum-dk);
+  opacity: 0.85;
+}
+.rl-fthroat--w {
+  fill: var(--rl-sage);
+  opacity: 0.75;
+}
+.rl-fline--w {
+  stroke: var(--rl-sage);
+  stroke-opacity: 0.55;
+}
+.rl-fspadix {
   fill: none;
-  stroke: rgb(var(--cx-deco-2-rgb) / 0.9);
-  stroke-width: 1.6;
+  stroke: var(--rl-gold);
+  stroke-width: 2.2;
   stroke-linecap: round;
 }
-.rl-fpet {
-  fill: rgb(var(--cx-deco-rgb));
-  stroke: rgb(var(--cx-deco-soft-rgb) / 0.5);
-  stroke-width: 0.6;
+.rl-fback {
+  fill: none;
+  stroke: var(--rl-lav-hi);
+  stroke-opacity: 0.6;
+  stroke-width: 0.8;
 }
-.rl-fpet2 {
-  fill: rgb(var(--cx-deco-soft-rgb));
-}
-.rl-fctr {
-  fill: rgb(var(--cx-shadow-rgb) / 0.85);
-}
-.rl-fstm {
-  fill: rgb(var(--cx-deco-2-rgb));
-}
-.rl-fwh {
-  fill: rgb(var(--cx-deco-2-rgb));
-  stroke: rgb(var(--cx-shadow-rgb) / 0.14);
-  stroke-width: 0.5;
-}
-.rl-fbud {
-  fill: rgb(var(--cx-deco-soft-rgb));
-}
-.rl-fleaf {
-  fill: rgb(var(--cx-deco-2-soft-rgb));
+.rl-frim {
+  fill: none;
+  stroke: rgb(var(--cx-on-image-rgb) / 0.45);
+  stroke-width: 0.9;
+  stroke-linecap: round;
 }
 .rl-fvein {
   fill: none;
-  stroke: rgb(var(--cx-shadow-rgb) / 0.18);
+  stroke: rgb(var(--cx-on-image-rgb) / 0.16);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.rl-fpetl {
+  stroke: var(--rl-lav-hi);
+  stroke-opacity: 0.45;
+  stroke-width: 0.5;
+}
+.rl-fstm {
+  fill: var(--rl-plum-dk);
+}
+.rl-fglint {
+  fill: rgb(var(--cx-on-image-rgb) / 0.35);
+}
+.rl-fcurl {
+  fill: none;
+  stroke: var(--rl-plum);
+  stroke-opacity: 0.5;
   stroke-width: 0.8;
+  stroke-linecap: round;
+}
+.rl-frib {
+  stroke: var(--rl-lav-hi);
+  stroke-opacity: 0.5;
+  stroke-width: 0.5;
+}
+.rl-fribin {
+  fill: var(--rl-lav-hi);
+  opacity: 0.45;
+}
+.rl-fwh {
+  fill: var(--rl-cream);
+  stroke: var(--rl-lav-hi);
+  stroke-opacity: 0.6;
+  stroke-width: 0.4;
+}
+.rl-fwhc {
+  fill: var(--rl-sage-hi);
+}
+.rl-fmid {
+  fill: none;
+  stroke: var(--rl-sage-hi);
+  stroke-opacity: 0.7;
+  stroke-width: 0.6;
+}
+.rl-feuc {
+  stroke: var(--rl-sage-dk);
+  stroke-opacity: 0.25;
+  stroke-width: 0.4;
 }
 .rl-fstem,
+.rl-fstem-hi,
 .rl-fstem-thin,
 .rl-fstrand {
   fill: none;
-  stroke: rgb(var(--cx-deco-2-soft-rgb));
   stroke-linecap: round;
 }
 .rl-fstem {
-  stroke-width: 2.4;
+  stroke: var(--rl-sage-dk);
+}
+.rl-fstem-hi {
+  stroke: var(--rl-sage-hi);
+  opacity: 0.7;
 }
 .rl-fstem-thin {
-  stroke-width: 0.9;
+  stroke: var(--rl-sage);
+  stroke-width: 0.8;
+}
+.rl-fstem-euc {
+  stroke-width: 1.1;
 }
 .rl-fstrand {
-  stroke-width: 1.1;
-  opacity: 0.85;
+  stroke: var(--rl-sage);
+  stroke-width: 0.9;
+}
+
+/* ── Giấy phong bì (SVG do index.js dựng vào [data-rl-paper]) ──────────────── */
+
+[data-rl-paper] svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.rl-pp {
+  fill: rgb(var(--rl-wine-rgb));
+}
+.rl-pp-grain {
+  fill: rgb(var(--rl-wine-rgb));
+  opacity: 0.22;
+}
+.rl-pp-edge {
+  fill: none;
+  stroke: rgb(var(--cx-on-image-rgb) / 0.22);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+.rl-pp-deep {
+  fill: rgb(var(--cx-shadow-rgb) / 0.28);
+}
+.rl-pp-liner {
+  fill: rgb(var(--cx-accent-soft-rgb));
+}
+.rl-pp-motif {
+  fill: rgb(var(--rl-wine-rgb) / 0.32);
+}
+.rl-pp-motif-c {
+  fill: rgb(var(--cx-on-image-rgb) / 0.8);
+}
+.rl-pp-lnedge {
+  fill: none;
+  stroke: rgb(var(--cx-on-image-rgb) / 0.5);
+  stroke-width: 0.6;
+}
+.rl-pp-sd,
+.rl-pp-su {
+  flood-color: rgb(var(--cx-shadow-rgb));
+  flood-opacity: 0.45;
+}
+.rl-pp-su {
+  flood-opacity: 0.32;
 }
 
 /* ── Chữ lồng: vòng ngọc trai + hai chữ đầu tên viết tay lệch chéo ───────── */
@@ -186,21 +329,15 @@ body {
   width: 100%;
   height: 100%;
 }
-.rl-mono-pearl {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 3.2;
-  stroke-dasharray: 0 5.2;
-  stroke-linecap: round;
-}
 .rl-mono-line {
   fill: none;
   stroke: currentColor;
-  stroke-width: 0.7;
-  opacity: 0.8;
+  stroke-width: 0.6;
+  opacity: 0.75;
 }
 .rl-mono span {
   position: absolute;
+  text-shadow: 0 1px 1px rgb(var(--cx-shadow-rgb) / 0.35);
   font-family: "PinyonScript", cursive;
   font-size: 34px;
   line-height: 1;
@@ -216,6 +353,7 @@ body {
 
 /* ── Màn bìa ───────────────────────────────────────────────────────────── */
 .rl-cover {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -228,11 +366,31 @@ body {
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
+/* Khung chỉ đôi quanh màn bìa — viền thiệp in. */
+.rl-cover::before,
+.rl-cover::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid rgb(var(--cx-line-rgb));
+}
+.rl-cover::before {
+  inset: 16px;
+}
+.rl-cover::after {
+  inset: 20px;
+  border-color: rgb(var(--cx-line-rgb) / 0.6);
+}
 .rl-cv-names {
-  padding: 0 16px;
-  font-size: 34px;
+  padding: 0 28px;
+  font-size: 31px;
   line-height: 1.5;
-  color: rgb(var(--cx-body-rgb));
+  color: rgb(var(--cx-heading-rgb));
+}
+/* Tên dài thì xuống dòng giữa hai tên, không cắt đôi một tên. */
+#cover-groom-name,
+#cover-bride-name {
+  white-space: nowrap;
 }
 .rl-amp {
   margin: 0 4px;
@@ -259,26 +417,30 @@ body {
   position: absolute;
   inset: 0;
 }
+/* Các lớp giấy là SVG (index.js _PAPER): thân sau có lót hoa văn, túi trước bốn mảnh gấp, nắp hai mặt. */
 .rl-cv-back {
-  background: rgb(var(--rl-wine-rgb));
-  box-shadow: 0 10px 28px rgb(var(--cx-shadow-rgb) / 0.28);
+  border-radius: 2px;
+  box-shadow:
+    0 2px 3px rgb(var(--cx-shadow-rgb) / 0.18),
+    0 18px 36px -8px rgb(var(--cx-shadow-rgb) / 0.32);
 }
-/* Túi trước: hai nếp gấp chéo từ góc dưới lên giữa. */
 .rl-cv-front {
   z-index: 2;
-  background:
-    linear-gradient(32deg, transparent 49.6%, rgb(var(--cx-shadow-rgb) / 0.22) 50%, transparent 50.6%),
-    linear-gradient(-32deg, transparent 49.6%, rgb(var(--cx-shadow-rgb) / 0.22) 50%, transparent 50.6%),
-    rgb(var(--rl-wine-rgb));
-  clip-path: polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%);
 }
+/* Nắp lật quanh mép trên: mặt ngoài + mặt trong (lót hoa văn) quay lưng nhau, nên không được gắn
+   filter/clip-path/opacity lên .rl-cv-flap — mấy thứ đó ép phẳng 3D, nắp lật xong vẫn thấy mặt ngoài. */
 .rl-cv-flap {
   z-index: 3;
   transform-origin: 50% 0;
-  background: linear-gradient(180deg, rgb(var(--rl-wine-rgb)) 40%, rgb(var(--cx-shadow-rgb) / 0.1));
-  background-color: rgb(var(--rl-wine-rgb));
-  clip-path: polygon(0 0, 100% 0, 50% 62%);
-  filter: drop-shadow(0 2px 2px rgb(var(--cx-shadow-rgb) / 0.4));
+  transform-style: preserve-3d;
+}
+.rl-cv-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.rl-cv-face--in {
+  transform: rotateX(180deg);
 }
 .rl-cv-mono {
   z-index: 4;
@@ -328,8 +490,8 @@ body {
   display: none;
 }
 .rl-cv-hint {
-  font-size: 22px;
-  letter-spacing: 1px;
+  font-size: 15px;
+  letter-spacing: 3px;
   text-transform: uppercase;
   color: rgb(var(--cx-body-rgb));
   animation: cx-rl-breathe 2.4s ease-in-out infinite;
@@ -516,14 +678,6 @@ body {
   right: 0;
   top: 40px;
   height: 140px;
-  background: rgb(var(--rl-wine-rgb));
-  clip-path: polygon(0 100%, 50% 0, 100% 100%);
-}
-.rl-env-flap::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(0deg, rgb(var(--cx-shadow-rgb) / 0.35), transparent 70%);
 }
 .rl-env-back {
   position: absolute;
@@ -531,14 +685,10 @@ body {
   right: 0;
   top: 180px;
   bottom: 0;
-  background: rgb(var(--rl-wine-rgb));
-  box-shadow: 0 10px 24px rgb(var(--cx-shadow-rgb) / 0.25);
-}
-.rl-env-back::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: rgb(var(--cx-shadow-rgb) / 0.3);
+  border-radius: 0 0 2px 2px;
+  box-shadow:
+    0 2px 3px rgb(var(--cx-shadow-rgb) / 0.18),
+    0 20px 40px -10px rgb(var(--cx-shadow-rgb) / 0.34);
 }
 .rl-env-polas {
   position: absolute;
@@ -588,12 +738,6 @@ body {
   top: 216px;
   bottom: 0;
   z-index: 2;
-  background:
-    linear-gradient(28deg, transparent 49.5%, rgb(var(--cx-shadow-rgb) / 0.2) 50%, transparent 50.5%),
-    linear-gradient(-28deg, transparent 49.5%, rgb(var(--cx-shadow-rgb) / 0.2) 50%, transparent 50.5%),
-    rgb(var(--rl-wine-rgb));
-  clip-path: polygon(0 0, 50% 34%, 100% 0, 100% 100%, 0 100%);
-  filter: drop-shadow(0 -2px 3px rgb(var(--cx-shadow-rgb) / 0.3));
 }
 .rl-env-mono {
   z-index: 3;
@@ -883,9 +1027,9 @@ body {
   background: rgb(var(--cx-heading-rgb) / 0.5);
 }
 .rl-album-lead {
-  font-size: 11px;
-  line-height: 1.7;
-  text-align: justify;
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.75;
   color: rgb(var(--cx-body-rgb));
 }
 .rl-gallery {
@@ -1034,6 +1178,7 @@ body {
 
 /* ── Chân thiệp đỏ rượu ─────────────────────────────────────────────────── */
 .rl-foot {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1041,6 +1186,14 @@ body {
   padding: 48px 24px 64px;
   background: rgb(var(--rl-wine-rgb));
   color: rgb(var(--rl-wine-ink-rgb));
+}
+/* Khung chỉ mảnh trong dải đỏ rượu — viền thiệp in. */
+.rl-foot::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 1px solid rgb(var(--rl-wine-ink-rgb) / 0.35);
+  pointer-events: none;
 }
 .rl-foot-names {
   font-size: 22px;
@@ -1055,7 +1208,7 @@ body {
 }
 .rl-foot-calla {
   position: relative;
-  width: 160px;
+  width: 200px;
   margin: 8px 0;
 }
 .rl-foot-text {
