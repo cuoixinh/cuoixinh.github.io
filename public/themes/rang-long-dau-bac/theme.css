@@ -1074,6 +1074,7 @@ body {
 .rl-mo.is-zoom {
   opacity: 1;
   animation-fill-mode: backwards;
+  animation-iteration-count: 1;
 }
 .rl-mo.is-blur {
   animation-name: cx-rl-blur;

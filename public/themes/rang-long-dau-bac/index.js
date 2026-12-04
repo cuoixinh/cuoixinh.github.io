@@ -202,7 +202,8 @@
         ".rl-ev-venue, .rl-ev-addr, .rl-album-title, .rl-album-lead, .rl-rsvp-lead, .rl-gift-title, .rl-foot-names, .rl-foot-date, " +
         ".rl-foot-text, .rl-foot-thanks",
     ],
-    ["rise", ".rl-count-cell, .rl-duo-card, .rl-card, .rl-ev-map, .rl-pill, .rl-gift-card, .rl-foot-calla"],
+    // Hai nút xác nhận KHÔNG vào đây: theme-boot gắn .btn-idle (animation lặp vô hạn) lên chúng.
+    ["rise", ".rl-count-cell, .rl-duo-card, .rl-card, .rl-ev-map, #rl-gift-cta, .rl-gift-card, .rl-foot-calla"],
     ["zoom", "#gallery-grid .rl-gal, #section-save"],
     ["on", ".rl-env"],
   ];
