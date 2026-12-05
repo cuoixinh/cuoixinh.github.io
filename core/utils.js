@@ -1418,15 +1418,6 @@ function cxAudioPlayer(src, opts = {}) {
     setMeta(m) {
       Object.assign(meta, m);
     },
-    // Cho _primeMusic (youtube-helper) phát câm để nạp trước. Chế độ `whole` tự tải trọn file
-    // từ đầu (và tự bật/tắt câm khi tua) nên không cần, cũng không được nạp kiểu này.
-    primeable: !opts.whole,
-    mute() {
-      a.muted = true;
-    },
-    unMute() {
-      a.muted = false;
-    },
     destroy() {
       whole = false;
       seekWait = false;
