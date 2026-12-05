@@ -381,13 +381,19 @@
   // Album cắt dán: ảnh đầu đứng cạnh lời dẫn (nửa phải), còn lại xếp chồng chéo theo khuôn 4 ảnh lặp lại
   // (phải – trái to – phải nhỏ – trái), mỗi tấm chỉ gối lên tấm cạnh một góc. Toạ độ tính theo bề ngang album (cqw — .rl-album
   // là container) nên mọi khổ màn giữ đúng bố cục: [trái %, trên cqw, rộng %, cao/rộng, góc nghiêng].
+  // Ô ảnh ghép [left %, top cqw, rộng %, cao/rộng]: to–nhỏ so le hai cột, mép chồng nhau vài phần trăm;
+  // ô đầu nằm nửa phải, ô trái đầu lùi xuống — cho khỏi đè đoạn chữ. Hết 8 ô thì lặp lại, lùi xuống _COLLAGE_STEP.
   const _COLLAGE = [
-    [50, 0, 50, 1.25, 0],
-    [0, 22, 54, 1.25, 0],
-    [48, 58, 52, 1.25, 0],
-    [0, 86, 52, 1.25, 0],
+    [50, 0, 50, 1.35],
+    [0, 14, 44, 1.2],
+    [0, 63, 48, 1.15],
+    [50, 64, 50, 1.2],
+    [0, 115, 60, 1.3],
+    [56, 121, 44, 1.25],
+    [52, 173, 48, 1.15],
+    [0, 190, 54, 1.15],
   ];
-  const _COLLAGE_STEP = 120;
+  const _COLLAGE_STEP = 225;
   function renderGallery(images, focalPoints) {
     const grid = document.getElementById("gallery-grid");
     const pic = document.getElementById("rl-album-pic");
@@ -412,10 +418,10 @@
     if (urls[0]) pic.appendChild(cell(urls[0], 0));
     let bottom = 0;
     urls.slice(1).forEach((url, k) => {
-      const [x, y, w, r, rot] = _COLLAGE[k % _COLLAGE.length];
+      const [x, y, w, r] = _COLLAGE[k % _COLLAGE.length];
       const top = Math.floor(k / _COLLAGE.length) * _COLLAGE_STEP + y;
       const el = cell(url, k + 1);
-      el.style.cssText = `left:${x}%;top:${top}cqw;width:${w}%;aspect-ratio:1/${r};rotate:${rot}deg`;
+      el.style.cssText = `left:${x}%;top:${top}cqw;width:${w}%;aspect-ratio:1/${r}`;
       grid.appendChild(el);
       bottom = Math.max(bottom, top + w * r);
     });
