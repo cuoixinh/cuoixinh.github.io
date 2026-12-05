@@ -128,10 +128,17 @@ function _musicEvents(start) {
       event.target.setVolume(0);
       // Khung chỉnh giao diện (?edit=1) không tự phát — bấm nút nhạc vẫn phát được.
       if (_cxMusicNoAutoplay()) _musicUserPaused = true;
-      else _armOpenPlay();
+      else {
+        _armOpenPlay();
+        _primeMusic(event.target, start);
+      }
       _emitMusicState();
     },
     onStateChange: (event) => {
+      if (_musicPriming) {
+        if (event.data === S.PLAYING) _endPrime(event.target);
+        return;
+      }
       if (event.data === S.ENDED) {
         if (start) event.target.seekTo(start, true);
         event.target.playVideo();
@@ -219,6 +226,78 @@ function _armOpenPlay() {
   );
 }
 
+// Nạp trước khi khách còn ở màn bìa: phát CÂM một nhịp (trình duyệt cho phép không cần cú chạm)
+// tới khi player báo PLAYING thì dừng + tua về đầu. Không có bước này thì iframe YouTube / thẻ
+// <audio> trên iOS chỉ nạp luồng nhạc lúc bấm "Mở thiệp" → nhạc vào trễ, hiệu ứng mở bìa giật.
+// Trình duyệt chặn cả phát câm thì thôi, lùi về nạp lúc bấm như cũ.
+let _musicPriming = false;
+let _musicPrimeStart = 0;
+let _musicPrimeTimer = null;
+const MUSIC_PRIME_GIVEUP_MS = 8000;
+
+function _primeMusic(p, start) {
+  if (!p || typeof p.mute !== "function" || p.primeable === false) return;
+  if (_cxCoverClosed() || !_cxMusicPrimeHere()) return;
+  _musicPriming = true;
+  _musicPrimeStart = start || 0;
+  try {
+    p.mute();
+    // Thẻ <audio>: Chrome chỉ cho phát câm tự động với <video> nên ở đó bị từ chối ngay — thôi
+    // luôn (Chrome vẫn nạp trước nhờ preload="auto"); Safari iOS bỏ qua preload nên cần bước này.
+    if (p.audio) p.audio.play()?.catch?.(() => _musicPriming && _endPrime(p));
+    else p.playVideo();
+  } catch (e) {
+    _musicPriming = false;
+    return;
+  }
+  _musicPrimeTimer = setTimeout(() => _musicPriming && _endPrime(p), MUSIC_PRIME_GIVEUP_MS);
+}
+
+// Thôi phát câm: dừng, tua về giây bắt đầu, bỏ câm (âm lượng vẫn 0 tới lúc _fadeInMusic).
+function _endPrime(p) {
+  _musicPriming = false;
+  clearTimeout(_musicPrimeTimer);
+  try {
+    p.pauseVideo();
+    p.seekTo(_musicPrimeStart, true);
+    p.unMute();
+  } catch (e) {}
+}
+
+// Khách bấm phát khi đang phát câm dở: bỏ câm, phát tiếp chứ không dừng. Player đang ở
+// PLAYING sẵn nên không có sự kiện mới — tự chạy phần việc của nhánh PLAYING ở onStateChange.
+function _takeOverPrime() {
+  if (!_musicPriming) return false;
+  _musicPriming = false;
+  clearTimeout(_musicPrimeTimer);
+  const S = window.YT?.PlayerState || CX_PLAYER_STATE;
+  try {
+    youtubePlayer.unMute();
+    youtubePlayer.playVideo();
+    if (youtubePlayer.getPlayerState?.() !== S.PLAYING) return true;
+  } catch (e) {
+    return true;
+  }
+  isYouTubePlaying = true;
+  _musicAudible = true;
+  _fadeInMusic(youtubePlayer);
+  updateMusicIcon();
+  _emitMusicState();
+  return true;
+}
+
+// Chỉ nạp trước ở thiệp khách mở thật: trang đứng riêng, hoặc trong khung máy của chính
+// thiệp trên màn rộng (theme-boot, cờ cx-pshell-host). Khung xem trực tiếp của trang Thiết
+// lập tải lại sau mỗi lần gõ — nạp ở đó là gọi YouTube liên tục mà chẳng ai nghe.
+function _cxMusicPrimeHere() {
+  if (window.top === window) return true;
+  try {
+    return window.parent.document.documentElement.classList.contains("cx-pshell-host");
+  } catch (e) {
+    return false;
+  }
+}
+
 function cxMusicOnOpen() {
   if (!_musicOpenTap || !youtubePlayer) return;
   // Mở bằng code (không có cú chạm) → để lượt chạm kế tiếp của _armOpenPlay.
@@ -230,7 +309,7 @@ function _musicPlayNow() {
   _musicOpenTap = false;
   _musicUserPaused = false;
   if (isYouTubePlaying) return;
-  youtubePlayer.playVideo();
+  if (!_takeOverPrime()) youtubePlayer.playVideo();
   // Trình duyệt vẫn chặn (hiếm) → chờ cú chạm kế tiếp.
   setTimeout(() => {
     if (!isYouTubePlaying && !_musicUserPaused) _playOnFirstGesture();
@@ -277,9 +356,10 @@ function toggleYouTubeMusic() {
     _musicUserPaused = true;
   } else {
     _musicOpenTap = false;
+    _musicUserPaused = false;
+    if (_takeOverPrime()) return;
     youtubePlayer.playVideo();
     isYouTubePlaying = true;
-    _musicUserPaused = false;
   }
   updateMusicIcon();
   _emitMusicState();
@@ -301,6 +381,7 @@ function _cxMusicNoAutoplay() {
 function cxMusicPause() {
   _musicUserPaused = true;
   _musicOpenTap = false;
+  if (_musicPriming && youtubePlayer) _endPrime(youtubePlayer);
   if (!youtubePlayer || !isYouTubePlaying) return;
   try {
     youtubePlayer.pauseVideo();
