@@ -757,6 +757,12 @@ html.cx-pshell-host.rb-stack body {
   display: inline-block;
 }
 
+/* index.js _fitNames bật cờ này khi tên đôi thu cỡ vừa một dòng. */
+.rb-hero-names.rb-one-line {
+  max-width: 100%;
+  white-space: nowrap;
+}
+
 /* Trái tim giữa hai tên: vẽ bằng mask nên ăn màu chữ (currentColor), cỡ theo tên. */
 .rb-hero-amp {
   width: 0.72em;

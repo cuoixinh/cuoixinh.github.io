@@ -122,6 +122,7 @@
     setText("rb-hero-event", ceremonyName);
     // Nơi làm lễ của đúng bên (nhà gái bật Vu Quy → nơi vu quy); trống thì lùi về nơi tiệc.
     setText("rb-hero-place", ceremonyLoc || partyLocation, "");
+    _fitNames();
     const dmy = cd ? [_pad(cd.getDate()), _pad(cd.getMonth() + 1), cd.getFullYear()] : null;
     setText("rb-cover-date", dmy ? dmy.join(" · ") : "", "-- · -- · ----");
     // Màn 1: giờ | ngày | thứ chung một dòng, ngày nhấn to ở ĐÚNG giữa. Luôn đủ ba
@@ -224,6 +225,31 @@
   }
 
   window.renderWedding = renderWedding;
+
+  // Tên đôi (bìa + Màn 1) giữ MỘT dòng: tràn thì thu cỡ chữ theo tỉ lệ, tới RB_NAMES_MIN mà vẫn
+  // tràn (tên quá dài) thì mới cho xuống dòng như cũ. Lúc dựng #main-card còn ẩn (rộng 0) nên đo
+  // lại qua ResizeObserver khi khung hiện ra / đổi khổ, và khi font tải xong.
+  const RB_NAMES_MIN = 20;
+  let _namesRO = null;
+  function _fitNames() {
+    const boxes = [...document.querySelectorAll(".rb-hero-names")];
+    const fit = (h) => {
+      h.style.fontSize = "";
+      h.classList.add("rb-one-line");
+      const w = h.clientWidth;
+      if (!w || h.scrollWidth <= w) return;
+      const base = parseFloat(getComputedStyle(h).fontSize);
+      const size = Math.floor((base * w) / h.scrollWidth);
+      if (size >= RB_NAMES_MIN) h.style.fontSize = size + "px";
+      else h.classList.remove("rb-one-line");
+    };
+    boxes.forEach(fit);
+    document.fonts?.ready.then(() => boxes.forEach(fit));
+    if (!_namesRO && typeof ResizeObserver === "function") {
+      _namesRO = new ResizeObserver((es) => es.forEach((e) => fit(e.target)));
+      boxes.forEach((h) => _namesRO.observe(h));
+    }
+  }
 
   // ============= CHỒNG MÀN + HIỆU ỨNG =============
   // Cờ .rb-fx/.rb-stack đặt sẵn ở <head> (tab Giao diện không có → thiệp trải dài
