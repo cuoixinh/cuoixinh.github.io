@@ -231,6 +231,33 @@
           </div>
         </section>
 
+        <!-- ═══ MỤC: Gia đình hai họ (enable_family) ══════════════════════════
+             Hai cột ngăn bằng chỉ vàng dọc có hạt kim cương ở giữa. Mẫu để mục
+             này TẮT sẵn (data-template: enable_family = false); thiệp nhà gái thì
+             nhà gái đứng trước (index.js, cxCoupleOrder). -->
+        <section id="section-family" class="ne-fam flex flex-col items-center gap-6">
+          <div class="ne-fam-grid">
+            <div class="ne-fam-house">
+              <div class="ne-eyebrow !text-[9px]">Nhà Trai</div>
+              <div class="ne-fam-parents cx-h">
+                <div id="groom-father">--------------------</div>
+                <div id="groom-mother">--------------------</div>
+              </div>
+              <div class="ne-fam-addr cx-t" id="groom-address">--------------------</div>
+            </div>
+            <div class="ne-fam-mid" aria-hidden="true"><span class="ne-fam-gem"></span></div>
+            <div class="ne-fam-house">
+              <div class="ne-eyebrow !text-[9px]">Nhà Gái</div>
+              <div class="ne-fam-parents cx-h">
+                <div id="bride-father">--------------------</div>
+                <div id="bride-mother">--------------------</div>
+              </div>
+              <div class="ne-fam-addr cx-t" id="bride-address">--------------------</div>
+            </div>
+          </div>
+          <p class="ne-fam-note cx-h">Hân hạnh báo tin vui của hai gia đình</p>
+        </section>
+
         <!-- ═══ MỤC: Thư mời — lễ thành hôn / vu quy ════════════════════════ -->
         <section id="section-ceremony" class="ne-frame cx-fill flex flex-col gap-5 px-5 py-8">
           <div class="ne-eyebrow">

@@ -129,6 +129,90 @@ body {
   color: rgb(var(--cx-heading-rgb));
 }
 
+/* ── Gia đình hai họ: hai cột ngăn bằng chỉ vàng dọc, giữa có hạt kim cương ── */
+
+.ne-fam-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  column-gap: 16px;
+  width: 100%;
+}
+
+.ne-fam-house {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ne-fam-parents {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: rgb(var(--cx-heading-rgb));
+}
+
+/* index.js _fitParents bật cờ này khi bốn tên thu cỡ vừa mỗi người một dòng. */
+.ne-fam-parents.ne-one-line {
+  align-self: stretch;
+  white-space: nowrap;
+}
+
+/* Danh xưng "Ông"/"Bà" (span đầu do renderParentLine dựng) nghiêng, màu nhấn. */
+.ne-fam-parents > div > span:first-child {
+  font-style: italic;
+  color: rgb(var(--cx-accent-rgb));
+}
+
+.ne-fam-addr {
+  font-size: 10px;
+  line-height: 1.6;
+  color: rgb(var(--cx-body-rgb));
+}
+
+.ne-fam-mid {
+  position: relative;
+  width: 8px;
+}
+
+.ne-fam-mid::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgb(var(--cx-accent-rgb) / 0.55) 25% 75%,
+    transparent
+  );
+}
+
+.ne-fam-gem {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgb(var(--cx-accent-rgb) / 0.8);
+  background: rgb(var(--cx-card-bg-rgb));
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.ne-fam-note {
+  font-size: 16px;
+  font-style: italic;
+  color: rgb(var(--cx-body-rgb));
+}
+
 /* Gạch ngang mảnh, mờ dần hai đầu — dùng thay cho đường kẻ đặc */
 
 .ne-rule {
