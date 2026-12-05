@@ -291,9 +291,9 @@
   window.renderWedding = renderWedding;
 
   // Tên bố mẹ mỗi người MỘT dòng: dòng nào tràn cột thì thu cỡ CẢ BỐN tên về cùng một cỡ (hai cột
-  // cân nhau); thu tới NE_PARENT_MIN mà vẫn tràn thì gỡ .ne-one-line cho xuống dòng. Lúc dựng
+  // cân nhau); thu tới NE_PARENT_MIN mà vẫn tràn thì giữ cỡ đó, gỡ .ne-one-line cho xuống dòng. Lúc dựng
   // #main-card còn ẩn (rộng 0) nên đo lại khi khung hiện ra / đổi khổ và khi font tải xong.
-  const NE_PARENT_MIN = 13;
+  const NE_PARENT_MIN = 11;
   let _parentsRO = null;
   function _fitParents() {
     const boxes = [...document.querySelectorAll("#section-family .ne-fam-parents")];
@@ -313,8 +313,8 @@
       if (k >= 1) return;
       const size = Math.floor(parseFloat(getComputedStyle(boxes[0]).fontSize) * k * 2) / 2;
       boxes.forEach((b) => {
-        if (size >= NE_PARENT_MIN) b.style.fontSize = size + "px";
-        else b.classList.remove("ne-one-line");
+        b.style.fontSize = Math.max(size, NE_PARENT_MIN) + "px";
+        if (size < NE_PARENT_MIN) b.classList.remove("ne-one-line");
       });
     };
     fit();
