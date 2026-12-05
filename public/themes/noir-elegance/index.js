@@ -82,11 +82,6 @@
     // Mốc bung bảng đề xuất mẫu khác ở bản xem thử (?preview=true).
     suggest: "#section-footer",
 
-    // Bước mà trang Thiết lập KHÔNG hiện cho mẫu này (id trùng CX_STEPS ở
-    // invitation-setup/js/20-steps.js): mẫu không vẽ mục Gia đình nên cũng
-    // đừng bắt khách nhập.
-    skipSteps: ["family"],
-
     // id các mục trùng bảng mặc định của preview-focus-helper.js → không cần
     // khai `focus`.
 
@@ -145,9 +140,17 @@
     // --- Nhạc nền ---
     setupMusic(w.music_url, w.enable_music);
 
-    // Mẫu này KHÔNG có mục Gia đình: bố cục đi thẳng từ màn ảnh mở đầu sang
-    // thư mời. Bước "Gia đình" bên trang Thiết lập vẫn nhập được nhưng thiệp
-    // không hiển thị — cố ý, đừng gọi renderCoupleInfo() lại.
+    // --- Gia đình hai họ --- (mẫu để TẮT sẵn: enable_family = false ở data-template)
+    renderCoupleInfo(w);
+    cxCoupleOrder("groom-father", "bride-father");
+    _fitParents();
+    cxToggle("groom-address", !!w.groom_address);
+    cxToggle("bride-address", !!w.bride_address);
+    // Chưa có tên bố mẹ nào thì ẩn cả mục (thiệp tạo trước khi mẫu có mục này vẫn để cờ bật).
+    const hasParents = ["groom_father", "groom_mother", "bride_father", "bride_mother"].some((k) =>
+      String(w[k] || "").trim(),
+    );
+    cxToggle("section-family", cxEnabled(w.enable_family) && hasParents);
 
     // --- Thư mời: nhà gái bật Vu Quy thì thay toàn bộ phần lễ ---
     const isVuQuy = !_isGroom && cxEnabled(w.vu_quy_enabled);
@@ -286,6 +289,41 @@
   }
 
   window.renderWedding = renderWedding;
+
+  // Tên bố mẹ mỗi người MỘT dòng: dòng nào tràn cột thì thu cỡ CẢ BỐN tên về cùng một cỡ (hai cột
+  // cân nhau); thu tới NE_PARENT_MIN mà vẫn tràn thì gỡ .ne-one-line cho xuống dòng. Lúc dựng
+  // #main-card còn ẩn (rộng 0) nên đo lại khi khung hiện ra / đổi khổ và khi font tải xong.
+  const NE_PARENT_MIN = 13;
+  let _parentsRO = null;
+  function _fitParents() {
+    const boxes = [...document.querySelectorAll("#section-family .ne-fam-parents")];
+    if (!boxes.length) return;
+    const fit = () => {
+      boxes.forEach((b) => {
+        b.style.fontSize = "";
+        b.classList.add("ne-one-line");
+      });
+      let k = 1;
+      boxes.forEach((b) =>
+        [...b.children].forEach((line) => {
+          const w = line.clientWidth;
+          if (w && line.scrollWidth > w) k = Math.min(k, w / line.scrollWidth);
+        }),
+      );
+      if (k >= 1) return;
+      const size = Math.floor(parseFloat(getComputedStyle(boxes[0]).fontSize) * k * 2) / 2;
+      boxes.forEach((b) => {
+        if (size >= NE_PARENT_MIN) b.style.fontSize = size + "px";
+        else b.classList.remove("ne-one-line");
+      });
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    if (!_parentsRO && typeof ResizeObserver === "function") {
+      _parentsRO = new ResizeObserver(fit);
+      _parentsRO.observe(document.querySelector("#section-family .ne-fam-grid") || boxes[0]);
+    }
+  }
 
   // Đoạn cuối của địa chỉ (sau dấu phẩy chót) — "123 Lê Lợi, TP. Thái Nguyên"
   // → "TP. Thái Nguyên". Địa chỉ một đoạn thì lấy nguyên, quá dài thì bỏ qua
