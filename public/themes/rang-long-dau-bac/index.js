@@ -226,18 +226,17 @@
     ],
     [
       "fly-l",
-      ".rl-invite-lead, .rl-parent-col:first-child .rl-parent, .rl-ev-time, .rl-ev-addr, .rl-rsvp-lead, .rl-foot-names, " +
+      ".rl-invite-lead, .rl-parent-col:first-child .rl-parent, .rl-ev-time, .rl-ev-addr, .rl-rsvp-lead, .rl-foot-names",
         "#gallery-grid .rl-gal:nth-child(2n)",
     ],
     [
       "fly-r",
-      ".rl-parent-col:last-child .rl-parent, .rl-ev-lunar, .rl-foot-text, .rl-album-pic .rl-gal, " +
-        "#gallery-grid .rl-gal:nth-child(4n+1)",
+      ".rl-parent-col:last-child .rl-parent, .rl-ev-lunar, .rl-foot-text",
     ],
     ["blur", ".rl-ev-venue, .rl-album-title, .rl-album-lead, .rl-foot-thanks"],
     // Hai nút xác nhận KHÔNG vào đây: theme-boot gắn .btn-idle (animation lặp vô hạn) lên chúng.
     ["rise", ".rl-count-cell, .rl-duo-card, .rl-card, .rl-ev-map, #rl-gift-cta, .rl-gift-card, .rl-foot-calla"],
-    ["zoom", "#gallery-grid .rl-gal:nth-child(4n+3), #section-save"],
+    ["zoom", "#section-save"],
     ["on", ".rl-env"],
   ];
   let _motionOn = false;
@@ -377,27 +376,37 @@
     });
   }
 
-  // Album hai cột ảnh đứng; số ảnh lẻ thì tấm cuối nằm giữa. Chỉ số lightbox giữ đúng thứ tự album.
-  // Album cắt dán: ảnh đầu đứng cạnh lời dẫn (nửa phải), còn lại xếp chồng chéo theo khuôn 4 ảnh lặp lại
-  // (phải – trái to – phải nhỏ – trái), mỗi tấm chỉ gối lên tấm cạnh một góc. Toạ độ tính theo bề ngang album (cqw — .rl-album
-  // là container) nên mọi khổ màn giữ đúng bố cục: [trái %, trên cqw, rộng %, cao/rộng, góc nghiêng].
-  // Ô ảnh ghép [left %, top cqw, rộng %, cao/rộng]: to–nhỏ so le hai cột, mép chồng nhau vài phần trăm;
-  // ô đầu nằm nửa phải, ô trái đầu lùi xuống — cho khỏi đè đoạn chữ. Hết 8 ô thì lặp lại, lùi xuống _COLLAGE_STEP.
-  const _COLLAGE = [
-    [50, 0, 50, 1.35],
-    [0, 14, 44, 1.2],
-    [0, 63, 48, 1.15],
-    [50, 64, 50, 1.2],
-    [0, 115, 60, 1.3],
-    [56, 121, 44, 1.25],
-    [52, 173, 48, 1.15],
-    [0, 190, 54, 1.15],
-  ];
-  const _COLLAGE_STEP = 225;
+  // Album khảm: lưới 6 cột, mỗi hàng = nửa cột (ô 2 cột × 4 hàng là hình vuông). Ảnh xếp theo cụm ghép
+  // khít, lặp theo _CYCLE; cụm to (L/R) đổi bên lần lượt. Cụm cuối chọn theo số ảnh còn lại để không thừa
+  // tấm lẻ. Ô: [cột, hàng, số cột, số hàng] tính từ góc cụm. Chỉ số lightbox giữ đúng thứ tự album.
+  const _BLOCKS = {
+    bigL: { h: 10, cells: [[1, 1, 4, 10], [5, 1, 2, 5], [5, 6, 2, 5]] },
+    bigR: { h: 10, cells: [[3, 1, 4, 10], [1, 1, 2, 5], [1, 6, 2, 5]] },
+    quadL: { h: 12, cells: [[1, 1, 4, 12], [5, 1, 2, 4], [5, 5, 2, 4], [5, 9, 2, 4]] },
+    quadR: { h: 12, cells: [[3, 1, 4, 12], [1, 1, 2, 4], [1, 5, 2, 4], [1, 9, 2, 4]] },
+    pair: { h: 8, cells: [[1, 1, 3, 8], [4, 1, 3, 8]] },
+    trio: { h: 6, cells: [[1, 1, 2, 6], [3, 1, 2, 6], [5, 1, 2, 6]] },
+    one: { h: 12, cells: [[1, 1, 6, 12]] },
+  };
+  const _CYCLE = ["big", "pair", "quad", "trio"];
+  const _END = [null, "one", "pair", "big", "quad"];
+  function _albumPlan(n) {
+    const out = [];
+    let side = 0;
+    for (let i = 0, rem = n; rem > 0; i++) {
+      let k = _CYCLE[i % _CYCLE.length];
+      const s = (_BLOCKS[k] || _BLOCKS[k + "L"]).cells.length;
+      if (rem <= 4 && rem !== s) k = _END[rem];
+      else if (rem - s === 1) k = "big";
+      if (!_BLOCKS[k]) k += side++ % 2 ? "R" : "L";
+      out.push(k);
+      rem -= _BLOCKS[k].cells.length;
+    }
+    return out;
+  }
   function renderGallery(images, focalPoints) {
     const grid = document.getElementById("gallery-grid");
-    const pic = document.getElementById("rl-album-pic");
-    if (!grid || !pic) return;
+    if (!grid) return;
     const urls = images?.length
       ? images.map(getImageUrl)
       : Array(6)
@@ -405,27 +414,92 @@
           .map(() => createPlaceholderSVG("Chưa có ảnh"));
     lightboxImages.length = 0;
     lightboxImages.push(...urls);
-    const cell = (url, i) => {
-      const fp = focalPoints?.[images?.[i]];
-      const el = document.createElement("div");
-      el.className = "rl-gal";
-      el.innerHTML = `<img src="${cxImgSrc(url)}" alt="" loading="lazy" style="object-position:${cxFocal(fp)}">`;
-      el.addEventListener("click", () => openLightbox(i));
-      return el;
-    };
-    pic.innerHTML = "";
     grid.innerHTML = "";
-    if (urls[0]) pic.appendChild(cell(urls[0], 0));
-    let bottom = 0;
-    urls.slice(1).forEach((url, k) => {
-      const [x, y, w, r] = _COLLAGE[k % _COLLAGE.length];
-      const top = Math.floor(k / _COLLAGE.length) * _COLLAGE_STEP + y;
-      const el = cell(url, k + 1);
-      el.style.cssText = `left:${x}%;top:${top}cqw;width:${w}%;aspect-ratio:1/${r}`;
-      grid.appendChild(el);
-      bottom = Math.max(bottom, top + w * r);
+    let i = 0;
+    let row = 1;
+    _albumPlan(urls.length).forEach((k, b) => {
+      _BLOCKS[k].cells.forEach(([c, r, w, h]) => {
+        const n = i++;
+        const fp = focalPoints?.[images?.[n]];
+        const el = document.createElement("div");
+        el.className = "rl-gal";
+        el.dataset.blk = b;
+        el.style.gridArea = `${row + r - 1} / ${c} / span ${h} / span ${w}`;
+        el.innerHTML = `<img src="${cxImgSrc(urls[n])}" alt="" loading="lazy" style="object-position:${cxFocal(fp)}">`;
+        el.addEventListener("click", () => openLightbox(n));
+        grid.appendChild(el);
+      });
+      row += _BLOCKS[k].h;
     });
-    grid.style.height = bottom ? `${f(bottom + 2)}cqw` : "0";
+    _albumDeal(grid);
+  }
+
+  // Hiệu ứng "chia bài": cụm ảnh cuộn tới thì các tấm gom thành một chồng nghiêng ở giữa cụm rồi lần lượt
+  // bay về đúng ô. Vị trí đọc bằng offset* (không dính transform). Cụm bị nhảy qua (cuộn nhanh, nhảy
+  // neo) cũng chạy ngay khi đã nằm trên mép dưới khung nhìn.
+  let _dealOff = null;
+  function _albumDeal(grid) {
+    _dealOff?.();
+    _dealOff = null;
+    grid.classList.remove("rl-deal");
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const blocks = new Map();
+    grid.querySelectorAll(".rl-gal").forEach((el) => {
+      const b = el.dataset.blk;
+      blocks.set(b, [...(blocks.get(b) || []), el]);
+    });
+    if (!blocks.size) return;
+    grid.classList.add("rl-deal");
+    const rnd = _rng(blocks.size * 7919 + 17);
+    const deal = (tiles) => {
+      const box = tiles.reduce(
+        (a, t) => ({
+          l: Math.min(a.l, t.offsetLeft),
+          t: Math.min(a.t, t.offsetTop),
+          r: Math.max(a.r, t.offsetLeft + t.offsetWidth),
+          b: Math.max(a.b, t.offsetTop + t.offsetHeight),
+        }),
+        { l: 1e9, t: 1e9, r: -1e9, b: -1e9 },
+      );
+      const cx = (box.l + box.r) / 2;
+      const cy = (box.t + box.b) / 2;
+      const card = grid.clientWidth * 0.42;
+      tiles.forEach((t, k) => {
+        const s = Math.min(1, Math.max(0.45, card / t.offsetWidth));
+        t.style.setProperty("--dx", `${f(cx - t.offsetLeft - t.offsetWidth / 2)}px`);
+        t.style.setProperty("--dy", `${f(cy - t.offsetTop - t.offsetHeight / 2)}px`);
+        t.style.setProperty("--dr", `${f((rnd() - 0.5) * 18)}deg`);
+        t.style.setProperty("--ds", f(s * 100) / 100);
+        t.style.setProperty("--dd", `${360 + k * 140}ms`);
+        t.style.zIndex = tiles.length - k;
+        t.classList.add("is-pile");
+      });
+      void grid.offsetWidth;
+      tiles.forEach((t) => t.classList.add("is-dealt"));
+      setTimeout(() => tiles.forEach((t) => (t.style.zIndex = "")), 1600 + tiles.length * 140);
+    };
+    let tick = 0;
+    const sweep = () => {
+      tick = 0;
+      if (!grid.offsetParent) return;
+      const lim = window.innerHeight * 0.82;
+      blocks.forEach((tiles, b) => {
+        if (tiles[0].getBoundingClientRect().top < lim) {
+          blocks.delete(b);
+          deal(tiles);
+        }
+      });
+      if (!blocks.size) _dealOff?.();
+    };
+    const onScroll = () => (tick ||= requestAnimationFrame(sweep));
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    _dealOff = () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      _dealOff = null;
+    };
+    onScroll();
   }
 
   // ── Khung hoa văn của thẻ lễ/tiệc: bốn góc dây leo mảnh, màu qua token --cx-line ──
